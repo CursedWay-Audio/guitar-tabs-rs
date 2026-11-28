@@ -5,7 +5,7 @@ default:
 
 # The full local gate. Runs in seconds; run it rather than reasoning about
 # whether a change was safe.
-check: fmt-check lint test doc core-only source-gates file-size
+check: fmt-check lint test doc core-only source-gates file-size tests-changed
 
 # Fast deterministic gate for local iteration and the shared project baseline.
 fast-test:
@@ -88,3 +88,7 @@ book-serve:
 clean:
     cargo clean
     rm -rf docs/book
+
+# a change to production code comes with a test (see AGENTS.md)
+tests-changed base="origin/main":
+    python3 scripts/require-tests.py {{base}}
