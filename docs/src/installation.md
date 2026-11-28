@@ -1,6 +1,6 @@
 # Installation
 
-tabslib needs Rust 1.88 or newer. It is not
+tabslib needs Rust 1.89 or newer. It is not
 yet published to crates.io, so depend on it from Git.
 
 ## As a library

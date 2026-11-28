@@ -166,7 +166,11 @@ pub fn evaluate_track(doc: &Document, track: usize) -> TrackEvaluation {
 pub fn content_hash(bytes: &[u8]) -> String {
     let mut digest = Sha256::new();
     digest.update(bytes);
-    format!("{:x}", digest.finalize())
+    digest
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// An input or output captured by a reproducible run record.

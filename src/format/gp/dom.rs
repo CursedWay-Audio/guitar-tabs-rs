@@ -111,8 +111,22 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
         ..Default::default()
     }];
     let mut nodes = 0usize;
+    // Contiguous text of the current element: references (`&amp;`) arrive as their own
+    // events, so text is collected until the next markup and kept unless it is all whitespace.
+    let mut pending = String::new();
     loop {
-        match reader.read_event().map_err(|e| Error::format("gp", e))? {
+        let event = reader.read_event().map_err(|e| Error::format("gp", e))?;
+        if !matches!(event, Event::Text(_) | Event::GeneralRef(_)) && !pending.is_empty() {
+            if !pending.trim().is_empty() {
+                stack
+                    .last_mut()
+                    .ok_or_else(|| Error::Malformed("XML stack underflow".into()))?
+                    .text
+                    .push_str(&pending);
+            }
+            pending.clear();
+        }
+        match event {
             Event::Start(e) => {
                 nodes = nodes.saturating_add(1);
                 if stack.len() > limits.max_depth {
@@ -128,15 +142,13 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
                     });
                 }
                 let mut el = Element {
-                    name: String::from_utf8_lossy(e.name().as_ref()).into_owned(),
+                    name: e.name().as_ref().to_string(),
                     ..Default::default()
                 };
                 for a in e.attributes() {
                     let a = a.map_err(|error| Error::format("gp", error))?;
-                    el.attrs.push((
-                        String::from_utf8_lossy(a.key.as_ref()).into_owned(),
-                        String::from_utf8_lossy(&a.value).into_owned(),
-                    ));
+                    el.attrs
+                        .push((a.key.as_ref().to_string(), a.value.into_owned()));
                 }
                 stack.push(el);
             }
@@ -149,15 +161,13 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
                     });
                 }
                 let mut el = Element {
-                    name: String::from_utf8_lossy(e.name().as_ref()).into_owned(),
+                    name: e.name().as_ref().to_string(),
                     ..Default::default()
                 };
                 for a in e.attributes() {
                     let a = a.map_err(|error| Error::format("gp", error))?;
-                    el.attrs.push((
-                        String::from_utf8_lossy(a.key.as_ref()).into_owned(),
-                        String::from_utf8_lossy(&a.value).into_owned(),
-                    ));
+                    el.attrs
+                        .push((a.key.as_ref().to_string(), a.value.into_owned()));
                 }
                 stack
                     .last_mut()
@@ -165,18 +175,10 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
                     .children
                     .push(el);
             }
-            Event::Text(t) => {
-                let s = t.unescape().map_err(|error| Error::format("gp", error))?;
-                if !s.trim().is_empty() {
-                    stack
-                        .last_mut()
-                        .ok_or_else(|| Error::Malformed("XML stack underflow".into()))?
-                        .text
-                        .push_str(&s);
-                }
-            }
+            Event::Text(t) => pending.push_str(&t.xml10_content()),
+            Event::GeneralRef(r) => pending.push_str(&resolve_reference(&r)?),
             Event::CData(t) => {
-                let s = String::from_utf8_lossy(&t.into_inner()).into_owned();
+                let s = t.into_inner().into_owned();
                 stack
                     .last_mut()
                     .ok_or_else(|| Error::Malformed("XML stack underflow".into()))?
@@ -213,6 +215,19 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
         .into_iter()
         .find(|c| c.name == "GPIF")
         .unwrap_or_default())
+}
+
+/// The text an entity or character reference (`&amp;`, `&#233;`) stands for.
+fn resolve_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String> {
+    if let Some(ch) = reference
+        .resolve_char_ref()
+        .map_err(|error| Error::format("gp", error))?
+    {
+        return Ok(ch.to_string());
+    }
+    quick_xml::escape::resolve_predefined_entity(reference)
+        .map(str::to_string)
+        .ok_or_else(|| Error::Malformed(format!("unknown XML entity &{};", &**reference)))
 }
 
 #[cfg(test)]

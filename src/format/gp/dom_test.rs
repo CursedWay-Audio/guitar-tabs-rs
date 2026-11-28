@@ -40,3 +40,15 @@ fn xml_node_count_is_bounded() {
         }
     ));
 }
+
+#[test]
+fn entity_and_character_references_in_text_are_resolved() {
+    let gpif =
+        parse_xml("<GPIF><Title>Rock &amp; Roll &#233; &lt;3&gt; &#x41;</Title></GPIF>").unwrap();
+    assert_eq!(gpif.child_text("Title"), Some("Rock & Roll é <3> A"));
+}
+
+#[test]
+fn an_unknown_entity_reference_is_an_error() {
+    assert!(parse_xml("<GPIF><Title>a &nope; b</Title></GPIF>").is_err());
+}

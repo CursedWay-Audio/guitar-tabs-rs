@@ -83,7 +83,11 @@ pub enum PlanSidecarError {
 pub fn compute_source_hash(source_bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(source_bytes);
-    let digest = format!("{:x}", hasher.finalize());
+    let digest: String = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     digest.chars().take(16).collect()
 }
 
