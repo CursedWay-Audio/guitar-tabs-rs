@@ -32,4 +32,4 @@ the connector's defaults. The connectors are also public types
 `OllamaProvider`) for callers who prefer to build them directly, and any type
 implementing `RationaleProvider` can stand in for them. Calls are synchronous;
 run them on a blocking worker from async code. Retries are off by default.
-The crate, connectors included, needs Rust 1.88 or newer.
+The crate, connectors included, needs Rust 1.89 or newer.

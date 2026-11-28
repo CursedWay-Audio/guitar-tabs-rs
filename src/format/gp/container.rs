@@ -125,7 +125,7 @@ pub(crate) fn read_payload_with_limits(bytes: &[u8], limits: ContainerLimits) ->
     let mut payload = None;
     for index in 0..zip.len() {
         let mut file = zip.by_index(index).map_err(wrap)?;
-        let name = file.name().to_string();
+        let name = file.name().map_err(wrap)?.to_string();
         let data = read_entry(&mut file, limits, &mut total)?;
         if name.ends_with("score.gpif") {
             payload = Some(String::from_utf8(data).map_err(|e| Error::format("gp", e))?);
@@ -158,7 +158,7 @@ pub(crate) fn read_source_with_limits(
     let mut total = 0;
     for i in 0..zip.len() {
         let mut file = zip.by_index(i).map_err(wrap)?;
-        let name = file.name().to_string();
+        let name = file.name().map_err(wrap)?.to_string();
         let data = read_entry(&mut file, limits, &mut total)?;
         if name.ends_with("score.gpif") {
             payload = Some(String::from_utf8(data).map_err(|e| Error::format("gp", e))?);
@@ -179,7 +179,8 @@ pub(crate) fn read_entries(bytes: &[u8]) -> Result<RetainedEntries> {
         let mut file = zip.by_index(i).map_err(wrap)?;
         let mut data = Vec::new();
         file.read_to_end(&mut data)?;
-        entries.push((file.name().to_string(), data));
+        let name = file.name().map_err(wrap)?.to_string();
+        entries.push((name, data));
     }
     Ok(entries)
 }
@@ -189,7 +190,7 @@ pub(crate) fn write_entries(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     let mut buf = Vec::new();
     {
         let mut zip = zip::ZipWriter::new(Cursor::new(&mut buf));
-        let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
+        let opts = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .last_modified_time(zip::DateTime::from_date_and_time(2020, 1, 1, 0, 0, 0).unwrap());
         for (name, data) in entries {
@@ -220,7 +221,7 @@ pub(crate) fn write_payload_with_entries(
     let mut buf = Vec::new();
     {
         let mut zip = zip::ZipWriter::new(Cursor::new(&mut buf));
-        let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default()
+        let opts = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .last_modified_time(zip::DateTime::from_date_and_time(2020, 1, 1, 0, 0, 0).unwrap());
         zip.start_file(GPIF_PATH, opts).map_err(wrap)?;

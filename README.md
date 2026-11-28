@@ -5,7 +5,7 @@
 [![CI](https://github.com/ansromanov/tabslib-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/tabslib-rs/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://ansromanov.github.io/tabslib-rs/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
-![MSRV](https://img.shields.io/badge/rust-1.88%2B-orange)
+![MSRV](https://img.shields.io/badge/rust-1.89%2B-orange)
 
 ```sh
 cargo add tabslib --git https://github.com/ansromanov/tabslib-rs
@@ -72,7 +72,7 @@ See the [roadmap](ROADMAP.md) for what comes next.
 
 ## Install
 
-As a library (Rust 1.88+):
+As a library (Rust 1.89+):
 
 ```sh
 cargo add tabslib --git https://github.com/ansromanov/tabslib-rs

@@ -154,7 +154,7 @@ struct XmlNote {
 /// and [`crate::Error::Malformed`] if the document contains no parts.
 pub fn read(bytes: &[u8]) -> Result<Document> {
     let mut reader = Reader::from_reader(bytes);
-    reader.config_mut().trim_text(true);
+    reader.config_mut().trim_text(false);
     let mut buf = Vec::new();
     let mut names = Vec::new();
     let mut parts: Vec<Vec<Bar>> = Vec::new();
@@ -170,13 +170,16 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     let mut key_fifths = None;
     let mut key_minor = false;
     let mut clef_sign = "G".to_string();
+    // Text of the current element: references (`&amp;`) arrive as their own events.
+    let mut text = String::new();
     loop {
         match reader
             .read_event_into(&mut buf)
             .map_err(|e| Error::format("musicxml", e))?
         {
             Event::Start(event) => {
-                tag = String::from_utf8_lossy(event.name().as_ref()).into_owned();
+                tag = event.name().as_ref().to_string();
+                text.clear();
                 match tag.as_str() {
                     "part" => {
                         current_part = Some(parts.len());
@@ -202,82 +205,82 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                 }
             }
             Event::Empty(event) => match event.name().as_ref() {
-                b"rest" => {
+                "rest" => {
                     current_note = Some(XmlNote {
                         rest: true,
                         ..Default::default()
                     });
                 }
-                b"chord" => current_chord = true,
+                "chord" => current_chord = true,
                 _ => {}
             },
-            Event::Text(text) => {
-                let value = text
-                    .unescape()
-                    .map_err(|e| Error::format("musicxml", e))?
-                    .into_owned();
-                match tag.as_str() {
-                    "part-name" => names.push(value),
-                    "beats" => time.0 = value.parse().unwrap_or(4),
-                    "beat-type" => time.1 = value.parse().unwrap_or(4),
-                    "divisions" => divisions = value.parse().unwrap_or(480),
-                    "fifths" => key_fifths = value.parse().ok(),
-                    "mode" => key_minor = value == "minor",
-                    "sign" => clef_sign = value,
-                    "line" => {
-                        if let Some(bar) = current_bar.as_mut() {
-                            bar.clef = Some(format!("{clef_sign}{value}"));
-                        }
-                    }
-                    "step" => {
-                        if let Some(note) = current_note.as_mut() {
-                            note.midi = Some(match value.as_str() {
-                                "C" => 0,
-                                "D" => 2,
-                                "E" => 4,
-                                "F" => 5,
-                                "G" => 7,
-                                "A" => 9,
-                                "B" => 11,
-                                _ => 0,
-                            });
-                        }
-                    }
-                    "alter" => {
-                        if let Some(note) = current_note.as_mut() {
-                            if let Some(midi) = note.midi.as_mut() {
-                                *midi += value.parse::<i32>().unwrap_or(0);
+            Event::Text(t) => text.push_str(&t.xml10_content()),
+            Event::GeneralRef(r) => text.push_str(&resolve_reference(&r)?),
+            Event::End(event) => {
+                let value = text.trim().to_string();
+                text.clear();
+                if !value.is_empty() {
+                    match tag.as_str() {
+                        "part-name" => names.push(value),
+                        "beats" => time.0 = value.parse().unwrap_or(4),
+                        "beat-type" => time.1 = value.parse().unwrap_or(4),
+                        "divisions" => divisions = value.parse().unwrap_or(480),
+                        "fifths" => key_fifths = value.parse().ok(),
+                        "mode" => key_minor = value == "minor",
+                        "sign" => clef_sign = value,
+                        "line" => {
+                            if let Some(bar) = current_bar.as_mut() {
+                                bar.clef = Some(format!("{clef_sign}{value}"));
                             }
                         }
-                    }
-                    "octave" => {
-                        if let Some(note) = current_note.as_mut() {
-                            note.midi = Some(
-                                note.midi.unwrap_or(0)
-                                    + value.parse::<i32>().unwrap_or(4) * 12
-                                    + 12,
-                            );
+                        "step" => {
+                            if let Some(note) = current_note.as_mut() {
+                                note.midi = Some(match value.as_str() {
+                                    "C" => 0,
+                                    "D" => 2,
+                                    "E" => 4,
+                                    "F" => 5,
+                                    "G" => 7,
+                                    "A" => 9,
+                                    "B" => 11,
+                                    _ => 0,
+                                });
+                            }
                         }
-                    }
-                    "duration" => {
-                        let raw = value.parse::<u32>().unwrap_or(divisions);
-                        current_duration = raw.saturating_mul(480) / divisions.max(1);
-                    }
-                    "string" => {
-                        if let Some(note) = current_note.as_mut() {
-                            note.string = value.parse().ok();
+                        "alter" => {
+                            if let Some(note) = current_note.as_mut() {
+                                if let Some(midi) = note.midi.as_mut() {
+                                    *midi += value.parse::<i32>().unwrap_or(0);
+                                }
+                            }
                         }
-                    }
-                    "fret" => {
-                        if let Some(note) = current_note.as_mut() {
-                            note.fret = value.parse().ok();
+                        "octave" => {
+                            if let Some(note) = current_note.as_mut() {
+                                note.midi = Some(
+                                    note.midi.unwrap_or(0)
+                                        + value.parse::<i32>().unwrap_or(4) * 12
+                                        + 12,
+                                );
+                            }
                         }
+                        "duration" => {
+                            let raw = value.parse::<u32>().unwrap_or(divisions);
+                            current_duration = raw.saturating_mul(480) / divisions.max(1);
+                        }
+                        "string" => {
+                            if let Some(note) = current_note.as_mut() {
+                                note.string = value.parse().ok();
+                            }
+                        }
+                        "fret" => {
+                            if let Some(note) = current_note.as_mut() {
+                                note.fret = value.parse().ok();
+                            }
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
-            }
-            Event::End(event) => {
-                let ended = String::from_utf8_lossy(event.name().as_ref()).into_owned();
+                let ended = event.name().as_ref().to_string();
                 if ended == "note" {
                     if let Some(note) = current_note.take() {
                         if let Some(bar) = current_bar.as_mut() {
@@ -388,3 +391,20 @@ impl ReadFormat for MusicXml {
         read(bytes)
     }
 }
+
+/// The text an entity or character reference (`&amp;`, `&#233;`) stands for.
+fn resolve_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String> {
+    if let Some(ch) = reference
+        .resolve_char_ref()
+        .map_err(|e| Error::format("musicxml", e))?
+    {
+        return Ok(ch.to_string());
+    }
+    quick_xml::escape::resolve_predefined_entity(reference)
+        .map(str::to_string)
+        .ok_or_else(|| Error::Malformed(format!("unknown XML entity &{};", &**reference)))
+}
+
+#[cfg(test)]
+#[path = "musicxml_test.rs"]
+mod tests;

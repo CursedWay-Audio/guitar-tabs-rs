@@ -26,4 +26,4 @@ body:
     id: rust
     attributes:
       label: Rust version
-      placeholder: "rustc 1.88.0"
+      placeholder: "rustc 1.89.0"
