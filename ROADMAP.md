@@ -12,13 +12,16 @@ profiles and reference values are inputs from the caller, never compiled in.
 ## Next
 
 - [ ] Publish to crates.io.
-- [ ] `# Errors` sections on every fallible public function.
-- [ ] Split the five modules above the 700-line limit (`generation/arrangement`,
-      `inspect/harmony`, `generation/harmony`, `facade`, `generation/requirements`).
 - [ ] GP coverage: stylesheets, extended properties, lyrics, chord diagrams,
       automations.
 
 ## Done
+
+### Since 0.1.1
+
+- [x] `# Errors` sections on every fallible public function, enforced by clippy.
+- [x] The oversized modules split; every production file stays under 800 lines.
+- [x] `llms.txt`, `llms-full.txt` and an agent guide for coding agents.
 
 ### 0.1.0 release
 

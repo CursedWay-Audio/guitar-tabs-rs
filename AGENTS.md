@@ -7,6 +7,12 @@
 tabslib-rs is tablature and deterministic music generation for Rust. Licence: MIT OR Apache-2.0. This repository is public: nothing private
 (credentials, host names, internal paths, other people's licensed material) goes in.
 
+## Using the library
+
+To use tabslib rather than change it, read `docs/src/agents.md` (published as
+https://ansromanov.github.io/tabslib-rs/agents.html) or the whole book as one file,
+https://ansromanov.github.io/tabslib-rs/llms-full.txt.
+
 ## Layout
 
 - `src/model.rs`, `src/edits.rs`, `src/selection.rs` — the immutable document model and deterministic edits.

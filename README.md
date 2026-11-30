@@ -96,6 +96,10 @@ for the full feature table.
   formats, the application API, generation, AI connectors, architecture
 - [API reference](https://ansromanov.github.io/tabslib-rs/api/tabslib/) — rustdoc
   for every public item
+- [Agent guide](https://ansromanov.github.io/tabslib-rs/agents.html) — task map,
+  index conventions and rules for coding agents; the whole book as plain text in
+  [`llms-full.txt`](https://ansromanov.github.io/tabslib-rs/llms-full.txt), indexed by
+  [`llms.txt`](https://ansromanov.github.io/tabslib-rs/llms.txt)
 - [Examples](examples/) — runnable with `cargo run --example <name>`
 
 ## Development

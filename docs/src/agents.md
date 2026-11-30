@@ -1,0 +1,71 @@
+# Agent guide
+
+A compact reference for coding agents and scripts that use tabslib. The whole
+book is also available as one Markdown file, [`llms-full.txt`](llms-full.txt),
+with an index in [`llms.txt`](llms.txt); the rustdoc is under
+[`api/tabslib/`](api/tabslib/index.html).
+
+## Rules that prevent most mistakes
+
+- **Indices.** The Rust API counts from 0: tracks, master bars, voices, beats,
+  and strings (string 0 is the lowest). Bar ranges are inclusive
+  (`start..=end`). The `tabs` CLI counts tracks and bars from **1**.
+- **Determinism.** The same document, request and seed always give the same
+  result. Pick a seed, keep it, and re-run to reproduce a result.
+- **Errors, not panics.** Every fallible function returns `Result`; its rustdoc
+  has an `# Errors` section listing the variants and when they occur. An index
+  outside the document is an error, never a panic.
+- **No style is built in.** Generation takes profiles and reference values from
+  the caller. Nothing about a genre or band is compiled into the crate.
+- **Rhythm is exact.** Durations are fractions of a whole note, never floats.
+- **Features.** Defaults cover GP, ASCII/HTML/PDF rendering, generation and
+  assessment. Add `midi`, `musicxml`, `wav`, or an AI connector feature when you
+  need it; see [Installation](installation.md).
+
+## Task map
+
+| task | Rust API | `tabs` CLI |
+| --- | --- | --- |
+| read any supported file | `tabslib::load(&bytes)` | — |
+| read / write GP | `format::gp::Gp::read` / `Gp::write` | — |
+| score overview | `inspect::summary`, `inspect::statistics` | `tabs info song.gp` |
+| key and mode, with confidence | `inspect::determine_key` | — |
+| chords per bar | `inspect::analyze_bar_chords` | — |
+| find over-/under-full bars | `inspect::bar_integrity` | — |
+| show tablature as text | `format::ascii::render_track(&doc, track, start, end)` | `tabs tab song.gp --start 3 --end 6` |
+| transpose | `pitch::transpose`, `pitch::transpose_track` | `tabs transpose in.gp out.gp -2` |
+| retune | `pitch::retune_preserve_pitch`, `pitch::retune_preserve_fingering` | `tabs retune …` |
+| slice / splice / append bars | `edits::slice`, `edits::splice`, `edits::append` | `tabs slice`, `tabs append` |
+| section markers | `edits::set_section`, `edits::rename_section` | `tabs section` |
+| techniques over a selection | `selection::set_technique`, `selection::clear_technique` | — |
+| compare two versions | — | `tabs diff a.gp b.gp` |
+| export MIDI | `format::midi` (feature `midi`) | `tabs midi in.gp out.mid` |
+| add drums / bass / harmony | `facade::generation::{generate_drums, generate_bass, generate_harmony}` | — |
+| write a riff from a spec | `facade::generation::write_riff` | — |
+| arrange motifs into a song | `facade::generation::arrange` | — |
+| assess a result | `facade::generation::assess_document`, `calibrate_document` | — |
+| GP bytes in, GP bytes out | `facade::file::*` (`transpose`, `generate_drums`, `assemble`, …) | — |
+| serialize the model | `Document::to_json`, `Document::from_json` (feature `json`) | — |
+
+Run `tabs` with no arguments for the full CLI usage.
+
+## A minimal round trip
+
+```rust,ignore
+use tabslib::{format::{ascii, gp::Gp}, pitch, ReadFormat, WriteFormat};
+
+let mut doc = tabslib::load(&std::fs::read("song.gp")?)?;
+pitch::transpose(&mut doc, 2)?;
+println!("{}", ascii::render_track(&doc, 0, 0, 3)?); // first track, bars 1–4
+std::fs::write("out.gp", Gp::write(&doc)?)?;
+```
+
+Read the rendered tablature before calling a generated or edited result good:
+metrics can pass while the music is wrong.
+
+## Where to look next
+
+- [Application API](api.md) — request and result types, diagnostics.
+- [Generation](generation.md) — what each generator does and needs.
+- [Formats](formats.md) — what each adapter reads and writes.
+- [Architecture](architecture.md) — model invariants and design decisions.
