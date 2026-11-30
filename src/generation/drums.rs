@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::inspect::{beat_positions, Fraction};
 use crate::model::{Bar, Document, Note, Technique};
+#[cfg(all(feature = "arrangement", feature = "assessment"))]
 use crate::percussion::DrumRole;
 
 #[cfg(all(feature = "arrangement", feature = "assessment"))]
@@ -216,6 +217,7 @@ pub fn apply_stab_catches(hits: &mut Vec<DrumHit>, decisions: &[DrumRoleDecision
     hits.sort_by_key(|hit| (hit.step, hit.midi));
 }
 
+#[cfg(all(feature = "arrangement", feature = "assessment"))]
 fn accent_or_insert(hits: &mut Vec<DrumHit>, midi: u8, step: u32) {
     if let Some(hit) = hits
         .iter_mut()

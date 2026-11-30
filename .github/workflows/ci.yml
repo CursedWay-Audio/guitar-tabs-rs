@@ -175,9 +175,52 @@ jobs:
           PR_TEXT: ${{ github.event.pull_request.title }} ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
 
+  deny:
+    name: licenses, bans, sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check bans licenses sources
+
+  features:
+    name: every feature on its own
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+        with:
+          tool: cargo-hack
+      # ai-http is the transport the connectors share, not a feature to enable alone
+      # (Cargo.toml says so); without a connector its helpers are unused.
+      - run: cargo hack check --each-feature --no-dev-deps --exclude-features ai-http
+
+  semver:
+    name: version matches the API change
+    # The version moves in the release pull request only, so that is where it is checked.
+    if: github.head_ref == 'release/next'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+        with:
+          tool: cargo-semver-checks
+      - run: cargo semver-checks --all-features --baseline-rev "$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
+
   ci:
     if: always()
-    needs: [fmt, clippy, test, connectors, doc, core-only, msrv, latest-deps, package, extras, tests-changed, issue-linked]
+    needs: [fmt, clippy, test, connectors, doc, core-only, msrv, latest-deps, package, extras, tests-changed, issue-linked, deny, features, semver]
     runs-on: ubuntu-latest
     steps:
       - run: test '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = 'false'
