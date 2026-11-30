@@ -80,7 +80,7 @@ fn single_note_after(delta: &[u8]) -> Vec<u8> {
 
 #[test]
 fn reader_rejects_a_note_so_late_that_it_implies_an_absurd_bar_count() {
-    // 0xFF 0xFF 0x7F = 2_097_151 ticks = more than 500_000 bars at division 1.
+    // 0xFF 0xFF 0x7F = 2_097_151 ticks = more than 500_000 bars, over the limit at division 1.
     let err = read(&single_note_after(&[0xff, 0xff, 0x7f])).expect_err("too many bars");
 
     assert!(

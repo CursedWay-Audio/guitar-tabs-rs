@@ -179,7 +179,7 @@ fn read_var(bytes: &[u8], at: &mut usize) -> Option<u32> {
 
 /// The most bars [`read`] will build. A single late note in a tiny file otherwise asks for
 /// millions of bars.
-const MAX_BARS: usize = 100_000;
+const MAX_BARS: usize = 10_000;
 
 /// Imports note-on events from a standard MIDI file into one 4/4 track.
 ///
@@ -188,7 +188,7 @@ const MAX_BARS: usize = 100_000;
 /// Returns [`crate::Error::Malformed`] if the bytes lack an `MThd` header, the header or a track is
 /// truncated or invalid, the time division is zero or SMPTE, an event is truncated, or the
 /// resulting bar count or positions overflow. Returns [`crate::Error::LimitExceeded`] if the
-/// last note falls in a bar beyond the 100 000th.
+/// last note falls in a bar beyond the 10 000th.
 pub fn read(bytes: &[u8]) -> Result<Document> {
     if !bytes.starts_with(b"MThd") {
         return Err(Error::Malformed("missing MIDI header".into()));
