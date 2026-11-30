@@ -47,7 +47,10 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | GP bytes in, GP bytes out | `facade::file::*` (`transpose`, `generate_drums`, `assemble`, …) | — |
 | serialize the model | `Document::to_json`, `Document::from_json` (feature `json`) | — |
 
-Run `tabs` with no arguments for the full CLI usage.
+Run `tabs` with no arguments for the full CLI usage. Add `--json` to any
+command for one compact JSON document instead of text; `tabs diff --json` lists
+every changed `(track, bar)`. The fields are listed in the
+[`tabs` README](https://github.com/ansromanov/tabslib-rs/blob/main/extras/README.md#machine-readable-output).
 
 ## A minimal round trip
 

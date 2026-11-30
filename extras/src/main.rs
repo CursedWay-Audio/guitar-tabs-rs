@@ -1,81 +1,164 @@
 //! Small, deterministic command-line chores for tablature files.
+//!
+//! Every command prints text for people by default. With `--json` anywhere on
+//! the command line it prints one compact JSON document instead, for scripts and
+//! agents (pipe it through `jq` to read it).
+//! Track and bar numbers are one-based in both forms.
 
 use std::env;
 use std::fmt::Debug;
 use std::fs;
 use std::path::Path;
 
+use serde_json::{json, Value};
 use tabslib::format::ascii::{render_compare, render_track};
 use tabslib::format::gp::Gp;
 use tabslib::format::midi;
 use tabslib::format::WriteFormat;
-use tabslib::{edits, load, pitch};
+use tabslib::{edits, load, pitch, Document};
+
+type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// What a command produced, in both forms; `json` selects the one printed.
+struct Report {
+    json: bool,
+    text: String,
+    value: Value,
+}
+
+impl Report {
+    fn render(&self) -> String {
+        if self.json {
+            serde_json::to_string(&self.value).expect("a JSON value always serializes")
+        } else {
+            self.text.clone()
+        }
+    }
+}
 
 fn debug_error<E: Debug>(error: E) -> String {
     format!("{error:?}")
 }
 
 fn main() {
-    if let Err(error) = run(env::args().skip(1).collect()) {
-        eprintln!("{error}");
-        std::process::exit(2);
+    let args: Vec<String> = env::args().skip(1).collect();
+    let json = args.iter().any(|arg| arg == "--json");
+    match execute(args) {
+        Ok(report) => {
+            let output = report.render();
+            if !output.is_empty() {
+                println!("{output}");
+            }
+        }
+        Err(error) if json => {
+            eprintln!("{}", json!({ "error": error.to_string() }));
+            std::process::exit(2);
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
     }
 }
 
-fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
+fn execute(mut args: Vec<String>) -> CliResult<Report> {
+    let json = args.iter().any(|arg| arg == "--json");
+    args.retain(|arg| arg != "--json");
+    let (text, value) = run(&args)?;
+    Ok(Report { json, text, value })
+}
+
+fn run(args: &[String]) -> CliResult<(String, Value)> {
+    let rest = args.get(1..).unwrap_or_default();
     match args.first().map(String::as_str) {
-        Some("info") => info(&args[1..]),
-        Some("tab") => tab(&args[1..]),
-        Some("diff") => diff(&args[1..]),
-        Some("transpose") => transpose(&args[1..]),
-        Some("retune") => retune(&args[1..]),
-        Some("slice") => slice(&args[1..]),
-        Some("append") => append(&args[1..]),
-        Some("section") => section(&args[1..]),
-        Some("silence") => silence(&args[1..]),
-        Some("drop-track") => drop_track(&args[1..]),
-        Some("midi") => midi_export(&args[1..]),
-        _ => Err("usage: tabs <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi> ...".into()),
+        Some("info") => info(rest),
+        Some("tab") => tab(rest),
+        Some("diff") => diff(rest),
+        Some("transpose") => transpose(rest),
+        Some("retune") => retune(rest),
+        Some("slice") => slice(rest),
+        Some("append") => append(rest),
+        Some("section") => section(rest),
+        Some("silence") => silence(rest),
+        Some("drop-track") => drop_track(rest),
+        Some("midi") => midi_export(rest),
+        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi> ...".into()),
     }
 }
 
-fn score(path: &str) -> Result<tabslib::Document, Box<dyn std::error::Error>> {
+fn score(path: &str) -> CliResult<Document> {
     Ok(load(&fs::read(path)?)?)
 }
 
-fn output(path: &str, document: &tabslib::Document) -> Result<(), Box<dyn std::error::Error>> {
+/// Writes `document` to a new file and reports what was written.
+fn output(
+    command: &str,
+    input: &str,
+    path: &str,
+    document: &Document,
+) -> CliResult<(String, Value)> {
     refuse_overwrite(path)?;
     fs::write(path, <Gp as WriteFormat>::write(document)?)?;
-    Ok(())
+    let value = json!({
+        "command": command,
+        "input": input,
+        "output": path,
+        "tracks": document.tracks.len(),
+        "bars": document.master_bars.len(),
+        "notes": document.note_count(),
+    });
+    Ok((String::new(), value))
 }
 
-fn refuse_overwrite(path: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn refuse_overwrite(path: &str) -> CliResult<()> {
     if Path::new(path).exists() {
         return Err(format!("refusing to overwrite {path}").into());
     }
     Ok(())
 }
 
-fn number(value: Option<&String>, name: &str) -> Result<usize, Box<dyn std::error::Error>> {
+fn number(value: Option<&String>, name: &str) -> CliResult<usize> {
     value
         .ok_or_else(|| format!("missing {name}").into())
         .and_then(|value| Ok(value.parse()?))
 }
 
-fn info(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn summary(document: &Document) -> Value {
+    json!({
+        "title": document.title,
+        "artist": document.artist,
+        "bars": document.master_bars.len(),
+        "notes": document.note_count(),
+        "tracks": document.tracks.iter().enumerate().map(|(index, track)| json!({
+            "number": index + 1,
+            "name": track.name,
+            "tuning": track.tuning,
+        })).collect::<Vec<_>>(),
+        "sections": document.master_bars.iter().enumerate().filter_map(|(index, bar)| {
+            bar.section.as_ref().map(|label| json!({ "bar": index + 1, "label": label }))
+        }).collect::<Vec<_>>(),
+    })
+}
+
+fn info(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 1 {
         return Err("usage: tabs info <file.gp>".into());
     }
     let document = score(&args[0])?;
-    println!("title: {}", document.title);
-    println!("artist: {}", document.artist);
-    println!("tracks: {}", document.tracks.len());
-    println!("bars: {}", document.master_bars.len());
-    println!("notes: {}", document.note_count());
-    Ok(())
+    let text = format!(
+        "title: {}\nartist: {}\ntracks: {}\nbars: {}\nnotes: {}",
+        document.title,
+        document.artist,
+        document.tracks.len(),
+        document.master_bars.len(),
+        document.note_count()
+    );
+    let mut value = summary(&document);
+    value["file"] = json!(args[0]);
+    Ok((text, value))
 }
 
-fn tab(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn tab(args: &[String]) -> CliResult<(String, Value)> {
     if args.is_empty() {
         return Err("usage: tabs tab <file.gp> [--track N] [--start N] [--end N]".into());
     }
@@ -95,46 +178,68 @@ fn tab(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     }
     let document = score(&args[0])?;
     let end = end.unwrap_or(document.master_bars.len());
-    println!(
-        "{}",
-        render_track(&document, track - 1, start - 1, end - 1)?
-    );
-    Ok(())
+    let rendered = render_track(&document, track - 1, start - 1, end - 1)?;
+    let value =
+        json!({ "file": args[0], "track": track, "start": start, "end": end, "tab": rendered });
+    Ok((rendered, value))
 }
 
-fn diff(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+/// One-based `(track, bar)` pairs whose rendering differs between the scores,
+/// over the tracks and bars both have.
+fn changed_bars(left: &Document, right: &Document) -> CliResult<Vec<Value>> {
+    let bars = left.master_bars.len().min(right.master_bars.len());
+    let tracks = left.tracks.len().min(right.tracks.len());
+    let mut changed = Vec::new();
+    for track in 0..tracks {
+        for bar in 0..bars {
+            if render_track(left, track, bar, bar)? != render_track(right, track, bar, bar)? {
+                changed.push(json!({ "track": track + 1, "bar": bar + 1 }));
+            }
+        }
+    }
+    Ok(changed)
+}
+
+fn diff(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 2 {
         return Err("usage: tabs diff <left.gp> <right.gp>".into());
     }
     let left = score(&args[0])?;
     let right = score(&args[1])?;
-    println!("{}", render_compare(&left, 0, (0, 0), (0, 0))?);
-    println!("--- right ---");
-    println!("{}", render_track(&right, 0, 0, 0)?);
-    Ok(())
+    let text = format!(
+        "{}\n--- right ---\n{}",
+        render_compare(&left, 0, (0, 0), (0, 0))?,
+        render_track(&right, 0, 0, 0)?
+    );
+    let value = json!({
+        "left": { "file": args[0], "tracks": left.tracks.len(), "bars": left.master_bars.len(), "notes": left.note_count() },
+        "right": { "file": args[1], "tracks": right.tracks.len(), "bars": right.master_bars.len(), "notes": right.note_count() },
+        "changed": changed_bars(&left, &right)?,
+    });
+    Ok((text, value))
 }
 
-fn transform<F>(args: &[String], operation: F) -> Result<(), Box<dyn std::error::Error>>
+fn transform<F>(command: &str, args: &[String], operation: F) -> CliResult<(String, Value)>
 where
-    F: FnOnce(&mut tabslib::Document) -> Result<(), Box<dyn std::error::Error>>,
+    F: FnOnce(&mut Document) -> CliResult<()>,
 {
     if args.len() != 3 {
-        return Err("usage: tabs <command> <input.gp> <output.gp> <value>".into());
+        return Err(format!("usage: tabs {command} <input.gp> <output.gp> <value>").into());
     }
     let mut document = score(&args[0])?;
     operation(&mut document)?;
-    output(&args[1], &document)
+    output(command, &args[0], &args[1], &document)
 }
 
-fn transpose(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    transform(args, |document| {
+fn transpose(args: &[String]) -> CliResult<(String, Value)> {
+    transform("transpose", args, |document| {
         pitch::transpose(document, args[2].parse()?).map_err(debug_error)?;
         Ok(())
     })
 }
 
-fn retune(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    transform(args, |document| {
+fn retune(args: &[String]) -> CliResult<(String, Value)> {
+    transform("retune", args, |document| {
         let tuning = args[2]
             .split(',')
             .map(str::parse)
@@ -144,7 +249,7 @@ fn retune(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     })
 }
 
-fn slice(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn slice(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 4 {
         return Err("usage: tabs slice <input.gp> <output.gp> <start> <end>".into());
     }
@@ -155,19 +260,19 @@ fn slice(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         number(args.get(3), "end")? - 1,
     )
     .map_err(debug_error)?;
-    output(&args[1], &sliced)
+    output("slice", &args[0], &args[1], &sliced)
 }
 
-fn append(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn append(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 3 {
         return Err("usage: tabs append <destination.gp> <source.gp> <output.gp>".into());
     }
     let mut destination = score(&args[0])?;
     edits::append(&mut destination, &score(&args[1])?).map_err(debug_error)?;
-    output(&args[2], &destination)
+    output("append", &args[0], &args[2], &destination)
 }
 
-fn section(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn section(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 4 {
         return Err("usage: tabs section <input.gp> <output.gp> <bar> <label>".into());
     }
@@ -178,10 +283,10 @@ fn section(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         Some(args[3].clone()),
     )
     .map_err(debug_error)?;
-    output(&args[1], &document)
+    output("section", &args[0], &args[1], &document)
 }
 
-fn silence(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn silence(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 4 {
         return Err("usage: tabs silence <input.gp> <output.gp> <start> <end>".into());
     }
@@ -192,25 +297,28 @@ fn silence(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         args[3].parse::<usize>()? - 1,
     )
     .map_err(debug_error)?;
-    output(&args[1], &document)
+    output("silence", &args[0], &args[1], &document)
 }
 
-fn drop_track(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn drop_track(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 3 {
         return Err("usage: tabs drop-track <input.gp> <output.gp> <track>".into());
     }
     let mut document = score(&args[0])?;
     edits::remove_track(&mut document, args[2].parse::<usize>()? - 1).map_err(debug_error)?;
-    output(&args[1], &document)
+    output("drop-track", &args[0], &args[1], &document)
 }
 
-fn midi_export(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+fn midi_export(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 2 {
         return Err("usage: tabs midi <input.gp> <output.mid>".into());
     }
     refuse_overwrite(&args[1])?;
-    fs::write(&args[1], midi::write(&score(&args[0])?))?;
-    Ok(())
+    let bytes = midi::write(&score(&args[0])?);
+    fs::write(&args[1], &bytes)?;
+    let value =
+        json!({ "command": "midi", "input": args[0], "output": args[1], "bytes": bytes.len() });
+    Ok((String::new(), value))
 }
 
 #[cfg(test)]
