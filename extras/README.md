@@ -21,7 +21,7 @@ one-based. Errors go to stderr as `{"error": "..."}` with exit status 2.
 | --- | --- |
 | `info` | `file`, `title`, `artist`, `bars`, `notes`, `tracks[]` (`number`, `name`, `tuning`), `sections[]` (`bar`, `label`) |
 | `tab` | `file`, `track`, `start`, `end`, `tab` (the rendered text) |
-| `diff` | `left` and `right` (`file`, `tracks`, `bars`, `notes`), `changed[]` (`track`, `bar`) for every bar whose content differs |
+| `diff` | `left` and `right` (`file`, `tracks`, `bars`, `notes`); `title`, `artist`, `bar_count`; `tracks[]` (`kind`: added, removed, renamed, retuned); `sections[]`, `meters[]`, `tempo[]` (`bar`, `from`, `to`); `bars[]` (`track`, `bar`, `kind`: added, removed, changed, with `beats`, `notes_added`, `notes_removed`); `changed[]` (`track`, `bar`) |
 | commands that write a score | `command`, `input`, `output`, `tracks`, `bars`, `notes` of the written file |
 | `midi` | `command`, `input`, `output`, `bytes` |
 

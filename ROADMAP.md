@@ -17,7 +17,7 @@ Each item links its issue; the issue holds the details and the discussion.
 - [ ] Every feature compiles on its own (#37).
 - [ ] Fuzz the GP, MusicXML and MIDI readers (#36).
 - [ ] `cargo-deny`, shared lint levels and coverage in CI (#35).
-- [ ] `tabs diff` shows the differences, not bar 1 of each file (#30).
+- [x] `tabs diff` shows the differences, not bar 1 of each file (#30).
 - [ ] Release v0.2.0 (#41).
 - [ ] Publish to crates.io (#42).
 
@@ -27,7 +27,7 @@ Each item links its issue; the issue holds the details and the discussion.
 - [ ] Chord diagrams (#44).
 - [ ] Automations: tempo, volume, pan (#45).
 - [ ] Stylesheets and extended properties (#46).
-- [ ] A diff API for two versions of a score (#47).
+- [x] A diff API for two versions of a score (#47).
 
 ## 0.4 — generation quality from real use
 

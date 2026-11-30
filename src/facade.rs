@@ -4,6 +4,7 @@
 //! assessment, and optional format adapters under one path. Its operations
 //! work on the native document model; file access stays in [`mod@format`].
 
+pub use crate::diff;
 pub use crate::edits;
 pub use crate::evaluation;
 pub use crate::format;
@@ -54,3 +55,7 @@ pub use assess::{
 
 /// Native generation operations with typed inputs and results.
 pub mod generation;
+
+#[cfg(test)]
+#[path = "facade_test.rs"]
+mod tests;

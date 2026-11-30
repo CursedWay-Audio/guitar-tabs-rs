@@ -135,3 +135,58 @@ fn write_commands_report_what_they_wrote() {
     assert_eq!(report["notes"], written.note_count());
     assert_eq!(report["bars"], written.master_bars.len());
 }
+
+#[test]
+fn diff_text_shows_what_changed_and_where() {
+    let scratch = Scratch::new("diff-text");
+    let original = fixtures::power_chords();
+    let mut edited = original.clone();
+    pitch::transpose_track(&mut edited, 0, 1, 1, 2).expect("transpose bar 2");
+    edited.tracks[0].name = "Rhythm".into();
+    let left = scratch.score("left.gp", &original);
+    let right = scratch.score("right.gp", &edited);
+    let text = execute(vec!["diff".into(), left.clone(), right])
+        .expect("diff")
+        .render();
+    assert!(text.contains("track 1, bar 2"), "{text}");
+    assert!(text.contains("renamed"), "{text}");
+    assert!(
+        !text.contains("track 1, bar 1:"),
+        "unchanged bars are not listed: {text}"
+    );
+    let same = execute(vec!["diff".into(), left.clone(), left])
+        .expect("diff")
+        .render();
+    assert!(same.contains("no differences"), "{same}");
+}
+
+#[test]
+fn diff_json_reports_tracks_sections_and_bar_details_one_based() {
+    let scratch = Scratch::new("diff-full");
+    let original = fixtures::meters_and_sections();
+    let mut edited = original.clone();
+    edited.tracks[0].name = "Lead".into();
+    tabslib::edits::set_section(&mut edited, 0, Some("Verse".into())).expect("section");
+    let left = scratch.score("left.gp", &original);
+    let right = scratch.score("right.gp", &edited);
+    let report = json(&["diff", &left, &right]);
+    assert_eq!(report["tracks"][0]["kind"], "renamed");
+    assert_eq!(report["tracks"][0]["track"], 1);
+    assert_eq!(report["sections"][0]["bar"], 1);
+    assert_eq!(report["sections"][0]["to"], "Verse");
+}
+
+#[test]
+fn diff_json_bar_entries_are_flat_and_one_based() {
+    let scratch = Scratch::new("diff-flat");
+    let original = fixtures::power_chords();
+    let mut edited = original.clone();
+    pitch::transpose_track(&mut edited, 0, 1, 1, 2).expect("transpose bar 2");
+    let left = scratch.score("left.gp", &original);
+    let right = scratch.score("right.gp", &edited);
+    let report = json(&["diff", &left, &right]);
+    let bar = &report["bars"][0];
+    assert_eq!(bar["kind"], "changed");
+    assert_eq!(bar["bar"], 2);
+    assert_eq!(bar["beats"][0], 1, "beats are one-based too");
+}
