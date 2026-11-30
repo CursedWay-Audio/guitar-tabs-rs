@@ -10,3 +10,22 @@ cargo run --manifest-path extras/Cargo.toml -- transpose song.gp transposed.gp 2
 cargo run --manifest-path extras/Cargo.toml -- slice song.gp excerpt.gp 4 8
 cargo run --manifest-path extras/Cargo.toml -- midi song.gp song.mid
 ```
+
+## Machine-readable output
+
+Add `--json` anywhere on the command line to get one compact JSON document on
+stdout instead of text (pipe it through `jq` to read it). Numbers stay
+one-based. Errors go to stderr as `{"error": "..."}` with exit status 2.
+
+| command | JSON |
+| --- | --- |
+| `info` | `file`, `title`, `artist`, `bars`, `notes`, `tracks[]` (`number`, `name`, `tuning`), `sections[]` (`bar`, `label`) |
+| `tab` | `file`, `track`, `start`, `end`, `tab` (the rendered text) |
+| `diff` | `left` and `right` (`file`, `tracks`, `bars`, `notes`), `changed[]` (`track`, `bar`) for every bar whose content differs |
+| commands that write a score | `command`, `input`, `output`, `tracks`, `bars`, `notes` of the written file |
+| `midi` | `command`, `input`, `output`, `bytes` |
+
+```sh
+tabs info song.gp --json | jq '.sections'
+tabs diff old.gp new.gp --json | jq '.changed'
+```

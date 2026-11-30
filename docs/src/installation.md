@@ -57,4 +57,5 @@ The repository also ships `tabs`, a small CLI for everyday score chores
 cargo install --git https://github.com/ansromanov/tabslib-rs tabs
 tabs info song.gp
 tabs tab song.gp --start 3 --end 6
+tabs info song.gp --json      # one compact JSON document, for scripts and agents
 ```
