@@ -28,6 +28,8 @@ pub(crate) struct TabTrack {
 pub(crate) struct TabBar {
     pub(crate) index: usize,
     pub(crate) time: (u32, u32),
+    /// Only the PDF view draws double bar lines.
+    #[cfg(feature = "pdf")]
     pub(crate) double_bar: bool,
     pub(crate) beats: Vec<TabBeat>,
 }
@@ -154,6 +156,7 @@ fn extract_track(doc: &Document, track_index: usize, start: usize, end: usize) -
             Ok(TabBar {
                 index,
                 time: master.time,
+                #[cfg(feature = "pdf")]
                 double_bar: master.double_bar,
                 beats,
             })
