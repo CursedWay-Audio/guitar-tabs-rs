@@ -3,6 +3,17 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.3.0 - 2026-11-30
+
+### Bug Fixes
+- Keep the checkout clean so cargo publish runs (#60) (ce91baa)
+
+
+### Features
+- Diff API for two versions of a score; tabs diff shows the differences (#56) (a5547f3)
+- Compare a result with a reference in one call (#59) (798ae10)
+- WebAssembly build checked in CI (#58) (971a731)
+
 ## v0.2.1 - 2026-11-30
 
 ### Bug Fixes
