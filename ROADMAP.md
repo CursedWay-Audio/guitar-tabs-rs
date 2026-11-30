@@ -9,11 +9,36 @@ assessment. A feature belongs here when it can be specified without naming a
 genre, a band, or a statistic measured over a collection of music. Style
 profiles and reference values are inputs from the caller, never compiled in.
 
-## Next
+Each item links its issue; the issue holds the details and the discussion.
 
-- [ ] Publish to crates.io.
-- [ ] GP coverage: stylesheets, extended properties, lyrics, chord diagrams,
-      automations.
+## 0.2 — easy and safe to adopt
+
+- [ ] `midi::read` must not allocate unbounded memory for a tiny file (#38).
+- [ ] Every feature compiles on its own (#37).
+- [ ] Fuzz the GP, MusicXML and MIDI readers (#36).
+- [ ] `cargo-deny`, shared lint levels and coverage in CI (#35).
+- [ ] `tabs diff` shows the differences, not bar 1 of each file (#30).
+- [ ] Release v0.2.0 (#41).
+- [ ] Publish to crates.io (#42).
+
+## 0.3 — complete GP coverage
+
+- [ ] Lyrics (#43).
+- [ ] Chord diagrams (#44).
+- [ ] Automations: tempo, volume, pan (#45).
+- [ ] Stylesheets and extended properties (#46).
+- [ ] A diff API for two versions of a score (#47).
+
+## 0.4 — generation quality from real use
+
+- [ ] Generator fixes driven by real composing work, each with a style-neutral
+      reproduction (#48).
+- [ ] More assessment metrics for comparing a result with a reference (#49).
+
+## Later
+
+- [ ] WebAssembly build (#50).
+- [ ] 1.0: freeze the public API (#51).
 
 ## Done
 
@@ -22,6 +47,7 @@ profiles and reference values are inputs from the caller, never compiled in.
 - [x] `# Errors` sections on every fallible public function, enforced by clippy.
 - [x] The oversized modules split; every production file stays under 800 lines.
 - [x] `llms.txt`, `llms-full.txt` and an agent guide for coding agents.
+- [x] `tabs --json`: one compact JSON document per command.
 
 ### 0.1.0 release
 
@@ -76,6 +102,8 @@ profiles and reference values are inputs from the caller, never compiled in.
 ## Non-goals
 
 - Style identity, genre priors or measured reference data inside the crate.
+- An MCP server. `tabs --json` and the agent guide already serve agents, and a
+  server would add neither capability nor token savings.
 - Older binary GP container versions. The originating application converts
   them, and a binary decoder per version is a large surface for files that can
   be converted once.
