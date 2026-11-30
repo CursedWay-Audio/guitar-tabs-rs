@@ -84,7 +84,13 @@ fn reader_rejects_a_note_so_late_that_it_implies_an_absurd_bar_count() {
     let err = read(&single_note_after(&[0xff, 0xff, 0x7f])).expect_err("too many bars");
 
     assert!(
-        matches!(err, Error::LimitExceeded { resource: "MIDI bars", .. }),
+        matches!(
+            err,
+            Error::LimitExceeded {
+                resource: "MIDI bars",
+                ..
+            }
+        ),
         "{err:?}"
     );
 }

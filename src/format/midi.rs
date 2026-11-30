@@ -177,13 +177,18 @@ fn read_var(bytes: &[u8], at: &mut usize) -> Option<u32> {
     None
 }
 
+/// The most bars [`read`] will build. A single late note in a tiny file otherwise asks for
+/// millions of bars.
+const MAX_BARS: usize = 100_000;
+
 /// Imports note-on events from a standard MIDI file into one 4/4 track.
 ///
 /// # Errors
 ///
 /// Returns [`crate::Error::Malformed`] if the bytes lack an `MThd` header, the header or a track is
 /// truncated or invalid, the time division is zero or SMPTE, an event is truncated, or the
-/// resulting bar count or positions overflow.
+/// resulting bar count or positions overflow. Returns [`crate::Error::LimitExceeded`] if the
+/// last note falls in a bar beyond the 100 000th.
 pub fn read(bytes: &[u8]) -> Result<Document> {
     if !bytes.starts_with(b"MThd") {
         return Err(Error::Malformed("missing MIDI header".into()));
@@ -268,6 +273,14 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         .ok_or_else(|| Error::Malformed("MIDI time division is too large".into()))?;
     let bars = usize::try_from(max_tick / scale + 1)
         .map_err(|_| Error::Malformed("MIDI contains too many bars".into()))?;
+    if bars > MAX_BARS {
+        return Err(Error::LimitExceeded {
+            resource: "MIDI bars",
+            limit: MAX_BARS,
+        });
+    }
+    // Sorted once so each bar takes its notes as a slice rather than scanning them all.
+    notes.sort_by_key(|(tick, _, _)| *tick);
     let mut bar_values = Vec::new();
     let mut bar_ids = Vec::new();
     for b in 0..bars {
@@ -279,10 +292,9 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             .checked_add(scale)
             .ok_or_else(|| Error::Malformed("MIDI bar end is too large".into()))?;
         let mut events = BTreeMap::<u32, Vec<Note>>::new();
-        for (tick, pitch, note_id) in notes
-            .iter()
-            .filter(|(tick, _, _)| *tick >= bar_start && *tick < bar_end)
-        {
+        let first = notes.partition_point(|(tick, _, _)| *tick < bar_start);
+        let last = notes.partition_point(|(tick, _, _)| *tick < bar_end);
+        for (tick, pitch, note_id) in &notes[first..last] {
             events.entry(*tick).or_default().push(Note {
                 id: *note_id,
                 midi: Some(i32::from(*pitch)),
