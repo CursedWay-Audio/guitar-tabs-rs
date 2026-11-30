@@ -76,5 +76,6 @@ pub mod texture;
 pub mod transforms;
 #[cfg(feature = "arrangement")]
 pub mod transitions;
-#[cfg(any(feature = "drums", feature = "rhythm"))]
+// Uses the rhythm module and the drum section requests; `rhythm` turns `drums` on.
+#[cfg(feature = "rhythm")]
 pub mod workflows;
