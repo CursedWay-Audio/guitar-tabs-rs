@@ -58,5 +58,8 @@ something cannot be tested.
 - Files stay at or below 800 production lines (`scripts/check-file-size.py`). Split the module; never raise
   the limit or add to `scripts/file-size-baseline.txt` (it can only shrink).
 - Update the documentation in the same pull request as the behaviour: `docs/src` (mdBook), rustdoc and README.md.
-- Tags `vMAJOR.MINOR.PATCH`; `release.yml` publishes the notes from `git-cliff`. Before tagging, also try `cargo add --git … --tag` in a fresh project: the lockfile hides dependency breaks.
+- Releases are automatic except the decision to publish: after every merge to `main`, `release-pr.yml`
+  keeps the pull request `chore(release): vX.Y.Z` up to date (the version and the notes come from the
+  Conventional Commits). The owner merges it to publish. Never bump the version or write release notes by hand.
+  A release is also published to crates.io (`CARGO_REGISTRY_TOKEN`).
 - Never commit secrets. CI scans for them; a finding is a blocker, not noise.

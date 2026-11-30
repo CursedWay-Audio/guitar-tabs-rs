@@ -5,15 +5,10 @@ bump the minor version, `fix` and `perf` bump the patch version, and breaking
 changes bump the major version. `build`, `chore`, `ci`, `docs`, `refactor`, and
 `test` commits do not create a release by themselves.
 
-Before a release, determine the next version from the latest tag and commits:
-
-```sh
-git-cliff --offline --bumped-version
-```
-
-Update `package.version` in both `Cargo.toml` and `Cargo.lock` in a reviewed PR,
-merge it after the normal CI gate passes, then create an annotated `vMAJOR.MINOR.PATCH` tag on that
-main commit and push the tag. The release workflow checks that the tag matches
-`Cargo.toml`, generates `CHANGELOG.md` and release notes, and publishes a GitHub
-Release with the changelog attached. The crate is not yet published to
-crates.io; releases are source tags and GitHub release notes.
+After every merge to `main`, `.github/workflows/release-pr.yml` computes the next version with
+`git-cliff --bumped-version`, sets it in `Cargo.toml` and both lockfiles, adds the release to
+`CHANGELOG.md`, and keeps the pull request `chore(release): vX.Y.Z` open with the release notes.
+Merging it is the decision to publish: `release-tag.yml` tags the merge commit, and the tag
+starts `release.yml`, which checks that the tag matches `Cargo.toml`, publishes the GitHub
+Release and then the crate on [crates.io](https://crates.io/crates/tabslib). Nobody bumps a
+version or writes release notes by hand.
