@@ -56,10 +56,12 @@ ai-ollama = ["ai-http"]
 ai-openai-compatible = ["ai-http"]
 ai-gemini = ["ai-http"]
 ai-anthropic = ["ai-http"]
-arrangement = []
+# Arranged sections carry drum parts and adapt riffs.
+arrangement = ["drums", "riffs"]
 assessment = []
 drums = []
-harmony = []
+# The second guitar part is checked against the requirements of the assessment.
+harmony = ["assessment"]
 rhythm = ["drums"]
 # Authoring a riff from a declarative specification.
 riffs = []

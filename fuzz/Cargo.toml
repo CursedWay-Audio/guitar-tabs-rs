@@ -1,0 +1,40 @@
+[package]
+name = "tabslib-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.tabslib]
+path = ".."
+default-features = false
+features = ["gp", "midi", "musicxml"]
+
+# Not part of the main build.
+[workspace]
+
+[[bin]]
+name = "gp_read"
+path = "fuzz_targets/gp_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "musicxml_read"
+path = "fuzz_targets/musicxml_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "midi_read"
+path = "fuzz_targets/midi_read.rs"
+test = false
+doc = false
+bench = false

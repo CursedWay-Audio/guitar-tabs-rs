@@ -23,6 +23,24 @@ Without `just`, the same gate is `cargo fmt --all -- --check`,
   silently dropped. A note count does not.
 - Public items are documented; `cargo doc` runs with warnings denied.
 
+## Fuzzing
+
+The GP, MusicXML and MIDI readers have [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html)
+targets in `fuzz/` (`gp_read`, `musicxml_read`, `midi_read`). They need a nightly toolchain:
+
+```sh
+cargo install cargo-fuzz --locked
+cd fuzz
+cargo +nightly fuzz run midi_read corpus/midi -- -max_total_time=60 -rss_limit_mb=2048
+```
+
+`fuzz/corpus/<format>` holds the small seed files; libFuzzer adds new inputs to the first
+corpus directory, so fuzz from a scratch copy and do not commit what it generates. A panic, a
+hang or running out of memory is a bug: open an issue, add a regression test with the minimised
+input (`cargo fuzz tmin`) and fix the reader. A returned `Err` is fine. CI runs each target
+for 60 seconds on pull requests that touch `src/format/` or `fuzz/`, and for 10 minutes every
+week (`fuzz.yml`, not a required check).
+
 ## What belongs here
 
 Model, codecs, deterministic edits, and style-neutral generation and
