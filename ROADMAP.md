@@ -33,7 +33,7 @@ Each item links its issue; the issue holds the details and the discussion.
 
 - [ ] Generator fixes driven by real composing work, each with a style-neutral
       reproduction (#48).
-- [ ] More assessment metrics for comparing a result with a reference (#49).
+- [x] More assessment metrics for comparing a result with a reference (#49).
 
 ## Later
 

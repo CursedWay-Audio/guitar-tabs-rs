@@ -31,6 +31,26 @@ General key determination, score statistics, integrity, and basic operations
 remain in the general `tabslib` modules. This package must not turn those into genre-specific
 rules or hide reference data inside an algorithm.
 
+### Comparing a result with a reference
+
+`compare_documents` (features `assessment` and `rhythm`) measures one track of a
+generated document against one track of a reference you supply. It returns plain
+numbers: the Jaccard overlap of per-bar rhythm cells, per-technique note shares and
+their distance, the pitch register of each side and its overlap, and notes per bar
+overall and per section. It compiles in no target; you decide what is good.
+Percussion tracks are rejected with `CompareError::Percussion`.
+
+```rust
+use tabslib::facade::generation::{compare_documents, CompareOptions};
+use tabslib::fixtures;
+
+let result = fixtures::scale_run();
+let reference = fixtures::scale_run();
+let c = compare_documents(&result, &reference, &CompareOptions::default())?;
+assert_eq!(c.rhythm_cell_overlap, 1.0);
+# Ok::<(), tabslib::facade::generation::CompareError>(())
+```
+
 The optional `ai` feature, off by default, depends on assessment reports and
 `serde_json` for canonical prompt and response data. It supplies a provider trait and validates
 that returned findings match a candidate diagnostic and score region. The

@@ -44,6 +44,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | write a riff from a spec | `facade::generation::write_riff` | — |
 | arrange motifs into a song | `facade::generation::arrange` | — |
 | assess a result | `facade::generation::assess_document`, `calibrate_document` | — |
+| compare a result with a reference | `facade::generation::compare_documents` | — |
 | GP bytes in, GP bytes out | `facade::file::*` (`transpose`, `generate_drums`, `assemble`, …) | — |
 | serialize the model | `Document::to_json`, `Document::from_json` (feature `json`) | — |
 

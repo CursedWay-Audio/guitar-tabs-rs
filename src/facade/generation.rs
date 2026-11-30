@@ -62,6 +62,11 @@ pub use crate::generation::assessment::{
     CalibrationValue, Diagnostic, DiagnosticClass, DiagnosticGroup, Measurement, Metric, Region,
     Severity,
 };
+#[cfg(all(feature = "assessment", feature = "rhythm"))]
+pub use crate::generation::assessment::{
+    compare as compare_documents, CompareError, CompareOptions, Comparison, PitchRange,
+    TechniqueShare,
+};
 pub use crate::generation::candidate_deck::{
     build_candidate_deck, CandidateDeck, DeckCandidateInput, DeckEntry, DeckError, DeckRequest,
     FeatureVector,
@@ -270,3 +275,7 @@ pub use crate::pitch::{
     retune_preserve_pitch, PitchError, PitchTarget, TuningPreset, TuningPresetError,
     TUNING_PRESETS,
 };
+
+#[cfg(test)]
+#[path = "generation_test.rs"]
+mod tests;
