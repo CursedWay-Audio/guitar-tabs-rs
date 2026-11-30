@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.2.1 - 2026-11-30
+
+### Bug Fixes
+- Every feature compiles on its own (#39) (ee3226a)
+
 ## v0.2.0 - 2026-11-30
 
 ### Bug Fixes
