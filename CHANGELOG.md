@@ -3,6 +3,16 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.2.0 - 2026-11-30
+
+### Bug Fixes
+- Retune returns InvalidSelection for a track outside the document (#19) (901de7d)
+- An assert pattern needs a word boundary (#21) (b61ecf3)
+
+
+### Features
+- Machine-readable --json output (#29) (1b1f17c)
+
 ## 0.1.1 - 2026-11-22
 
 ### Bug fixes
