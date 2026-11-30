@@ -18,6 +18,8 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 - **No style is built in.** Generation takes profiles and reference values from
   the caller. Nothing about a genre or band is compiled into the crate.
 - **Rhythm is exact.** Durations are fractions of a whole note, never floats.
+- **Browser.** Everything except the HTTP AI connectors builds for
+  `wasm32-unknown-unknown`; use the byte-oriented APIs there.
 - **Features.** Defaults cover GP, ASCII/HTML/PDF rendering, generation and
   assessment. Add `midi`, `musicxml`, `wav`, or an AI connector feature when you
   need it; see [Installation](installation.md).

@@ -37,7 +37,7 @@ Each item links its issue; the issue holds the details and the discussion.
 
 ## Later
 
-- [ ] WebAssembly build (#50).
+- [x] WebAssembly build (#50).
 - [ ] 1.0: freeze the public API (#51).
 
 ## Done
