@@ -6,6 +6,7 @@
 
 - [Installation](installation.md)
 - [Quick start](quickstart.md)
+- [Agent guide](agents.md)
 
 # Guide
 

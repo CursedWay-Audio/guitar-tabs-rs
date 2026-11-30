@@ -10,3 +10,6 @@ target/
 
 # mdBook output
 docs/book/
+
+# Python bytecode from scripts/
+__pycache__/
