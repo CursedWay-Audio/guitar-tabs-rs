@@ -190,3 +190,13 @@ fn severity_and_class_follow_the_code() {
 fn an_empty_report_groups_to_nothing() {
     assert!(group_diagnostics(&[]).is_empty());
 }
+
+#[cfg(feature = "rhythm")]
+#[test]
+fn compare_is_reachable_from_the_assessment_module() {
+    let doc = fixtures::power_chords();
+    let comparison =
+        compare(&doc, &doc, &CompareOptions::default()).expect("a fixture compares with itself");
+    assert_eq!(comparison.technique_distance, 0.0);
+    assert_eq!(comparison.register_overlap, 1.0);
+}

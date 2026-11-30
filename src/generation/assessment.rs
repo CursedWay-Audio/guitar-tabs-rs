@@ -13,6 +13,12 @@ use crate::model::{sounding_pitch, Bar, Document, Rhythm, Technique};
 #[path = "assessment/quality.rs"]
 mod quality;
 
+#[cfg(feature = "rhythm")]
+#[path = "assessment/compare.rs"]
+mod compare;
+
+#[cfg(feature = "rhythm")]
+pub use compare::{compare, CompareError, CompareOptions, Comparison, PitchRange, TechniqueShare};
 pub use quality::{HYPERMETER_BARS, LOW_STRINGS};
 
 /// A score region, using zero-based indexes into the document model.
