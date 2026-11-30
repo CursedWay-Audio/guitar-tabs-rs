@@ -7,6 +7,7 @@
 #![warn(missing_docs)]
 #![warn(clippy::missing_errors_doc)]
 
+pub mod diff;
 pub mod edits;
 pub mod error;
 pub mod evaluation;

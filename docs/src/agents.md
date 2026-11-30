@@ -38,7 +38,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | slice / splice / append bars | `edits::slice`, `edits::splice`, `edits::append` | `tabs slice`, `tabs append` |
 | section markers | `edits::set_section`, `edits::rename_section` | `tabs section` |
 | techniques over a selection | `selection::set_technique`, `selection::clear_technique` | — |
-| compare two versions | — | `tabs diff a.gp b.gp` |
+| compare two versions | `diff::diff(&left, &right)` → `ScoreDiff` | `tabs diff a.gp b.gp` |
 | export MIDI | `format::midi` (feature `midi`) | `tabs midi in.gp out.mid` |
 | add drums / bass / harmony | `facade::generation::{generate_drums, generate_bass, generate_harmony}` | — |
 | write a riff from a spec | `facade::generation::write_riff` | — |
@@ -48,8 +48,8 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | serialize the model | `Document::to_json`, `Document::from_json` (feature `json`) | — |
 
 Run `tabs` with no arguments for the full CLI usage. Add `--json` to any
-command for one compact JSON document instead of text; `tabs diff --json` lists
-every changed `(track, bar)`. The fields are listed in the
+command for one compact JSON document instead of text; `tabs diff --json` reports
+the full `ScoreDiff` with one-based numbers. The fields are listed in the
 [`tabs` README](https://github.com/ansromanov/tabslib-rs/blob/main/extras/README.md#machine-readable-output).
 
 ## A minimal round trip

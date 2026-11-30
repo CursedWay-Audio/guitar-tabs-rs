@@ -11,7 +11,8 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::{json, Value};
-use tabslib::format::ascii::{render_compare, render_track};
+use tabslib::diff::{BarChangeKind, ScoreDiff, TrackChange};
+use tabslib::format::ascii::render_track;
 use tabslib::format::gp::Gp;
 use tabslib::format::midi;
 use tabslib::format::WriteFormat;
@@ -184,20 +185,135 @@ fn tab(args: &[String]) -> CliResult<(String, Value)> {
     Ok((rendered, value))
 }
 
-/// One-based `(track, bar)` pairs whose rendering differs between the scores,
-/// over the tracks and bars both have.
-fn changed_bars(left: &Document, right: &Document) -> CliResult<Vec<Value>> {
-    let bars = left.master_bars.len().min(right.master_bars.len());
-    let tracks = left.tracks.len().min(right.tracks.len());
-    let mut changed = Vec::new();
-    for track in 0..tracks {
-        for bar in 0..bars {
-            if render_track(left, track, bar, bar)? != render_track(right, track, bar, bar)? {
-                changed.push(json!({ "track": track + 1, "bar": bar + 1 }));
+/// Adds one to every `track`, `bar` and `beats` number, turning the library's
+/// zero-based positions into the CLI's one-based ones.
+fn one_based(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, item) in map.iter_mut() {
+                match (key.as_str(), item.as_u64()) {
+                    ("track" | "bar", Some(number)) => *item = json!(number + 1),
+                    ("beats", _) => {
+                        if let Value::Array(beats) = item {
+                            for beat in beats.iter_mut() {
+                                if let Some(number) = beat.as_u64() {
+                                    *beat = json!(number + 1);
+                                }
+                            }
+                        }
+                    }
+                    _ => one_based(item),
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(one_based),
+        _ => {}
+    }
+}
+
+/// Changed bars rendered side by side, at most this many, to keep output short.
+const RENDERED_BARS: usize = 12;
+
+fn side_by_side(left: &str, right: &str) -> String {
+    let width = left
+        .lines()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
+    let (a, b): (Vec<&str>, Vec<&str>) = (left.lines().collect(), right.lines().collect());
+    (0..a.len().max(b.len()))
+        .map(|index| {
+            let l = a.get(index).copied().unwrap_or("");
+            let r = b.get(index).copied().unwrap_or("");
+            format!("{l:<width$}   {r}").trim_end().to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn diff_text(left: &Document, right: &Document, changes: &ScoreDiff) -> CliResult<String> {
+    if changes.is_empty() {
+        return Ok("no differences".into());
+    }
+    let mut lines = Vec::new();
+    if let Some((from, to)) = &changes.title {
+        lines.push(format!("title: {from:?} -> {to:?}"));
+    }
+    if let Some((from, to)) = &changes.artist {
+        lines.push(format!("artist: {from:?} -> {to:?}"));
+    }
+    if changes.bar_count.0 != changes.bar_count.1 {
+        lines.push(format!(
+            "bars: {} -> {}",
+            changes.bar_count.0, changes.bar_count.1
+        ));
+    }
+    for change in &changes.tracks {
+        lines.push(match change {
+            TrackChange::Added { track } => format!("track {}: added", track + 1),
+            TrackChange::Removed { track } => format!("track {}: removed", track + 1),
+            TrackChange::Renamed { track, from, to } => {
+                format!("track {}: renamed {from:?} -> {to:?}", track + 1)
+            }
+            TrackChange::Retuned { track, from, to } => {
+                format!("track {}: retuned {from:?} -> {to:?}", track + 1)
+            }
+        });
+    }
+    for change in &changes.sections {
+        lines.push(format!(
+            "bar {}: section {:?} -> {:?}",
+            change.bar + 1,
+            change.from,
+            change.to
+        ));
+    }
+    for change in &changes.meters {
+        lines.push(format!(
+            "bar {}: time {}/{} -> {}/{}",
+            change.bar + 1,
+            change.from.0,
+            change.from.1,
+            change.to.0,
+            change.to.1
+        ));
+    }
+    for change in &changes.tempo {
+        let bpm = |value: Option<f64>| value.map_or("-".to_string(), |bpm| format!("{bpm}"));
+        lines.push(format!(
+            "bar {}: tempo {} -> {}",
+            change.bar + 1,
+            bpm(change.from),
+            bpm(change.to)
+        ));
+    }
+    for (index, change) in changes.bars.iter().enumerate() {
+        let place = format!("track {}, bar {}", change.track + 1, change.bar + 1);
+        match &change.kind {
+            BarChangeKind::Added => lines.push(format!("{place}: added")),
+            BarChangeKind::Removed => lines.push(format!("{place}: removed")),
+            BarChangeKind::Changed {
+                notes_added,
+                notes_removed,
+                ..
+            } => {
+                lines.push(format!(
+                    "{place}: changed (+{notes_added} -{notes_removed} notes)"
+                ));
+                if index < RENDERED_BARS {
+                    let render = |doc| render_track(doc, change.track, change.bar, change.bar);
+                    lines.push(side_by_side(&render(left)?, &render(right)?));
+                }
             }
         }
     }
-    Ok(changed)
+    if changes.bars.len() > RENDERED_BARS {
+        lines.push(format!(
+            "({} more changed bars not drawn; use --json for the full list)",
+            changes.bars.len() - RENDERED_BARS
+        ));
+    }
+    Ok(lines.join("\n"))
 }
 
 fn diff(args: &[String]) -> CliResult<(String, Value)> {
@@ -206,16 +322,17 @@ fn diff(args: &[String]) -> CliResult<(String, Value)> {
     }
     let left = score(&args[0])?;
     let right = score(&args[1])?;
-    let text = format!(
-        "{}\n--- right ---\n{}",
-        render_compare(&left, 0, (0, 0), (0, 0))?,
-        render_track(&right, 0, 0, 0)?
-    );
-    let value = json!({
-        "left": { "file": args[0], "tracks": left.tracks.len(), "bars": left.master_bars.len(), "notes": left.note_count() },
-        "right": { "file": args[1], "tracks": right.tracks.len(), "bars": right.master_bars.len(), "notes": right.note_count() },
-        "changed": changed_bars(&left, &right)?,
-    });
+    let changes = tabslib::diff::diff(&left, &right);
+    let text = diff_text(&left, &right, &changes)?;
+    let mut value = serde_json::to_value(&changes)?;
+    one_based(&mut value);
+    value["changed"] = json!(changes
+        .bars
+        .iter()
+        .map(|change| json!({ "track": change.track + 1, "bar": change.bar + 1 }))
+        .collect::<Vec<_>>());
+    value["left"] = json!({ "file": args[0], "tracks": left.tracks.len(), "bars": left.master_bars.len(), "notes": left.note_count() });
+    value["right"] = json!({ "file": args[1], "tracks": right.tracks.len(), "bars": right.master_bars.len(), "notes": right.note_count() });
     Ok((text, value))
 }
 
