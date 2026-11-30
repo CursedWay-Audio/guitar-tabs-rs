@@ -78,3 +78,10 @@ required-features = ["midi", "ascii", "gp"]
 [[test]]
 name = "arrangement_plan_surface"
 required-features = ["ai", "ascii", "arrangement"]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
