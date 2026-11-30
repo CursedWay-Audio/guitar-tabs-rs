@@ -32,8 +32,8 @@ jobs:
         run: cargo llvm-cov --all-features --no-report
       - name: Report
         run: |
-          cargo llvm-cov report --all-features --lcov --output-path lcov.info
-          { echo '## Line coverage'; echo '```'; cargo llvm-cov report --all-features --summary-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cargo llvm-cov report --lcov --output-path lcov.info
+          { echo '## Line coverage'; echo '```'; cargo llvm-cov report --summary-only; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: lcov
