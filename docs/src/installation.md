@@ -48,6 +48,28 @@ Add features by name:
 cargo add tabslib --git https://github.com/ansromanov/tabslib-rs --features midi,musicxml
 ```
 
+## WebAssembly
+
+The crate builds for `wasm32-unknown-unknown` with every feature except the HTTP
+AI connectors (`ai-anthropic`, `ai-openai-compatible`, `ai-gemini`,
+`ai-ollama`), which need a blocking HTTP client that the browser does not have;
+enabling one there stops the build with a message saying so. CI builds both the
+bare core and every other feature for wasm32.
+
+Use the byte-oriented APIs in the browser: `tabslib::load(&bytes)`,
+`Gp::write(&doc)`, and `facade::file`, which takes and returns bytes. Three things
+open paths and so compile but return an I/O error there, because the browser has
+no file system: WAV rendering, which reads the SoundFont from a path
+(`facade::render_wav`, `facade::file::render_wav`), and `FileDecisionStore` in the
+AI decision workflow (use `MemoryDecisionStore` instead). With `ai`, supply your
+own `RationaleProvider`, for example one that calls a model through `fetch` in
+JavaScript.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --lib --release --target wasm32-unknown-unknown --features midi,musicxml
+```
+
 ## The `tabs` command-line tool
 
 The repository also ships `tabs`, a small CLI for everyday score chores

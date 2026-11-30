@@ -7,6 +7,15 @@
 #![warn(missing_docs)]
 #![warn(clippy::missing_errors_doc)]
 
+// The HTTP AI connectors use a blocking HTTP client, which does not exist in a
+// browser. Everything else builds for wasm32 (CI checks it); with `ai` alone, a
+// browser app supplies its own `RationaleProvider`.
+#[cfg(all(feature = "ai-http", target_arch = "wasm32"))]
+compile_error!(
+    "the HTTP AI connectors (ai-anthropic, ai-openai-compatible, ai-gemini, ai-ollama) \
+     are not available on wasm32; enable `ai` and implement `RationaleProvider` instead"
+);
+
 pub mod diff;
 pub mod edits;
 pub mod error;
