@@ -1,8 +1,7 @@
 # Roadmap
 
-**Status: 0.1.1.** Everything listed under *Done* is implemented and
-tested. The public API may still change before 1.0, and the crate is not yet on
-crates.io.
+**Status: 0.3, on [crates.io](https://crates.io/crates/tabslib).** Everything listed
+under *Done* is implemented and tested. The public API may still change before 1.0.
 
 Scope: notation, codecs, deterministic edits, and style-neutral generation and
 assessment. A feature belongs here when it can be specified without naming a
@@ -19,7 +18,7 @@ Each item links its issue; the issue holds the details and the discussion.
 - [ ] `cargo-deny`, shared lint levels and coverage in CI (#35).
 - [x] `tabs diff` shows the differences, not bar 1 of each file (#30).
 - [ ] Release v0.2.0 (#41).
-- [ ] Publish to crates.io (#42).
+- [x] Publish to crates.io (#42).
 
 ## 0.3 — complete GP coverage
 

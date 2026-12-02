@@ -2,13 +2,14 @@
 
 **Tablature and deterministic music generation for Rust.**
 
+[![crates.io](https://img.shields.io/crates/v/tabslib.svg)](https://crates.io/crates/tabslib)
 [![CI](https://github.com/ansromanov/tabslib-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/tabslib-rs/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://ansromanov.github.io/tabslib-rs/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 ![MSRV](https://img.shields.io/badge/rust-1.89%2B-orange)
 
 ```sh
-cargo add tabslib --git https://github.com/ansromanov/tabslib-rs
+cargo add tabslib
 ```
 
 tabslib reads, inspects, edits and writes fretted-instrument notation — Guitar
@@ -55,9 +56,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Status
 
-**0.1.1.** Everything above is implemented and covered by more than
+**0.3.** Everything above is implemented and covered by more than
 500 tests, clippy runs with warnings denied, and every public item is documented.
-The API may still change before 1.0, and the crate is not yet on crates.io.
+The crate is on [crates.io](https://crates.io/crates/tabslib); the API may still change before 1.0.
 See the [roadmap](ROADMAP.md) for what comes next.
 
 | area | state |
@@ -75,9 +76,9 @@ See the [roadmap](ROADMAP.md) for what comes next.
 As a library (Rust 1.89+):
 
 ```sh
-cargo add tabslib --git https://github.com/ansromanov/tabslib-rs
+cargo add tabslib
 # pick formats and features
-cargo add tabslib --git https://github.com/ansromanov/tabslib-rs --features midi,musicxml,ai-anthropic
+cargo add tabslib --features midi,musicxml,ai-anthropic
 ```
 
 The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
