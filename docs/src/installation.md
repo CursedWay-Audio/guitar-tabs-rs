@@ -1,22 +1,23 @@
 # Installation
 
-tabslib needs Rust 1.89 or newer. It is not
-yet published to crates.io, so depend on it from Git.
+tabslib needs Rust 1.89 or newer and is published on
+[crates.io](https://crates.io/crates/tabslib).
 
 ## As a library
 
 ```sh
-cargo add tabslib --git https://github.com/ansromanov/tabslib-rs
+cargo add tabslib
 ```
 
 or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-tabslib = { git = "https://github.com/ansromanov/tabslib-rs" }
+tabslib = "0.3"
 ```
 
-Pin a release with `tag = "v0.1.1"`, or a revision with `rev = "<commit>"`.
+To follow unreleased changes, depend on Git instead:
+`tabslib = { git = "https://github.com/ansromanov/tabslib-rs" }`.
 
 ## Choosing features
 
@@ -39,13 +40,13 @@ The smallest build is the model, inspection and edits alone, with `thiserror`
 as the only dependency:
 
 ```toml
-tabslib = { git = "https://github.com/ansromanov/tabslib-rs", default-features = false }
+tabslib = { version = "0.3", default-features = false }
 ```
 
 Add features by name:
 
 ```sh
-cargo add tabslib --git https://github.com/ansromanov/tabslib-rs --features midi,musicxml
+cargo add tabslib --features midi,musicxml
 ```
 
 ## WebAssembly
