@@ -3,7 +3,10 @@
 
 use std::{env, fs};
 
-use tabslib::facade::{file, generation::{self, HarmonyConfig, HarmonyType}};
+use tabslib::facade::{
+    file,
+    generation::{self, HarmonyConfig, HarmonyType},
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = env::args().skip(1).collect();
@@ -13,7 +16,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut document = file::read(&fs::read(&a[0])?)?;
     let source: usize = a[2].parse()?;
     let steps: i32 = a.get(3).map_or(Ok(2), |s| s.parse())?;
-    let tuning = document.tracks.get(source).ok_or("no such track")?.tuning.clone();
+    let tuning = document
+        .tracks
+        .get(source)
+        .ok_or("no such track")?
+        .tuning
+        .clone();
     let mut config = HarmonyConfig::diatonic_third(source, 1);
     config.harmony = HarmonyType::Diatonic { steps };
     config.tuning = tuning;

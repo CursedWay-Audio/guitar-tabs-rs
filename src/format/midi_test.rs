@@ -1,6 +1,6 @@
 use super::*;
 use crate::inspect::{self, BarFeel};
-use crate::model::{NoteValue, Rhythm};
+use crate::model::{NoteValue, Rhythm, Technique};
 
 #[test]
 fn reader_preserves_the_onsets_written_in_midi_ticks() {
@@ -128,4 +128,36 @@ fn writer_emits_tempo_map_time_signatures_and_track_metadata() {
         .any(|w| w == [0xff, 0x51, 3, 0x04, 0xd1, 0x8d]));
     assert!(bytes.windows(4).any(|w| w == [0xff, 0x03, 4, b'L']));
     assert!(bytes.windows(2).any(|w| w == [0xc2, 30]));
+}
+
+#[test]
+fn writer_maps_techniques_to_velocity_and_merges_ties() {
+    assert_eq!(super::dynamic_velocity("mf"), Some(80));
+    assert_eq!(super::note_velocity(100, &[Technique::Accent]), 120);
+    assert_eq!(super::note_velocity(100, &[Technique::Ghost]), 50);
+    assert_eq!(
+        super::note_velocity(100, &[Technique::PalmMute, Technique::Accent]),
+        112
+    );
+
+    let mut source = crate::fixtures::power_chords();
+    let plain = write(&source)
+        .windows(1)
+        .filter(|w| w[0] & 0xf0 == 0x90)
+        .count();
+    for bar in &mut source.bars {
+        for beat in bar.voices.iter_mut().flat_map(|v| v.beats.iter_mut()) {
+            for note in &mut beat.notes {
+                note.techniques.push(Technique::TieDestination);
+            }
+        }
+    }
+    let tied = write(&source)
+        .windows(1)
+        .filter(|w| w[0] & 0xf0 == 0x90)
+        .count();
+    assert!(
+        tied < plain,
+        "ties must not re-strike notes ({tied} vs {plain})"
+    );
 }

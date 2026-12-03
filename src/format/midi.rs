@@ -5,11 +5,15 @@
 //! signatures on a conductor track (120 BPM when the document has none),
 //! following the playback order, so repeats repeat their tempo too. Gradual
 //! (`linear`) tempo changes are written as steps.
-//! Each track gets its name, program change and channel.
+//! Each track gets its name, program change and channel. Velocity follows the
+//! written dynamic and the accent, ghost, dead and palm-mute techniques; a tie
+//! destination extends the sounding note instead of striking it again.
 
 use crate::error::{Error, Result};
 use crate::format::{ReadFormat, WriteFormat};
-use crate::model::{Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Track, Voice};
+use crate::model::{
+    Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Technique, Track, Voice,
+};
 use std::collections::BTreeMap;
 
 /// Standard MIDI file adapter using format 1 and 480 ticks per quarter.
@@ -107,7 +111,9 @@ pub fn write(doc: &Document) -> Vec<u8> {
     output.extend(tempo);
     for (track_index, track) in doc.tracks.iter().enumerate() {
         let channel = track.midi_channel.unwrap_or(0).clamp(0, 15) as u8;
-        let mut absolute = Vec::new();
+        let mut absolute: Vec<(u32, u8, u8, u8)> = Vec::new();
+        let mut open_notes: BTreeMap<u8, usize> = BTreeMap::new();
+        let mut base_velocity = 100u8;
         let mut cursor = 0;
         for master_index in crate::inspect::playback_order(doc) {
             let master = &doc.master_bars[master_index];
@@ -116,6 +122,9 @@ pub fn write(doc: &Document) -> Vec<u8> {
                 if let Some(voice) = bar.voices.first() {
                     for beat in &voice.beats {
                         let duration = ticks(beat.rhythm);
+                        if let Some(dynamic) = beat.dynamic.as_deref() {
+                            base_velocity = dynamic_velocity(dynamic).unwrap_or(base_velocity);
+                        }
                         for note in &beat.notes {
                             let midi = note
                                 .articulation
@@ -131,8 +140,29 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 .or(note.midi)
                                 .filter(|n| (0..=127).contains(n));
                             if let Some(midi) = midi {
-                                absolute.push((cursor, 0x90 | channel, midi as u8, 100));
-                                absolute.push((cursor + duration, 0x80 | channel, midi as u8, 0));
+                                let pitch = midi as u8;
+                                let tied = note.techniques.contains(&Technique::TieDestination);
+                                match open_notes.get(&pitch) {
+                                    // A tie continues the sounding note instead of striking it again.
+                                    Some(&off) if tied && absolute[off].0 == cursor => {
+                                        absolute[off].0 = cursor + duration;
+                                    }
+                                    _ => {
+                                        absolute.push((
+                                            cursor,
+                                            0x90 | channel,
+                                            pitch,
+                                            note_velocity(base_velocity, &note.techniques),
+                                        ));
+                                        absolute.push((
+                                            cursor + duration,
+                                            0x80 | channel,
+                                            pitch,
+                                            0,
+                                        ));
+                                        open_notes.insert(pitch, absolute.len() - 1);
+                                    }
+                                }
                             }
                         }
                         cursor += duration;
@@ -166,6 +196,36 @@ pub fn write(doc: &Document) -> Vec<u8> {
         output.extend(events);
     }
     output
+}
+
+/// MIDI velocity for a written dynamic mark.
+fn dynamic_velocity(mark: &str) -> Option<u8> {
+    Some(match mark.to_ascii_uppercase().as_str() {
+        "PPP" => 20,
+        "PP" => 33,
+        "P" => 49,
+        "MP" => 64,
+        "MF" => 80,
+        "F" => 96,
+        "FF" => 112,
+        "FFF" => 127,
+        _ => return None,
+    })
+}
+
+/// Velocity of one note: the running dynamic, shaped by accent, ghost, dead and palm mute.
+fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
+    let mut velocity = i32::from(base);
+    for technique in techniques {
+        match technique {
+            Technique::Accent => velocity += 20,
+            Technique::Ghost => velocity /= 2,
+            Technique::Dead => velocity = velocity * 2 / 5,
+            Technique::PalmMute => velocity -= 8,
+            _ => {}
+        }
+    }
+    velocity.clamp(1, 127) as u8
 }
 
 /// Tempo and time-signature meta events for the whole playback.
