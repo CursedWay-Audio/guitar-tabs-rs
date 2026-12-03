@@ -102,6 +102,7 @@ fn reader_still_reads_a_note_within_the_bar_limit() {
 
     assert_eq!(doc.bars.len(), 512);
     assert_eq!(doc.note_count(), 1);
+}
 
 #[test]
 fn writer_emits_tempo_map_time_signatures_and_track_metadata() {

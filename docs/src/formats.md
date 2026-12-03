@@ -19,6 +19,17 @@ with no format code and `thiserror` as the only dependency. CI enforces it.
 
 See [Architecture](architecture.md).
 
+## MIDI export
+
+`format::midi::write` produces a format-1 file at 480 ticks per quarter note,
+following the playback order (repeats are unrolled). The first track is a
+conductor track with the tempo map and the time signatures, so the file lines
+up with the score in a DAW; gradual (`linear`) tempo changes are written as
+steps. Every other track carries its name, program change and channel. Note
+velocity follows the written dynamic and the accent, ghost, dead and palm-mute
+techniques; a tie destination extends the sounding note; all voices of a bar
+sound. The reader skips tempo events and leaves `tempo_map` empty.
+
 ## GP adapter coverage
 
 Reading and writing are covered by deterministic model and codec tests. The GP
