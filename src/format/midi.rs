@@ -5,7 +5,7 @@
 //! signatures on a conductor track (120 BPM when the document has none),
 //! following the playback order, so repeats repeat their tempo too. Gradual
 //! (`linear`) tempo changes are written as steps.
-//! Each track gets its name, program change and channel. Velocity follows the
+//! All voices of a bar sound together. Each track gets its name, program change and channel. Velocity follows the
 //! written dynamic and the accent, ghost, dead and palm-mute techniques; a tie
 //! destination extends the sounding note instead of striking it again.
 
@@ -119,7 +119,10 @@ pub fn write(doc: &Document) -> Vec<u8> {
             let master = &doc.master_bars[master_index];
             let bar_id = *master.bar_ids.get(track_index).unwrap_or(&-1);
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == bar_id as u32) {
-                if let Some(voice) = bar.voices.first() {
+                let bar_start = cursor;
+                let mut bar_end = cursor;
+                for voice in &bar.voices {
+                    cursor = bar_start;
                     for beat in &voice.beats {
                         let duration = ticks(beat.rhythm);
                         if let Some(dynamic) = beat.dynamic.as_deref() {
@@ -167,7 +170,9 @@ pub fn write(doc: &Document) -> Vec<u8> {
                         }
                         cursor += duration;
                     }
+                    bar_end = bar_end.max(cursor);
                 }
+                cursor = bar_end;
             }
         }
         absolute.sort_by_key(|(at, status, _, _)| (*at, *status & 0xf0));

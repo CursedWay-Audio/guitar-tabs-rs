@@ -161,3 +161,13 @@ fn writer_maps_techniques_to_velocity_and_merges_ties() {
         "ties must not re-strike notes ({tied} vs {plain})"
     );
 }
+
+#[test]
+fn writer_sounds_every_voice_of_a_bar() {
+    let mut source = crate::fixtures::power_chords();
+    let single = write(&source).iter().filter(|b| **b == 0x90).count();
+    let extra = source.bars[0].voices[0].clone();
+    source.bars[0].voices.push(extra);
+    let both = write(&source).iter().filter(|b| **b == 0x90).count();
+    assert!(both > single);
+}
