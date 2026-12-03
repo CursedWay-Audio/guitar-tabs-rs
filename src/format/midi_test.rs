@@ -102,4 +102,30 @@ fn reader_still_reads_a_note_within_the_bar_limit() {
 
     assert_eq!(doc.bars.len(), 512);
     assert_eq!(doc.note_count(), 1);
+
+#[test]
+fn writer_emits_tempo_map_time_signatures_and_track_metadata() {
+    let mut source = crate::fixtures::drum_patterns();
+    source.tempo_map = vec![
+        crate::model::TempoChange {
+            at_bar: 0,
+            bpm: 120.0,
+            linear: false,
+        },
+        crate::model::TempoChange {
+            at_bar: 1,
+            bpm: 190.0,
+            linear: false,
+        },
+    ];
+    source.tracks[0].name = "Lead".into();
+    source.tracks[0].midi_program = Some(30);
+    source.tracks[0].midi_channel = Some(2);
+    let bytes = write(&source);
+    // 190 BPM = 315789 us = 0x04D18D
+    assert!(bytes
+        .windows(6)
+        .any(|w| w == [0xff, 0x51, 3, 0x04, 0xd1, 0x8d]));
+    assert!(bytes.windows(4).any(|w| w == [0xff, 0x03, 4, b'L']));
+    assert!(bytes.windows(2).any(|w| w == [0xc2, 30]));
 }

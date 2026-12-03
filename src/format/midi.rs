@@ -1,9 +1,11 @@
 //! Standard MIDI file import and export.
 //!
-//! The MIDI codec does not parse or preserve tempo automation;
-//! `tempo_map` on imported or exported documents is left unmodelled.
-//! Imports skip SetTempo meta events; exports write a fixed 120 BPM
-//! metronome mark.
+//! The MIDI codec does not parse tempo automation: imports skip SetTempo meta
+//! events and leave `tempo_map` empty. Exports write the tempo map and the time
+//! signatures on a conductor track (120 BPM when the document has none),
+//! following the playback order, so repeats repeat their tempo too. Gradual
+//! (`linear`) tempo changes are written as steps.
+//! Each track gets its name, program change and channel.
 
 use crate::error::{Error, Result};
 use crate::format::{ReadFormat, WriteFormat};
@@ -99,12 +101,12 @@ pub fn write(doc: &Document) -> Vec<u8> {
     output.extend(1u16.to_be_bytes());
     output.extend((doc.tracks.len() as u16 + 1).to_be_bytes());
     output.extend(480u16.to_be_bytes());
-    let mut tempo = Vec::new();
-    tempo.extend([0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0xff, 0x2f, 0]);
+    let tempo = conductor_track(doc);
     output.extend(b"MTrk");
     output.extend((tempo.len() as u32).to_be_bytes());
     output.extend(tempo);
-    for (track_index, _track) in doc.tracks.iter().enumerate() {
+    for (track_index, track) in doc.tracks.iter().enumerate() {
+        let channel = track.midi_channel.unwrap_or(0).clamp(0, 15) as u8;
         let mut absolute = Vec::new();
         let mut cursor = 0;
         for master_index in crate::inspect::playback_order(doc) {
@@ -129,8 +131,8 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 .or(note.midi)
                                 .filter(|n| (0..=127).contains(n));
                             if let Some(midi) = midi {
-                                absolute.push((cursor, 0x90, midi as u8, 100));
-                                absolute.push((cursor + duration, 0x80, midi as u8, 0));
+                                absolute.push((cursor, 0x90 | channel, midi as u8, 100));
+                                absolute.push((cursor + duration, 0x80 | channel, midi as u8, 0));
                             }
                         }
                         cursor += duration;
@@ -138,8 +140,15 @@ pub fn write(doc: &Document) -> Vec<u8> {
                 }
             }
         }
-        absolute.sort_by_key(|(at, status, _, _)| (*at, *status));
+        absolute.sort_by_key(|(at, status, _, _)| (*at, *status & 0xf0));
         let mut events = Vec::new();
+        let name = track.name.as_bytes();
+        events.extend([0, 0xff, 0x03]);
+        events.extend(varint(name.len() as u32));
+        events.extend(name);
+        if let Some(program) = track.midi_program.filter(|p| (0..=127).contains(p)) {
+            events.extend([0, 0xc0 | channel, program as u8]);
+        }
         let mut previous = 0;
         for (at, status, pitch, velocity) in absolute {
             push_event(
@@ -157,6 +166,46 @@ pub fn write(doc: &Document) -> Vec<u8> {
         output.extend(events);
     }
     output
+}
+
+/// Tempo and time-signature meta events for the whole playback.
+fn conductor_track(doc: &Document) -> Vec<u8> {
+    let tempo_at = |bar: usize| {
+        doc.tempo_map
+            .iter()
+            .filter(|change| change.at_bar <= bar)
+            .max_by_key(|change| change.at_bar)
+            .map_or(120.0, |change| change.bpm)
+    };
+    let mut events = Vec::new();
+    let (mut cursor, mut last_tempo, mut last_time, mut last_event) = (0u32, 0.0, (0, 0), 0u32);
+    for index in crate::inspect::playback_order(doc) {
+        let master = &doc.master_bars[index];
+        let bpm = tempo_at(index);
+        if master.time != last_time && master.time.0 > 0 && master.time.1.is_power_of_two() {
+            events.extend(varint(cursor - last_event));
+            events.extend([
+                0xff,
+                0x58,
+                4,
+                master.time.0 as u8,
+                master.time.1.trailing_zeros() as u8,
+                24,
+                8,
+            ]);
+            (last_time, last_event) = (master.time, cursor);
+        }
+        if bpm != last_tempo {
+            let micros = (60_000_000.0 / bpm.max(1.0)).round() as u32;
+            events.extend(varint(cursor - last_event));
+            events.extend([0xff, 0x51, 3]);
+            events.extend(&micros.to_be_bytes()[1..]);
+            (last_tempo, last_event) = (bpm, cursor);
+        }
+        cursor += master.time.0 * 1920 / master.time.1.max(1);
+    }
+    events.extend([0, 0xff, 0x2f, 0]);
+    events
 }
 
 fn read_u32(bytes: &[u8], at: &mut usize) -> Option<u32> {
