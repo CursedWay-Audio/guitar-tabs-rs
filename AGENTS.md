@@ -1,17 +1,17 @@
-# AGENTS.md — guitartabs-rs
+# AGENTS.md — guitar-tabs-rs
 
 > Canonical instructions for this repository, read by Claude Code, Codex and other
 > agents. Keep it short: no file tree and no symbol index, they rot. Use `ls`, `grep`
 > and the module docs instead.
 
-guitartabs-rs is tablature and deterministic music generation for Rust. Licence: MIT OR Apache-2.0. This repository is public: nothing private
+guitar-tabs-rs is tablature and deterministic music generation for Rust. Licence: MIT OR Apache-2.0. This repository is public: nothing private
 (credentials, host names, internal paths, other people's licensed material) goes in.
 
 ## Using the library
 
 To use guitar-tabs rather than change it, read `docs/src/agents.md` (published as
-https://ansromanov.github.io/guitartabs-rs/agents.html) or the whole book as one file,
-https://ansromanov.github.io/guitartabs-rs/llms-full.txt.
+https://ansromanov.github.io/guitar-tabs-rs/agents.html) or the whole book as one file,
+https://ansromanov.github.io/guitar-tabs-rs/llms-full.txt.
 
 ## Layout
 

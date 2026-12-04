@@ -1,7 +1,7 @@
 # Security policy
 
 Please report vulnerabilities privately through
-[GitHub security advisories](https://github.com/ansromanov/guitartabs-rs/security/advisories/new),
+[GitHub security advisories](https://github.com/ansromanov/guitar-tabs-rs/security/advisories/new),
 not in a public issue. Include the version, what you did and what you saw.
 
 Fixes go into the latest release; there are no backports while the project is 0.x.
