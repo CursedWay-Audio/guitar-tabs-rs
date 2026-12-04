@@ -31,4 +31,6 @@ Run it from a checkout with `cargo run --example quickstart`, or pass a file:
 | [`export_track`](https://github.com/ansromanov/tabslib-rs/blob/main/examples/export_track.rs) | one track as JSON notes in MIDI ticks, repeats expanded |
 | [`export_drums`](https://github.com/ansromanov/tabslib-rs/blob/main/examples/export_drums.rs) | the drum track as JSON notes in MIDI ticks, for a DAW |
 | [`restyle`](https://github.com/ansromanov/tabslib-rs/blob/main/examples/restyle.rs) | batch presentation edits: fader levels, zoom, tuning label in the file name |
+| [`tab2midi`](https://github.com/ansromanov/tabslib-rs/blob/main/examples/tab2midi.rs) | one MIDI file per track plus the whole score, with an optional pitch shift that ignores fret limits, for DAW import |
+| [`harmonize`](https://github.com/ansromanov/tabslib-rs/blob/main/examples/harmonize.rs) | adds a diatonic harmony track to a chosen source track |
 | [`bench`](https://github.com/ansromanov/tabslib-rs/blob/main/examples/bench.rs) | load, save and walk timing for one file |

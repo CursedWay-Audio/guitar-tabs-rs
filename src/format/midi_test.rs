@@ -1,6 +1,6 @@
 use super::*;
 use crate::inspect::{self, BarFeel};
-use crate::model::{NoteValue, Rhythm};
+use crate::model::{NoteValue, Rhythm, Technique};
 
 #[test]
 fn reader_preserves_the_onsets_written_in_midi_ticks() {
@@ -102,4 +102,118 @@ fn reader_still_reads_a_note_within_the_bar_limit() {
 
     assert_eq!(doc.bars.len(), 512);
     assert_eq!(doc.note_count(), 1);
+}
+
+#[test]
+fn writer_emits_tempo_map_time_signatures_and_track_metadata() {
+    let mut source = crate::fixtures::drum_patterns();
+    source.tempo_map = vec![
+        crate::model::TempoChange {
+            at_bar: 0,
+            bpm: 120.0,
+            linear: false,
+        },
+        crate::model::TempoChange {
+            at_bar: 1,
+            bpm: 190.0,
+            linear: false,
+        },
+    ];
+    source.tracks[0].name = "Lead".into();
+    source.tracks[0].midi_program = Some(30);
+    source.tracks[0].midi_channel = Some(2);
+    let bytes = write(&source);
+    // 190 BPM = 315789 us = 0x04D18D
+    assert!(bytes
+        .windows(6)
+        .any(|w| w == [0xff, 0x51, 3, 0x04, 0xd1, 0x8d]));
+    assert!(bytes.windows(4).any(|w| w == [0xff, 0x03, 4, b'L']));
+    assert!(bytes.windows(2).any(|w| w == [0xc2, 30]));
+}
+
+#[test]
+fn writer_maps_techniques_to_velocity_and_merges_ties() {
+    assert_eq!(super::dynamic_velocity("mf"), Some(80));
+    assert_eq!(super::note_velocity(100, &[Technique::Accent]), 120);
+    assert_eq!(super::note_velocity(100, &[Technique::Ghost]), 50);
+    assert_eq!(
+        super::note_velocity(100, &[Technique::PalmMute, Technique::Accent]),
+        112
+    );
+
+    let mut source = crate::fixtures::power_chords();
+    let plain = write(&source)
+        .windows(1)
+        .filter(|w| w[0] & 0xf0 == 0x90)
+        .count();
+    for bar in &mut source.bars {
+        for beat in bar.voices.iter_mut().flat_map(|v| v.beats.iter_mut()) {
+            for note in &mut beat.notes {
+                note.techniques.push(Technique::TieDestination);
+            }
+        }
+    }
+    let tied = write(&source)
+        .windows(1)
+        .filter(|w| w[0] & 0xf0 == 0x90)
+        .count();
+    assert!(
+        tied < plain,
+        "ties must not re-strike notes ({tied} vs {plain})"
+    );
+}
+
+#[test]
+fn writer_sounds_every_voice_of_a_bar() {
+    let mut source = crate::fixtures::power_chords();
+    let single = write(&source).iter().filter(|b| **b == 0x90).count();
+    let extra = source.bars[0].voices[0].clone();
+    source.bars[0].voices.push(extra);
+    let both = write(&source).iter().filter(|b| **b == 0x90).count();
+    assert!(both > single);
+}
+
+#[test]
+fn velocity_does_not_depend_on_the_order_of_techniques() {
+    assert_eq!(
+        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
+        super::note_velocity(100, &[Technique::Accent, Technique::Ghost]),
+    );
+    assert_eq!(
+        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
+        70
+    );
+}
+
+#[test]
+fn a_dynamic_in_one_voice_applies_to_all_voices_only_from_its_position() {
+    let mut source = crate::fixtures::power_chords();
+    let mut bar = source.bars[0].clone();
+    for voice in &mut bar.voices {
+        for beat in &mut voice.beats {
+            beat.dynamic = None;
+        }
+    }
+    bar.voices[0].beats[1].dynamic = Some("pp".into());
+    let second = bar.voices[0].clone();
+    bar.voices.push(second);
+    bar.voices[1].beats[1].dynamic = None;
+
+    let marks = super::bar_dynamics(&bar, 1000);
+    let at = super::ticks(bar.voices[0].beats[0].rhythm);
+    assert_eq!(
+        marks,
+        vec![(1000 + at, 33)],
+        "one mark, at beat 1, not at the bar start"
+    );
+    source.bars[0] = bar;
+    assert!(!write(&source).is_empty());
+}
+
+#[test]
+fn try_write_rejects_a_meter_with_a_zero_denominator() {
+    let mut source = crate::fixtures::power_chords();
+    assert!(try_write(&source).is_ok());
+    source.master_bars[0].time.1 = 0;
+    assert!(try_write(&source).is_err());
 }

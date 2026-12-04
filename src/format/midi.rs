@@ -1,13 +1,19 @@
 //! Standard MIDI file import and export.
 //!
-//! The MIDI codec does not parse or preserve tempo automation;
-//! `tempo_map` on imported or exported documents is left unmodelled.
-//! Imports skip SetTempo meta events; exports write a fixed 120 BPM
-//! metronome mark.
+//! The MIDI codec does not parse tempo automation: imports skip SetTempo meta
+//! events and leave `tempo_map` empty. Exports write the tempo map and the time
+//! signatures on a conductor track (120 BPM when the document has none),
+//! following the playback order, so repeats repeat their tempo too. Gradual
+//! (`linear`) tempo changes are written as steps.
+//! All voices of a bar sound together. Each track gets its name, program change and channel. Velocity follows the
+//! written dynamic and the accent, ghost, dead and palm-mute techniques; a tie
+//! destination extends the sounding note instead of striking it again.
 
 use crate::error::{Error, Result};
 use crate::format::{ReadFormat, WriteFormat};
-use crate::model::{Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Track, Voice};
+use crate::model::{
+    Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Technique, Track, Voice,
+};
 use std::collections::BTreeMap;
 
 /// Standard MIDI file adapter using format 1 and 480 ticks per quarter.
@@ -92,28 +98,57 @@ fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
     Ok(beat)
 }
 
-/// Exports a deterministic format-1 MIDI file.
+/// Like [`write()`], but fails on a master bar with a zero numerator or denominator in its meter.
+///
+/// # Errors
+///
+/// [`Error::Malformed`] when a master bar has an invalid meter.
+pub fn try_write(doc: &Document) -> Result<Vec<u8>> {
+    if doc
+        .master_bars
+        .iter()
+        .any(|master| master.time.0 == 0 || master.time.1 == 0)
+    {
+        return Err(Error::Malformed("master bar has an invalid meter".into()));
+    }
+    Ok(write(doc))
+}
+
+/// Exports a deterministic format-1 MIDI file. Does not validate meters: use [`try_write`] for that.
 pub fn write(doc: &Document) -> Vec<u8> {
     let mut output = b"MThd".to_vec();
     output.extend(6u32.to_be_bytes());
     output.extend(1u16.to_be_bytes());
     output.extend((doc.tracks.len() as u16 + 1).to_be_bytes());
     output.extend(480u16.to_be_bytes());
-    let mut tempo = Vec::new();
-    tempo.extend([0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0xff, 0x2f, 0]);
+    let tempo = conductor_track(doc);
     output.extend(b"MTrk");
     output.extend((tempo.len() as u32).to_be_bytes());
     output.extend(tempo);
-    for (track_index, _track) in doc.tracks.iter().enumerate() {
-        let mut absolute = Vec::new();
+    for (track_index, track) in doc.tracks.iter().enumerate() {
+        let channel = track.midi_channel.unwrap_or(0).clamp(0, 15) as u8;
+        let mut absolute: Vec<(u32, u8, u8, u8)> = Vec::new();
+        // Keyed by voice and pitch: a tie continues the note of its own voice only.
+        let mut open_notes: BTreeMap<(usize, u8), usize> = BTreeMap::new();
+        // Dynamic running at the end of the previous bar; marks apply to every voice from their position.
+        let mut carried_velocity = 100u8;
         let mut cursor = 0;
         for master_index in crate::inspect::playback_order(doc) {
             let master = &doc.master_bars[master_index];
             let bar_id = *master.bar_ids.get(track_index).unwrap_or(&-1);
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == bar_id as u32) {
-                if let Some(voice) = bar.voices.first() {
+                let bar_start = cursor;
+                let mut bar_end = cursor;
+                let bar_dynamics = bar_dynamics(bar, bar_start);
+                for (voice_index, voice) in bar.voices.iter().enumerate() {
+                    cursor = bar_start;
                     for beat in &voice.beats {
                         let duration = ticks(beat.rhythm);
+                        let base_velocity = bar_dynamics
+                            .iter()
+                            .take_while(|(at, _)| *at <= cursor)
+                            .last()
+                            .map_or(carried_velocity, |&(_, velocity)| velocity);
                         for note in &beat.notes {
                             let midi = note
                                 .articulation
@@ -129,17 +164,50 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 .or(note.midi)
                                 .filter(|n| (0..=127).contains(n));
                             if let Some(midi) = midi {
-                                absolute.push((cursor, 0x90, midi as u8, 100));
-                                absolute.push((cursor + duration, 0x80, midi as u8, 0));
+                                let pitch = midi as u8;
+                                let tied = note.techniques.contains(&Technique::TieDestination);
+                                match open_notes.get(&(voice_index, pitch)) {
+                                    // A tie continues the sounding note instead of striking it again.
+                                    Some(&off) if tied && absolute[off].0 == cursor => {
+                                        absolute[off].0 = cursor + duration;
+                                    }
+                                    _ => {
+                                        absolute.push((
+                                            cursor,
+                                            0x90 | channel,
+                                            pitch,
+                                            note_velocity(base_velocity, &note.techniques),
+                                        ));
+                                        absolute.push((
+                                            cursor + duration,
+                                            0x80 | channel,
+                                            pitch,
+                                            0,
+                                        ));
+                                        open_notes.insert((voice_index, pitch), absolute.len() - 1);
+                                    }
+                                }
                             }
                         }
                         cursor += duration;
                     }
+                    bar_end = bar_end.max(cursor);
+                }
+                cursor = bar_end;
+                if let Some(&(_, velocity)) = bar_dynamics.last() {
+                    carried_velocity = velocity;
                 }
             }
         }
-        absolute.sort_by_key(|(at, status, _, _)| (*at, *status));
+        absolute.sort_by_key(|(at, status, _, _)| (*at, *status & 0xf0));
         let mut events = Vec::new();
+        let name = track.name.as_bytes();
+        events.extend([0, 0xff, 0x03]);
+        events.extend(varint(name.len() as u32));
+        events.extend(name);
+        if let Some(program) = track.midi_program.filter(|p| (0..=127).contains(p)) {
+            events.extend([0, 0xc0 | channel, program as u8]);
+        }
         let mut previous = 0;
         for (at, status, pitch, velocity) in absolute {
             push_event(
@@ -157,6 +225,101 @@ pub fn write(doc: &Document) -> Vec<u8> {
         output.extend(events);
     }
     output
+}
+
+/// Dynamic marks of a bar as (tick, velocity), sorted by tick, over all voices: a mark in one voice
+/// sets the level for every voice from its position on, not before.
+fn bar_dynamics(bar: &Bar, bar_start: u32) -> Vec<(u32, u8)> {
+    let mut marks = Vec::new();
+    for voice in &bar.voices {
+        let mut at = bar_start;
+        for beat in &voice.beats {
+            if let Some(velocity) = beat.dynamic.as_deref().and_then(dynamic_velocity) {
+                marks.push((at, velocity));
+            }
+            at += ticks(beat.rhythm);
+        }
+    }
+    marks.sort_by_key(|&(at, _)| at);
+    marks
+}
+
+/// MIDI velocity for a written dynamic mark.
+fn dynamic_velocity(mark: &str) -> Option<u8> {
+    Some(match mark.to_ascii_uppercase().as_str() {
+        "PPP" => 20,
+        "PP" => 33,
+        "P" => 49,
+        "MP" => 64,
+        "MF" => 80,
+        "F" => 96,
+        "FF" => 112,
+        "FFF" => 127,
+        _ => return None,
+    })
+}
+
+/// Velocity of one note: the running dynamic, shaped by ghost, dead, accent and palm mute. The order
+/// is fixed (scaling marks first, then accent, then palm mute), whatever the order of `techniques`.
+fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
+    let has = |technique: Technique| techniques.contains(&technique);
+    let mut velocity = i32::from(base);
+    if has(Technique::Ghost) {
+        velocity /= 2;
+    }
+    if has(Technique::Dead) {
+        velocity = velocity * 2 / 5;
+    }
+    if has(Technique::Accent) {
+        velocity += 20;
+    }
+    if has(Technique::PalmMute) {
+        velocity -= 8;
+    }
+    velocity.clamp(1, 127) as u8
+}
+
+/// Tempo and time-signature meta events for the whole playback.
+fn conductor_track(doc: &Document) -> Vec<u8> {
+    let tempo_at = |bar: usize| {
+        doc.tempo_map
+            .iter()
+            .filter(|change| change.at_bar <= bar)
+            .max_by_key(|change| change.at_bar)
+            .map_or(120.0, |change| change.bpm)
+    };
+    let mut events = Vec::new();
+    let (mut cursor, mut last_tempo, mut last_time, mut last_event) = (0u32, 0.0, (0, 0), 0u32);
+    for index in crate::inspect::playback_order(doc) {
+        let master = &doc.master_bars[index];
+        let bpm = tempo_at(index);
+        // A MIDI time signature has a power-of-two denominator; other signatures (3/3, 4/6) get no
+        // event, only their length in the cursor below.
+        if master.time != last_time && master.time.0 > 0 && master.time.1.is_power_of_two() {
+            events.extend(varint(cursor - last_event));
+            events.extend([
+                0xff,
+                0x58,
+                4,
+                master.time.0 as u8,
+                master.time.1.trailing_zeros() as u8,
+                24,
+                8,
+            ]);
+            (last_time, last_event) = (master.time, cursor);
+        }
+        if bpm != last_tempo {
+            let micros = (60_000_000.0 / bpm.max(1.0)).round() as u32;
+            events.extend(varint(cursor - last_event));
+            events.extend([0xff, 0x51, 3]);
+            events.extend(&micros.to_be_bytes()[1..]);
+            (last_tempo, last_event) = (bpm, cursor);
+        }
+        // `try_write` rejects a zero denominator; max(1) only keeps a direct `write` from dividing by zero.
+        cursor += master.time.0 * 1920 / master.time.1.max(1);
+    }
+    events.extend([0, 0xff, 0x2f, 0]);
+    events
 }
 
 fn read_u32(bytes: &[u8], at: &mut usize) -> Option<u32> {
@@ -384,7 +547,7 @@ mod tests;
 impl WriteFormat for Midi {
     const NAME: &'static str = "midi";
     fn write(doc: &Document) -> Result<Vec<u8>> {
-        Ok(write(doc))
+        try_write(doc)
     }
 }
 impl ReadFormat for Midi {

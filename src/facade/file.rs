@@ -64,10 +64,11 @@ pub fn remove_track(bytes: &[u8], track_index: usize) -> Result<Vec<u8>> {
 ///
 /// # Errors
 ///
-/// Returns any error from [`read`] if `bytes` are not a valid GP file.
+/// Returns any error from [`read`] if `bytes` are not a valid GP file, and
+/// [`Error::Malformed`] when a master bar has an invalid meter.
 #[cfg(feature = "midi")]
 pub fn export_midi(bytes: &[u8]) -> Result<Vec<u8>> {
-    Ok(crate::format::midi::write(&read(bytes)?))
+    crate::format::midi::try_write(&read(bytes)?)
 }
 
 /// Renders GP bytes to a stereo 16-bit WAV buffer using a SoundFont.
@@ -494,3 +495,7 @@ pub fn retune_preserve_fingering(bytes: &[u8], tuning: &[i32]) -> Result<Vec<u8>
 pub fn retune_fingering_native_document_file(bytes: &[u8], tuning: &[i32]) -> Result<Vec<u8>> {
     retune_preserve_fingering(bytes, tuning)
 }
+
+#[cfg(test)]
+#[path = "file_test.rs"]
+mod tests;

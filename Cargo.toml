@@ -73,6 +73,14 @@ json = []
 name = "native_generation"
 required-features = ["gp", "drums", "rhythm", "harmony", "arrangement", "assessment"]
 
+[[example]]
+name = "tab2midi"
+required-features = ["gp", "midi"]
+
+[[example]]
+name = "harmonize"
+required-features = ["gp", "harmony"]
+
 [[test]]
 name = "bugfixes"
 required-features = ["midi", "ascii", "gp"]
