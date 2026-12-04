@@ -98,7 +98,23 @@ fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
     Ok(beat)
 }
 
-/// Exports a deterministic format-1 MIDI file.
+/// Like [`write()`], but fails on a master bar with a zero numerator or denominator in its meter.
+///
+/// # Errors
+///
+/// [`Error::Malformed`] when a master bar has an invalid meter.
+pub fn try_write(doc: &Document) -> Result<Vec<u8>> {
+    if doc
+        .master_bars
+        .iter()
+        .any(|master| master.time.0 == 0 || master.time.1 == 0)
+    {
+        return Err(Error::Malformed("master bar has an invalid meter".into()));
+    }
+    Ok(write(doc))
+}
+
+/// Exports a deterministic format-1 MIDI file. Does not validate meters: use [`try_write`] for that.
 pub fn write(doc: &Document) -> Vec<u8> {
     let mut output = b"MThd".to_vec();
     output.extend(6u32.to_be_bytes());
@@ -114,7 +130,8 @@ pub fn write(doc: &Document) -> Vec<u8> {
         let mut absolute: Vec<(u32, u8, u8, u8)> = Vec::new();
         // Keyed by voice and pitch: a tie continues the note of its own voice only.
         let mut open_notes: BTreeMap<(usize, u8), usize> = BTreeMap::new();
-        let mut base_velocity = 100u8;
+        // Dynamic running at the end of the previous bar; marks apply to every voice from their position.
+        let mut carried_velocity = 100u8;
         let mut cursor = 0;
         for master_index in crate::inspect::playback_order(doc) {
             let master = &doc.master_bars[master_index];
@@ -122,13 +139,16 @@ pub fn write(doc: &Document) -> Vec<u8> {
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == bar_id as u32) {
                 let bar_start = cursor;
                 let mut bar_end = cursor;
+                let bar_dynamics = bar_dynamics(bar, bar_start);
                 for (voice_index, voice) in bar.voices.iter().enumerate() {
                     cursor = bar_start;
                     for beat in &voice.beats {
                         let duration = ticks(beat.rhythm);
-                        if let Some(dynamic) = beat.dynamic.as_deref() {
-                            base_velocity = dynamic_velocity(dynamic).unwrap_or(base_velocity);
-                        }
+                        let base_velocity = bar_dynamics
+                            .iter()
+                            .take_while(|(at, _)| *at <= cursor)
+                            .last()
+                            .map_or(carried_velocity, |&(_, velocity)| velocity);
                         for note in &beat.notes {
                             let midi = note
                                 .articulation
@@ -174,6 +194,9 @@ pub fn write(doc: &Document) -> Vec<u8> {
                     bar_end = bar_end.max(cursor);
                 }
                 cursor = bar_end;
+                if let Some(&(_, velocity)) = bar_dynamics.last() {
+                    carried_velocity = velocity;
+                }
             }
         }
         absolute.sort_by_key(|(at, status, _, _)| (*at, *status & 0xf0));
@@ -202,6 +225,23 @@ pub fn write(doc: &Document) -> Vec<u8> {
         output.extend(events);
     }
     output
+}
+
+/// Dynamic marks of a bar as (tick, velocity), sorted by tick, over all voices: a mark in one voice
+/// sets the level for every voice from its position on, not before.
+fn bar_dynamics(bar: &Bar, bar_start: u32) -> Vec<(u32, u8)> {
+    let mut marks = Vec::new();
+    for voice in &bar.voices {
+        let mut at = bar_start;
+        for beat in &voice.beats {
+            if let Some(velocity) = beat.dynamic.as_deref().and_then(dynamic_velocity) {
+                marks.push((at, velocity));
+            }
+            at += ticks(beat.rhythm);
+        }
+    }
+    marks.sort_by_key(|&(at, _)| at);
+    marks
 }
 
 /// MIDI velocity for a written dynamic mark.
@@ -275,8 +315,7 @@ fn conductor_track(doc: &Document) -> Vec<u8> {
             events.extend(&micros.to_be_bytes()[1..]);
             (last_tempo, last_event) = (bpm, cursor);
         }
-        debug_assert!(master.time.1 > 0, "time signature denominator must be > 0");
-        // max(1) keeps a malformed denominator from dividing by zero in release builds.
+        // `try_write` rejects a zero denominator; max(1) only keeps a direct `write` from dividing by zero.
         cursor += master.time.0 * 1920 / master.time.1.max(1);
     }
     events.extend([0, 0xff, 0x2f, 0]);
@@ -508,7 +547,7 @@ mod tests;
 impl WriteFormat for Midi {
     const NAME: &'static str = "midi";
     fn write(doc: &Document) -> Result<Vec<u8>> {
-        Ok(write(doc))
+        try_write(doc)
     }
 }
 impl ReadFormat for Midi {

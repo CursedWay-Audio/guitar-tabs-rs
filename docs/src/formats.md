@@ -24,8 +24,8 @@ See [Architecture](architecture.md).
 `format::midi::write` produces a format-1 file at 480 ticks per quarter note,
 following the playback order (repeats are unrolled). The first track is a
 conductor track with the tempo map and the time signatures, so the file lines
-up with the score in a DAW; gradual (`linear`) tempo changes are written as
-steps. Every other track carries its name, program change and channel. Note
+up with the score in a DAW; a `linear` tempo change is written as a step to its
+target tempo at its bar (no intermediate ramp). Every other track carries its name, program change and channel. Note
 velocity follows the written dynamic and the accent, ghost, dead and palm-mute
 techniques; a tie destination extends the sounding note; all voices of a bar
 sound. The reader skips tempo events and leaves `tempo_map` empty.

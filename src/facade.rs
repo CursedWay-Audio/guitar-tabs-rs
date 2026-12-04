@@ -24,7 +24,7 @@ pub use crate::{Document, Error, Result};
 /// Returns `Ok` for every document: MIDI encoding has no error condition today.
 #[cfg(feature = "midi")]
 pub fn export_midi(document: &Document) -> Result<Vec<u8>> {
-    Ok(crate::format::midi::write(document))
+    crate::format::midi::try_write(document)
 }
 
 /// Renders a document as a stereo 16-bit WAV buffer using a SoundFont.

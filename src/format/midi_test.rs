@@ -184,3 +184,36 @@ fn velocity_does_not_depend_on_the_order_of_techniques() {
         70
     );
 }
+
+#[test]
+fn a_dynamic_in_one_voice_applies_to_all_voices_only_from_its_position() {
+    let mut source = crate::fixtures::power_chords();
+    let mut bar = source.bars[0].clone();
+    for voice in &mut bar.voices {
+        for beat in &mut voice.beats {
+            beat.dynamic = None;
+        }
+    }
+    bar.voices[0].beats[1].dynamic = Some("pp".into());
+    let second = bar.voices[0].clone();
+    bar.voices.push(second);
+    bar.voices[1].beats[1].dynamic = None;
+
+    let marks = super::bar_dynamics(&bar, 1000);
+    let at = super::ticks(bar.voices[0].beats[0].rhythm);
+    assert_eq!(
+        marks,
+        vec![(1000 + at, 33)],
+        "one mark, at beat 1, not at the bar start"
+    );
+    source.bars[0] = bar;
+    assert!(!write(&source).is_empty());
+}
+
+#[test]
+fn try_write_rejects_a_meter_with_a_zero_denominator() {
+    let mut source = crate::fixtures::power_chords();
+    assert!(try_write(&source).is_ok());
+    source.master_bars[0].time.1 = 0;
+    assert!(try_write(&source).is_err());
+}

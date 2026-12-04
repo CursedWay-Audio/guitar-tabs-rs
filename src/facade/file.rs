@@ -67,7 +67,7 @@ pub fn remove_track(bytes: &[u8], track_index: usize) -> Result<Vec<u8>> {
 /// Returns any error from [`read`] if `bytes` are not a valid GP file.
 #[cfg(feature = "midi")]
 pub fn export_midi(bytes: &[u8]) -> Result<Vec<u8>> {
-    Ok(crate::format::midi::write(&read(bytes)?))
+    crate::format::midi::try_write(&read(bytes)?)
 }
 
 /// Renders GP bytes to a stereo 16-bit WAV buffer using a SoundFont.
