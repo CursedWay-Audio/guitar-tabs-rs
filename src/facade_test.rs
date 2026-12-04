@@ -9,3 +9,12 @@ fn facade_reexports_the_diff_api() {
     assert_eq!(changes.title, Some((left.title.clone(), "Changed".into())));
     assert!(diff::diff(&left, &left).is_empty());
 }
+
+#[cfg(feature = "midi")]
+#[test]
+fn export_midi_rejects_a_meter_with_a_zero_denominator() {
+    let mut document = crate::fixtures::power_chords();
+    assert!(export_midi(&document).is_ok());
+    document.master_bars[0].time.1 = 0;
+    assert!(matches!(export_midi(&document), Err(Error::Malformed(_))));
+}

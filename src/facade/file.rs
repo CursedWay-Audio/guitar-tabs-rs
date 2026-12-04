@@ -495,3 +495,7 @@ pub fn retune_preserve_fingering(bytes: &[u8], tuning: &[i32]) -> Result<Vec<u8>
 pub fn retune_fingering_native_document_file(bytes: &[u8], tuning: &[i32]) -> Result<Vec<u8>> {
     retune_preserve_fingering(bytes, tuning)
 }
+
+#[cfg(test)]
+#[path = "file_test.rs"]
+mod tests;
