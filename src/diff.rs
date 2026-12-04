@@ -6,7 +6,7 @@
 //! zero-based, like the rest of the model.
 //!
 //! ```
-//! use guitar_tab::{diff::diff, fixtures, pitch};
+//! use guitar_tabs::{diff::diff, fixtures, pitch};
 //!
 //! let before = fixtures::power_chords();
 //! let mut after = before.clone();
@@ -14,7 +14,7 @@
 //! let changes = diff(&before, &after);
 //! assert_eq!(changes.bars.len(), 1);
 //! assert_eq!((changes.bars[0].track, changes.bars[0].bar), (0, 1));
-//! # Ok::<(), guitar_tab::pitch::PitchError>(())
+//! # Ok::<(), guitar_tabs::pitch::PitchError>(())
 //! ```
 
 use serde::Serialize;

@@ -1,10 +1,10 @@
 //! Selection-edit tests over generated fixtures.
 
-use guitar_tab::fixtures;
-use guitar_tab::model::{NoteValue, Rhythm, Technique};
-use guitar_tab::selection::{self, Selection};
+use guitar_tabs::fixtures;
+use guitar_tabs::model::{NoteValue, Rhythm, Technique};
+use guitar_tabs::selection::{self, Selection};
 
-fn all_notes(doc: &guitar_tab::Document) -> Vec<(Option<u32>, Option<i32>, Vec<Technique>)> {
+fn all_notes(doc: &guitar_tabs::Document) -> Vec<(Option<u32>, Option<i32>, Vec<Technique>)> {
     doc.bars
         .iter()
         .flat_map(|bar| &bar.voices)
@@ -108,7 +108,7 @@ fn selection_edits_ignore_preexisting_overfull_voices() {
         Technique::PalmMute,
     )
     .unwrap();
-    assert!(guitar_tab::inspect::bar_integrity(&doc)
+    assert!(guitar_tabs::inspect::bar_integrity(&doc)
         .iter()
         .any(|item| item.bar_index == 0 && item.duration > item.capacity));
 }

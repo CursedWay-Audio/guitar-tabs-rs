@@ -18,7 +18,7 @@ Without `just`, the same gate is `cargo fmt --all -- --check`,
   the full gate.
 - Commit messages follow Conventional Commits; releases are cut from them.
 - Tests are co-located in sibling `_test.rs` files and read no files from disk;
-  `guitar_tab::fixtures` generates what they need.
+  `guitar_tabs::fixtures` generates what they need.
 - Every test must assert something that *changes* when the feature under test is
   silently dropped. A note count does not.
 - Public items are documented; `cargo doc` runs with warnings denied.

@@ -1,23 +1,23 @@
 # Installation
 
-guitar-tab needs Rust 1.89 or newer and is published on
-[crates.io](https://crates.io/crates/guitar-tab).
+guitar-tabs needs Rust 1.89 or newer and is published on
+[crates.io](https://crates.io/crates/guitar-tabs).
 
 ## As a library
 
 ```sh
-cargo add guitar-tab
+cargo add guitar-tabs
 ```
 
 or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-guitar-tab = "0.3"
+guitar-tabs = "0.3"
 ```
 
 To follow unreleased changes, depend on Git instead:
-`guitar-tab = { git = "https://github.com/ansromanov/guitartabs-rs" }`.
+`guitar-tabs = { git = "https://github.com/ansromanov/guitartabs-rs" }`.
 
 ## Choosing features
 
@@ -40,13 +40,13 @@ The smallest build is the model, inspection and edits alone, with `thiserror`
 as the only dependency:
 
 ```toml
-guitar-tab = { version = "0.3", default-features = false }
+guitar-tabs = { version = "0.3", default-features = false }
 ```
 
 Add features by name:
 
 ```sh
-cargo add guitar-tab --features midi,musicxml
+cargo add guitar-tabs --features midi,musicxml
 ```
 
 ## WebAssembly
@@ -57,7 +57,7 @@ AI connectors (`ai-anthropic`, `ai-openai-compatible`, `ai-gemini`,
 enabling one there stops the build with a message saying so. CI builds both the
 bare core and every other feature for wasm32.
 
-Use the byte-oriented APIs in the browser: `guitar_tab::load(&bytes)`,
+Use the byte-oriented APIs in the browser: `guitar_tabs::load(&bytes)`,
 `Gp::write(&doc)`, and `facade::file`, which takes and returns bytes. Three things
 open paths and so compile but return an I/O error there, because the browser has
 no file system: WAV rendering, which reads the SoundFont from a path

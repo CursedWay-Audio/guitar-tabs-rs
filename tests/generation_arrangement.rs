@@ -1,15 +1,15 @@
 #![cfg(feature = "arrangement")]
 
-use guitar_tab::edits;
-use guitar_tab::fixtures;
-use guitar_tab::generation::arrangement::{
+use guitar_tabs::edits;
+use guitar_tabs::fixtures;
+use guitar_tabs::generation::arrangement::{
     apply_seeded_variation, check_join, compose_song, fingerprint_bar, score_compatibility,
     segment_motifs, Motif, SectionRequest,
 };
-use guitar_tab::inspect::bar_integrity;
-use guitar_tab::model::{NoteValue, Rhythm};
+use guitar_tabs::inspect::bar_integrity;
+use guitar_tabs::model::{NoteValue, Rhythm};
 
-fn motif(doc: &guitar_tab::Document, start_bar: usize, end_bar: usize) -> Motif {
+fn motif(doc: &guitar_tabs::Document, start_bar: usize, end_bar: usize) -> Motif {
     let fingerprints = (start_bar..=end_bar)
         .map(|bar| fingerprint_bar(doc, bar).unwrap())
         .collect::<Vec<_>>();
@@ -196,7 +196,7 @@ fn seeded_variation_is_repeatable_and_preserves_written_rhythm() {
     assert_eq!(first_shift, second_shift);
     assert_eq!(first, second);
     assert_eq!(first.note_count(), original.note_count());
-    let durations = |doc: &guitar_tab::Document| {
+    let durations = |doc: &guitar_tabs::Document| {
         doc.bars[0].voices[0]
             .beats
             .iter()
@@ -210,9 +210,9 @@ fn seeded_variation_is_repeatable_and_preserves_written_rhythm() {
 /// they must reach the written score rather than staying in the plan file.
 #[test]
 fn section_energy_and_instrumentation_reach_the_assembled_document() {
-    use guitar_tab::generation::arrangement::{compose_plan, ArrangementPlan};
+    use guitar_tabs::generation::arrangement::{compose_plan, ArrangementPlan};
 
-    let source = guitar_tab::fixtures::power_chords();
+    let source = guitar_tabs::fixtures::power_chords();
     let motifs = segment_motifs(&source, source.master_bars.len(), 0.0).unwrap();
     let mut plan = ArrangementPlan::new(
         11,

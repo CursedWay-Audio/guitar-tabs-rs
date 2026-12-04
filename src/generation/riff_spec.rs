@@ -380,7 +380,7 @@ fn neighbour_degree(degree: u8) -> u8 {
 /// and octave shapes, and no note is staccato or let-ring.
 ///
 /// ```
-/// use guitar_tab::generation::riff_spec::{write_riff, RiffSpec};
+/// use guitar_tabs::generation::riff_spec::{write_riff, RiffSpec};
 ///
 /// let spec = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
 /// let riff = write_riff(&spec).expect("a realizable specification");
@@ -630,7 +630,7 @@ pub struct MotifSpec {
 /// [`RiffSpecError`] the material would.
 ///
 /// ```
-/// use guitar_tab::generation::riff_spec::{write_motif, MotifForm, MotifSpec, RiffSpec, TailVariation};
+/// use guitar_tabs::generation::riff_spec::{write_motif, MotifForm, MotifSpec, RiffSpec, TailVariation};
 ///
 /// let spec = MotifSpec {
 ///     riff: RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]),

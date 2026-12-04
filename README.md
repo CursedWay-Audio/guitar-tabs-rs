@@ -1,18 +1,18 @@
-# guitar-tab
+# guitar-tabs
 
 **Guitar tabs in Rust: convert, transpose, arrange, and get songs ready for your DAW.**
 
-[![crates.io](https://img.shields.io/crates/v/guitar-tab.svg)](https://crates.io/crates/guitar-tab)
+[![crates.io](https://img.shields.io/crates/v/guitar-tabs.svg)](https://crates.io/crates/guitar-tabs)
 [![CI](https://github.com/ansromanov/guitartabs-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/guitartabs-rs/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://ansromanov.github.io/guitartabs-rs/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 ![MSRV](https://img.shields.io/badge/rust-1.89%2B-orange)
 
 ```sh
-cargo add guitar-tab
+cargo add guitar-tabs
 ```
 
-guitar-tab is a library for programs that work with guitar and bass tabs. It
+guitar-tabs is a library for programs that work with guitar and bass tabs. It
 does the jobs musicians otherwise do by hand:
 
 - **Convert tabs.** Guitar Pro 7/8 to MIDI, MusicXML (MuseScore, Sibelius,
@@ -37,11 +37,11 @@ does the jobs musicians otherwise do by hand:
   that are too long or too short.
 
 ```rust
-use guitar_tab::format::{ascii, gp::Gp};
-use guitar_tab::{pitch, ReadFormat, WriteFormat};
+use guitar_tabs::format::{ascii, gp::Gp};
+use guitar_tabs::{pitch, ReadFormat, WriteFormat};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut doc = guitar_tab::fixtures::power_chords(); // or guitar_tab::load(&std::fs::read("song.gp")?)?
+    let mut doc = guitar_tabs::fixtures::power_chords(); // or guitar_tabs::load(&std::fs::read("song.gp")?)?
     pitch::transpose(&mut doc, 2)?;                  // up a whole tone
     println!("{}", ascii::render_track(&doc, 0, 0, 3)?);
 
@@ -70,13 +70,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - **AI, optional** — rationale and candidate comparison through Anthropic,
   OpenAI-compatible, Gemini or Ollama connectors, off by default.
 - **No score files in the repo** — every test builds its documents in code
-  with `guitar_tab::fixtures`.
+  with `guitar_tabs::fixtures`.
 
 ## Status
 
 **0.3.** Everything above is implemented and covered by more than
 500 tests, clippy runs with warnings denied, and every public item is documented.
-The crate is on [crates.io](https://crates.io/crates/guitar-tab); the API may still change before 1.0.
+The crate is on [crates.io](https://crates.io/crates/guitar-tabs); the API may still change before 1.0.
 See the [roadmap](ROADMAP.md) for what comes next.
 
 | area | state |
@@ -94,9 +94,9 @@ See the [roadmap](ROADMAP.md) for what comes next.
 As a library (Rust 1.89+):
 
 ```sh
-cargo add guitar-tab
+cargo add guitar-tabs
 # pick formats and features
-cargo add guitar-tab --features midi,musicxml,ai-anthropic
+cargo add guitar-tabs --features midi,musicxml,ai-anthropic
 ```
 
 The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
@@ -111,9 +111,9 @@ for the full feature table.
 
 ## Documentation
 
-- [The guitar-tab book](https://ansromanov.github.io/guitartabs-rs/) — quick start,
+- [The guitar-tabs book](https://ansromanov.github.io/guitartabs-rs/) — quick start,
   formats, the application API, generation, AI connectors, architecture
-- [API reference](https://ansromanov.github.io/guitartabs-rs/api/guitar_tab/) — rustdoc
+- [API reference](https://ansromanov.github.io/guitartabs-rs/api/guitar_tabs/) — rustdoc
   for every public item
 - [Agent guide](https://ansromanov.github.io/guitartabs-rs/agents.html) — task map,
   index conventions and rules for coding agents; the whole book as plain text in

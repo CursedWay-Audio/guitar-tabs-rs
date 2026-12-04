@@ -1,5 +1,5 @@
-use guitar_tab::model::open_pitch;
-use guitar_tab::{fixtures, pitch};
+use guitar_tabs::model::open_pitch;
+use guitar_tabs::{fixtures, pitch};
 
 #[test]
 fn every_named_preset_is_lowest_string_first_and_matches_open_pitch() {
@@ -54,7 +54,7 @@ fn preset_name_retuning_preserves_pitch_or_fingering_as_requested() {
     assert_ne!(note_pitches(&fingering_kept), original_pitches);
 }
 
-fn note_pitches(document: &guitar_tab::Document) -> Vec<Option<i32>> {
+fn note_pitches(document: &guitar_tabs::Document) -> Vec<Option<i32>> {
     document
         .bars
         .iter()
@@ -65,7 +65,7 @@ fn note_pitches(document: &guitar_tab::Document) -> Vec<Option<i32>> {
         .collect()
 }
 
-fn note_positions(document: &guitar_tab::Document) -> Vec<(Option<u32>, Option<i32>)> {
+fn note_positions(document: &guitar_tabs::Document) -> Vec<(Option<u32>, Option<i32>)> {
     document
         .bars
         .iter()

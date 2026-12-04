@@ -1,9 +1,9 @@
 # Native application API
 
-Applications can use `guitar_tab::facade` as the stable high-level path for
+Applications can use `guitar_tabs::facade` as the stable high-level path for
 score inspection, edits, generation, arrangement, assessment, and
 provider-neutral rationale workflows. Every operation works on
-`guitar_tab::Document`; the facade does not require a file path or another score
+`guitar_tabs::Document`; the facade does not require a file path or another score
 model.
 
 When an application has GP bytes, `facade::file` provides the corresponding
@@ -15,10 +15,10 @@ caller-owned known-regression and study summaries through the generation
 facade; no reference data or style profile is bundled.
 
 ```rust
-use guitar_tab::facade::{self, generation};
+use guitar_tabs::facade::{self, generation};
 
-fn run() -> guitar_tab::Result<()> {
-    let mut document = guitar_tab::fixtures::power_chords();
+fn run() -> guitar_tabs::Result<()> {
+    let mut document = guitar_tabs::fixtures::power_chords();
     let stats = facade::inspect::statistics(&document);
     let bass = generation::generate_bass(
         &mut document,
@@ -334,7 +334,7 @@ Optional build features are visible to callers through
 `facade::generation::capability_status`:
 
 ```rust
-use guitar_tab::facade::generation::{
+use guitar_tabs::facade::generation::{
     capability_status, Capability, CapabilityStatus, UnsupportedReason,
 };
 

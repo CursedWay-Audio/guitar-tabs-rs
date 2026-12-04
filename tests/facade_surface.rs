@@ -1,8 +1,8 @@
 //! Every capability the facade names is reachable through the facade.
 //!
-//! `docs/native-api.md` directs callers to `guitar_tab::facade` rather than into
+//! `docs/native-api.md` directs callers to `guitar_tabs::facade` rather than into
 //! the crate internals, so a capability whose types are only reachable at
-//! `guitar_tab::generation::...` is not actually exposed. This file imports
+//! `guitar_tabs::generation::...` is not actually exposed. This file imports
 //! nothing else: if a re-export is missing, it stops compiling.
 //!
 //! That is the assertion. A capability listed by `Capability` and reported
@@ -19,7 +19,7 @@
     feature = "riffs"
 ))]
 
-use guitar_tab::facade::{
+use guitar_tabs::facade::{
     self,
     generation::{
         adapt_midi_groove_to_riff, apply_energy_contour, apply_riff_adaptation, apply_riff_profile,
@@ -78,7 +78,7 @@ const AVAILABLE: [Capability; 22] = [
 
 #[test]
 fn rhythmic_vocabulary_and_profile_application_are_reachable_through_the_facade() {
-    let source = guitar_tab::fixtures::repeated_frets();
+    let source = guitar_tabs::fixtures::repeated_frets();
     let cells = extract_rhythm_cells(&source, &[0], 4).expect("facade cell extraction");
     assert!(!cells.is_empty());
     assert!(!extract_rhythm_phrases(&cells, 2)
@@ -98,11 +98,11 @@ fn rhythmic_vocabulary_and_profile_application_are_reachable_through_the_facade(
         form_prior(&[vec!["A".into(), "B".into()]]).unwrap()["A>B"],
         1.0
     );
-    let mut spec = guitar_tab::facade::generation::RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
+    let mut spec = guitar_tabs::facade::generation::RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
     let changes = apply_riff_profile(
         &mut spec,
         &CallerRiffProfile {
-            archetype: Some(guitar_tab::facade::generation::RiffArchetype::Gallop),
+            archetype: Some(guitar_tabs::facade::generation::RiffArchetype::Gallop),
             ..CallerRiffProfile::default()
         },
     )
@@ -150,7 +150,7 @@ fn song_dynamics_are_reachable_through_the_facade() {
             .energy,
         Some(72)
     );
-    let document = guitar_tab::fixtures::power_chords();
+    let document = guitar_tabs::fixtures::power_chords();
     assert!(apply_tempo_contour(
         &document,
         &[document.master_bars.len()],
@@ -171,8 +171,8 @@ fn preference_ranker_is_reachable_through_the_facade() {
     let _ = rank_preference_candidates;
     let _ = std::mem::size_of::<PreferenceRanker>();
     let _ = std::mem::size_of::<PreferenceTrainingPair>();
-    let document = guitar_tab::fixtures::power_chords();
-    let report = guitar_tab::facade::generation::assess_document(&document);
+    let document = guitar_tabs::fixtures::power_chords();
+    let report = guitar_tabs::facade::generation::assess_document(&document);
     assert_eq!(
         PreferenceCandidate::from_report("candidate", &report).label,
         "candidate"
@@ -181,7 +181,7 @@ fn preference_ranker_is_reachable_through_the_facade() {
 
 #[test]
 fn arrangement_search_and_exact_time_budget_are_reachable_through_the_facade() {
-    let source = guitar_tab::fixtures::power_chords();
+    let source = guitar_tabs::fixtures::power_chords();
     assert_eq!(
         bar_duration((4, 4), 120.0).unwrap(),
         ExactDuration {
@@ -226,7 +226,7 @@ fn arrangement_search_and_exact_time_budget_are_reachable_through_the_facade() {
 
 #[test]
 fn riff_adaptation_is_planned_and_applied_through_the_facade() {
-    let mut document = guitar_tab::fixtures::power_chords();
+    let mut document = guitar_tabs::fixtures::power_chords();
     let before = document.clone();
     let plan = plan_riff_adaptation(
         &document,
@@ -251,7 +251,7 @@ fn riff_adaptation_is_planned_and_applied_through_the_facade() {
 
 #[test]
 fn riff_hybrids_and_candidate_filter_are_reachable_through_the_facade() {
-    let first = guitar_tab::fixtures::power_chords();
+    let first = guitar_tabs::fixtures::power_chords();
     let hybrid = hybridize(
         &first,
         &first,
@@ -277,7 +277,7 @@ fn riff_hybrids_and_candidate_filter_are_reachable_through_the_facade() {
 
 #[test]
 fn token_solo_composition_and_caller_ranking_are_reachable_through_the_facade() {
-    let document = guitar_tab::fixtures::power_chords();
+    let document = guitar_tabs::fixtures::power_chords();
     let candidates = compose_solo_tokens(
         &document,
         &TokenSoloRequest {
@@ -306,7 +306,7 @@ fn token_solo_composition_and_caller_ranking_are_reachable_through_the_facade() 
 
 #[test]
 fn explicit_second_guitar_roles_are_available_through_the_facade() {
-    let mut document = guitar_tab::fixtures::power_chords();
+    let mut document = guitar_tabs::fixtures::power_chords();
     let mut config = SecondGuitarConfig::contextual(0, 3);
     config.role = GuitarRole::Octave;
     config.tuning = document.tracks[0].tuning.clone();
@@ -322,7 +322,7 @@ fn candidate_decks_and_feature_vectors_are_reachable_through_the_facade() {
         &[DeckCandidateInput {
             id: "facade-candidate".into(),
             archetype: "caller-defined".into(),
-            document: guitar_tab::fixtures::power_chords(),
+            document: guitar_tabs::fixtures::power_chords(),
         }],
         DeckRequest {
             candidate_count: 1,
@@ -345,7 +345,7 @@ fn song_forms_are_planned_through_the_facade() {
 
 #[test]
 fn section_transitions_are_planned_and_applied_through_the_facade() {
-    let mut document = guitar_tab::fixtures::meters_and_sections();
+    let mut document = guitar_tabs::fixtures::meters_and_sections();
     let rules = [TransitionRule::new(TransitionKind::Cutoff, 0)];
     let planned: Vec<SectionTransition> = plan_transitions(&document, &rules);
     let applied = apply_transitions(&mut document, &rules).expect("a valid track index");
@@ -358,7 +358,7 @@ fn section_transitions_are_planned_and_applied_through_the_facade() {
 
 #[test]
 fn section_analysis_reports_boundaries_and_applies_only_explicit_markers() {
-    let mut document = guitar_tab::fixtures::power_chords();
+    let mut document = guitar_tabs::fixtures::power_chords();
     let boundaries = detect_section_boundaries(&document, 0.8).expect("valid fingerprints");
     assert!(
         !boundaries.is_empty(),
@@ -430,7 +430,7 @@ fn odd_meter_grouping_is_selectable_through_the_facade() {
             .expect("override backbeats"),
         vec![6]
     );
-    let mut document = guitar_tab::fixtures::meters_and_sections();
+    let mut document = guitar_tabs::fixtures::meters_and_sections();
     let profile = DrumProfile {
         kick_voice: 36,
         snare_voice: 38,
@@ -516,7 +516,7 @@ fn drum_performance_is_driven_through_the_facade() {
 
 #[test]
 fn authored_drum_feel_is_profiled_through_the_facade() {
-    let document = guitar_tab::fixtures::drum_patterns();
+    let document = guitar_tabs::fixtures::drum_patterns();
     let profile = profile_existing_drums(&document, 0).expect("fixture drum track");
     assert_eq!(profile.cymbal_preference, Some(CymbalPreference::Hat));
     assert_eq!(profile.feel, DrumFeel::Straight);
@@ -525,7 +525,7 @@ fn authored_drum_feel_is_profiled_through_the_facade() {
 
 #[test]
 fn midi_grooves_are_imported_indexed_selected_and_adapted_through_the_facade() {
-    let bytes = guitar_tab::format::midi::write(&guitar_tab::fixtures::drum_patterns());
+    let bytes = guitar_tabs::format::midi::write(&guitar_tabs::fixtures::drum_patterns());
     let grid = PatternGrid::new((4, 4), 4).expect("sixteenth grid");
     let bars = midi_to_drum_hits(&bytes, grid).expect("MIDI groove converts");
     assert!(!bars.is_empty());
@@ -579,7 +579,7 @@ fn midi_grooves_are_imported_indexed_selected_and_adapted_through_the_facade() {
 
 #[test]
 fn assessment_and_inspection_stay_reachable_through_the_facade() {
-    let document = guitar_tab::fixtures::power_chords();
+    let document = guitar_tabs::fixtures::power_chords();
     let statistics = facade::inspect::statistics(&document);
     assert!(statistics.notes > 0);
     let report = facade::generation::assess_document(&document);

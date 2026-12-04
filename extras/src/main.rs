@@ -10,12 +10,12 @@ use std::fmt::Debug;
 use std::fs;
 use std::path::Path;
 
-use guitar_tab::diff::{BarChangeKind, ScoreDiff, TrackChange};
-use guitar_tab::format::ascii::render_track;
-use guitar_tab::format::gp::Gp;
-use guitar_tab::format::midi;
-use guitar_tab::format::WriteFormat;
-use guitar_tab::{edits, load, pitch, Document};
+use guitar_tabs::diff::{BarChangeKind, ScoreDiff, TrackChange};
+use guitar_tabs::format::ascii::render_track;
+use guitar_tabs::format::gp::Gp;
+use guitar_tabs::format::midi;
+use guitar_tabs::format::WriteFormat;
+use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
 
 type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
@@ -322,7 +322,7 @@ fn diff(args: &[String]) -> CliResult<(String, Value)> {
     }
     let left = score(&args[0])?;
     let right = score(&args[1])?;
-    let changes = guitar_tab::diff::diff(&left, &right);
+    let changes = guitar_tabs::diff::diff(&left, &right);
     let text = diff_text(&left, &right, &changes)?;
     let mut value = serde_json::to_value(&changes)?;
     one_based(&mut value);

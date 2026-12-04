@@ -179,7 +179,7 @@ impl Violation {
 /// than here.
 ///
 /// ```
-/// use guitar_tab::{fixtures, generation::requirements};
+/// use guitar_tabs::{fixtures, generation::requirements};
 ///
 /// assert!(requirements::check(&fixtures::power_chords()).is_empty());
 /// ```

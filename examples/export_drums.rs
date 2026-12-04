@@ -10,7 +10,7 @@
 //! `{title, track, ppq, total_ticks, tempos: [{tick, bpm}], bars: [{tick, num, den, section}],
 //!   notes: [{tick, length, pitch, velocity}]}`.
 
-use guitar_tab::model::Document;
+use guitar_tabs::model::Document;
 use serde_json::json;
 
 const TICKS_PER_WHOLE: u64 = 1920;
@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let output = args
         .next()
         .ok_or("usage: export_drums <score.gp> <out.json> [track]")?;
-    let document = guitar_tab::load(&std::fs::read(&input)?)?;
+    let document = guitar_tabs::load(&std::fs::read(&input)?)?;
     let track_index = match args.next() {
         Some(text) => text.parse::<usize>()?,
         None => (0..document.tracks.len())
@@ -70,7 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut notes = Vec::new();
     let mut bars = Vec::new();
     let mut tempos: Vec<(u64, f64)> = Vec::new();
-    for master_index in guitar_tab::inspect::playback_order(&document) {
+    for master_index in guitar_tabs::inspect::playback_order(&document) {
         let master = &document.master_bars[master_index];
         let bpm = tempo_at(master_index);
         if tempos
@@ -105,7 +105,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     .find(|mapping| mapping.raw_id == raw)
                                     .map(|mapping| i32::from(mapping.midi))
                                     .or_else(|| {
-                                        guitar_tab::percussion::midi_note(raw).map(i32::from)
+                                        guitar_tabs::percussion::midi_note(raw).map(i32::from)
                                     })
                             })
                             .or(note.midi)

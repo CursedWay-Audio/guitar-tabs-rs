@@ -5,7 +5,7 @@
 
 use std::{collections::HashSet, env, fs, path::PathBuf, process};
 
-use guitar_tab::{edits, facade::file, model::Document};
+use guitar_tabs::{edits, facade::file, model::Document};
 
 fn main() {
     if let Err(error) = run() {
@@ -35,7 +35,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(&out_dir)?;
     fs::write(
         out_dir.join("all.mid"),
-        guitar_tab::facade::export_midi(&document)?,
+        guitar_tabs::facade::export_midi(&document)?,
     )?;
 
     let mut tracks = Vec::new();
@@ -50,7 +50,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .map(|c| if c.is_alphanumeric() { c } else { '_' })
             .collect();
         let path = out_dir.join(format!("{index:02}_{name}.mid"));
-        fs::write(&path, guitar_tab::facade::export_midi(&single)?)?;
+        fs::write(&path, guitar_tabs::facade::export_midi(&single)?)?;
         tracks.push(serde_json::json!({
             "index": index,
             "name": track.name,

@@ -9,7 +9,7 @@ guitartabs-rs is tablature and deterministic music generation for Rust. Licence:
 
 ## Using the library
 
-To use guitar-tab rather than change it, read `docs/src/agents.md` (published as
+To use guitar-tabs rather than change it, read `docs/src/agents.md` (published as
 https://ansromanov.github.io/guitartabs-rs/agents.html) or the whole book as one file,
 https://ansromanov.github.io/guitartabs-rs/llms-full.txt.
 

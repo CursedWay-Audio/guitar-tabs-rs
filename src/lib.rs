@@ -1,4 +1,4 @@
-//! guitar_tab -- a score, analysis, and generation engine.
+//! guitar_tabs -- a score, analysis, and generation engine.
 //!
 //! Scope for 0.1: read and write the GP7/8 container and its GPIF payload into
 //! an owned document model, deterministic analysis and edits, and generation

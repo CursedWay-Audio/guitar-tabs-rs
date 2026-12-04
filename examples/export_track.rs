@@ -11,7 +11,7 @@
 //! `{title, track, tuning, ppq, total_ticks, tempos: [{tick, bpm}], bars: [{tick, num, den, section}],
 //!   notes: [{tick, length, pitch, velocity, palm_mute, string, fret}]}`.
 
-use guitar_tab::model::{sounding_pitch, Technique};
+use guitar_tabs::model::{sounding_pitch, Technique};
 use serde_json::json;
 
 const TICKS_PER_WHOLE: u64 = 1920;
@@ -20,7 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let usage = "usage: export_track <score.gp> [<out.json> <track>]";
     let mut args = std::env::args().skip(1);
     let input = args.next().ok_or(usage)?;
-    let document = guitar_tab::load(&std::fs::read(&input)?)?;
+    let document = guitar_tabs::load(&std::fs::read(&input)?)?;
     let (Some(output), Some(track_index)) = (args.next(), args.next()) else {
         for (index, track) in document.tracks.iter().enumerate() {
             println!(
@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut notes: Vec<serde_json::Value> = Vec::new();
     let mut bars = Vec::new();
     let mut tempos: Vec<(u64, f64)> = Vec::new();
-    for master_index in guitar_tab::inspect::playback_order(&document) {
+    for master_index in guitar_tabs::inspect::playback_order(&document) {
         let master = &document.master_bars[master_index];
         let bpm = tempo_at(master_index);
         if tempos

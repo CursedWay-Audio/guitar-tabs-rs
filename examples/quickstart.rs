@@ -5,14 +5,14 @@
 //! cargo run --example quickstart -- song.gp   # or a file of your own
 //! ```
 
-use guitar_tab::format::{ascii, gp::Gp};
-use guitar_tab::{facade, pitch, ReadFormat, WriteFormat};
+use guitar_tabs::format::{ascii, gp::Gp};
+use guitar_tabs::{facade, pitch, ReadFormat, WriteFormat};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Load a file if one is given, otherwise build a score in code.
     let mut doc = match std::env::args().nth(1) {
-        Some(path) => guitar_tab::load(&std::fs::read(path)?)?,
-        None => guitar_tab::fixtures::power_chords(),
+        Some(path) => guitar_tabs::load(&std::fs::read(path)?)?,
+        None => guitar_tabs::fixtures::power_chords(),
     };
 
     // Inspect.

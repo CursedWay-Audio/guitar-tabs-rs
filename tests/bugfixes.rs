@@ -1,13 +1,13 @@
-use guitar_tab::fixtures;
-use guitar_tab::format::ascii::render_track;
-use guitar_tab::format::gp;
-use guitar_tab::format::midi::Midi;
-use guitar_tab::format::WriteFormat;
+use guitar_tabs::fixtures;
+use guitar_tabs::format::ascii::render_track;
+use guitar_tabs::format::gp;
+use guitar_tabs::format::midi::Midi;
+use guitar_tabs::format::WriteFormat;
 
 #[test]
 fn load_dispatches_standard_midi() {
     let bytes = <Midi as WriteFormat>::write(&fixtures::repeated_frets()).unwrap();
-    let loaded = guitar_tab::load(&bytes).unwrap();
+    let loaded = guitar_tabs::load(&bytes).unwrap();
     assert_eq!(loaded.note_count(), fixtures::repeated_frets().note_count());
 }
 
@@ -19,7 +19,7 @@ fn load_dispatches_standard_midi() {
 /// it. Ordering by pitch is true regardless of how strings are numbered.
 #[test]
 fn ascii_places_highest_pitched_string_first() {
-    use guitar_tab::model::open_pitch;
+    use guitar_tabs::model::open_pitch;
 
     let doc = fixtures::bass_line();
     let tuning = &doc.tracks[0].tuning;

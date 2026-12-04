@@ -1,18 +1,18 @@
 #![cfg(feature = "drums")]
 
-use guitar_tab::fixtures;
-use guitar_tab::generation::drums::improvement::{assess, improve, DrumImprovementConfig};
-use guitar_tab::generation::drums::performance::{
+use guitar_tabs::fixtures;
+use guitar_tabs::generation::drums::improvement::{assess, improve, DrumImprovementConfig};
+use guitar_tabs::generation::drums::performance::{
     add_transition_marker, apply_articulations, apply_fill, generate_seeded_hits, humanize_hits,
     pair_hihat_chokes, ArticulationRequest, DrumProfile, FillPattern, HumanizationConfig,
 };
-use guitar_tab::generation::drums::phrase_clock::PhraseClock;
-use guitar_tab::generation::drums::{
+use guitar_tabs::generation::drums::phrase_clock::PhraseClock;
+use guitar_tabs::generation::drums::{
     combine_track_onsets, count_limb_violations, extract_bar_onsets, extract_composite_bar_onsets,
     onset_step_mask, solve_limbs, voices, DrumHit, DrumOrnament, DrumPattern, PatternStep,
     PhraseGrid,
 };
-use guitar_tab::inspect::Fraction;
+use guitar_tabs::inspect::Fraction;
 
 #[test]
 fn extracts_exact_riff_onsets_and_masks() {
@@ -155,25 +155,25 @@ fn seeded_generation_is_reproducible_and_profile_driven() {
     let source = DrumPattern {
         steps_per_bar: 4,
         bars: vec![vec![
-            guitar_tab::generation::drums::PatternStep {
+            guitar_tabs::generation::drums::PatternStep {
                 onset: true,
                 accent: true,
                 dead: false,
                 palm_mute: false,
             },
-            guitar_tab::generation::drums::PatternStep {
+            guitar_tabs::generation::drums::PatternStep {
                 onset: true,
                 accent: false,
                 dead: false,
                 palm_mute: false,
             },
-            guitar_tab::generation::drums::PatternStep {
+            guitar_tabs::generation::drums::PatternStep {
                 onset: false,
                 accent: false,
                 dead: false,
                 palm_mute: false,
             },
-            guitar_tab::generation::drums::PatternStep {
+            guitar_tabs::generation::drums::PatternStep {
                 onset: true,
                 accent: false,
                 dead: true,

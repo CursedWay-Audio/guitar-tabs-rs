@@ -11,9 +11,9 @@ Run it from a checkout with `cargo run --example quickstart`, or pass a file:
 
 ## What happened
 
-1. **Load.** `guitar_tab::load` picks whichever compiled-in adapter recognises the
+1. **Load.** `guitar_tabs::load` picks whichever compiled-in adapter recognises the
    bytes. Name the format (`Gp::read`) when you want a precise error for a
-   malformed file. `guitar_tab::fixtures` builds documents in code, which is how
+   malformed file. `guitar_tabs::fixtures` builds documents in code, which is how
    every test in the crate works without score files.
 2. **Inspect.** `facade::inspect` answers read-only questions: statistics,
    key and mode, chords, bar integrity.

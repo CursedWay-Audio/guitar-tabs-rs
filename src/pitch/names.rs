@@ -38,7 +38,7 @@ pub fn note_name(midi: i32) -> String {
 /// `e B G D A E` and the two E strings stay distinguishable.
 ///
 /// ```
-/// use guitar_tab::pitch::string_labels;
+/// use guitar_tabs::pitch::string_labels;
 ///
 /// assert_eq!(string_labels(&[40, 45, 50, 55, 59, 64]), ["e", "B", "G", "D", "A", "E"]);
 /// assert_eq!(string_labels(&[36, 43, 48, 53, 57, 62]), ["D", "A", "F", "C", "G", "C"]);

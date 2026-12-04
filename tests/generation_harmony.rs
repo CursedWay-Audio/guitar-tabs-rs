@@ -1,13 +1,13 @@
 #![cfg(all(feature = "harmony", feature = "gp"))]
 
-use guitar_tab::fixtures;
-use guitar_tab::format::{ReadFormat, WriteFormat};
-use guitar_tab::generation::harmony::{generate_harmony, HarmonyConfig, HarmonyType};
-use guitar_tab::inspect;
-use guitar_tab::model::KeySignature;
+use guitar_tabs::fixtures;
+use guitar_tabs::format::{ReadFormat, WriteFormat};
+use guitar_tabs::generation::harmony::{generate_harmony, HarmonyConfig, HarmonyType};
+use guitar_tabs::inspect;
+use guitar_tabs::model::KeySignature;
 use std::collections::BTreeSet;
 
-fn generated_notes(doc: &guitar_tab::Document, track_index: usize) -> Vec<(i32, u32, i32)> {
+fn generated_notes(doc: &guitar_tabs::Document, track_index: usize) -> Vec<(i32, u32, i32)> {
     doc.master_bars
         .iter()
         .filter_map(|master| master.bar_ids.get(track_index).copied())
@@ -75,16 +75,16 @@ fn harmony_workflow_omits_notes_that_violate_the_leap_limit() {
 #[test]
 fn harmony_generation_is_seeded_and_round_trips_through_gp() {
     let source_bytes =
-        <guitar_tab::format::gp::Gp as WriteFormat>::write(&fixtures::repeated_frets()).unwrap();
-    let mut first = <guitar_tab::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
-    let mut second = <guitar_tab::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
+        <guitar_tabs::format::gp::Gp as WriteFormat>::write(&fixtures::repeated_frets()).unwrap();
+    let mut first = <guitar_tabs::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
+    let mut second = <guitar_tabs::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
     let config = HarmonyConfig::diatonic_third(0, 17);
     let generated = generate_harmony(&mut first, &config).unwrap();
     generate_harmony(&mut second, &config).unwrap();
     assert_eq!(first, second);
 
-    let bytes = <guitar_tab::format::gp::Gp as WriteFormat>::write(&first).unwrap();
-    let reloaded = <guitar_tab::format::gp::Gp as ReadFormat>::read(&bytes).unwrap();
+    let bytes = <guitar_tabs::format::gp::Gp as WriteFormat>::write(&first).unwrap();
+    let reloaded = <guitar_tabs::format::gp::Gp as ReadFormat>::read(&bytes).unwrap();
     assert_eq!(reloaded.tracks[generated.track_index].tuning, config.tuning);
     assert_eq!(
         generated_notes(&reloaded, generated.track_index),
@@ -138,7 +138,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
     let mut doc = fixtures::repeated_frets();
     let bar_id = doc.master_bars[0].bar_ids[0];
     let bar = doc.bars.iter_mut().find(|b| b.id == bar_id as u32).unwrap();
-    let note = guitar_tab::model::Note {
+    let note = guitar_tabs::model::Note {
         id: 0,
         midi: Some(50),
         string: Some(2),
@@ -147,39 +147,39 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
         techniques: Vec::new(),
     };
     bar.voices[0].beats = vec![
-        guitar_tab::model::Beat {
+        guitar_tabs::model::Beat {
             id: 0,
-            rhythm: guitar_tab::model::Rhythm::new(guitar_tab::model::NoteValue::Quarter),
+            rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Quarter),
             notes: vec![note.clone()],
             dynamic: None,
         },
-        guitar_tab::model::Beat {
+        guitar_tabs::model::Beat {
             id: 0,
-            rhythm: guitar_tab::model::Rhythm::new(guitar_tab::model::NoteValue::Eighth),
+            rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Eighth),
             notes: vec![note.clone()],
             dynamic: None,
         },
-        guitar_tab::model::Beat {
+        guitar_tabs::model::Beat {
             id: 0,
-            rhythm: guitar_tab::model::Rhythm::new(guitar_tab::model::NoteValue::ThirtySecond),
+            rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
             notes: vec![note.clone()],
             dynamic: None,
         },
-        guitar_tab::model::Beat {
+        guitar_tabs::model::Beat {
             id: 0,
-            rhythm: guitar_tab::model::Rhythm::new(guitar_tab::model::NoteValue::ThirtySecond),
+            rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
             notes: vec![note.clone()],
             dynamic: None,
         },
-        guitar_tab::model::Beat {
+        guitar_tabs::model::Beat {
             id: 0,
-            rhythm: guitar_tab::model::Rhythm::new(guitar_tab::model::NoteValue::Sixteenth),
+            rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Sixteenth),
             notes: vec![note.clone()],
             dynamic: None,
         },
-        guitar_tab::model::Beat {
+        guitar_tabs::model::Beat {
             id: 0,
-            rhythm: guitar_tab::model::Rhythm::new(guitar_tab::model::NoteValue::Half),
+            rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Half),
             notes: vec![note],
             dynamic: None,
         },

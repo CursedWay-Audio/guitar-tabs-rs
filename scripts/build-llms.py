@@ -61,13 +61,13 @@ def first_sentence(text: str) -> str:
 def build(src: Path, out: Path, base_url: str) -> None:
     base_url = base_url.rstrip("/") + "/"
     index = [
-        "# guitar-tab",
+        "# guitar-tabs",
         "",
         "> Tablature and deterministic music generation for Rust: GP7/8, MIDI and",
         "> MusicXML codecs, deterministic edits, style-neutral generation and assessment.",
         "",
         f"The whole book in one file: {base_url}llms-full.txt. "
-        f"API reference: {base_url}api/guitar_tab/index.html.",
+        f"API reference: {base_url}api/guitar_tabs/index.html.",
     ]
     full = []
     part = object()

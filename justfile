@@ -1,4 +1,4 @@
-# guitar-tab — see CONTRIBUTING.md for conventions.
+# guitar-tabs — see CONTRIBUTING.md for conventions.
 
 default:
     @just --list

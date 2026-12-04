@@ -1,13 +1,13 @@
 //! Run a deterministic native workflow entirely over a [`Document`].
 
-use guitar_tab::facade;
-use guitar_tab::facade::generation::{
+use guitar_tabs::facade;
+use guitar_tabs::facade::generation::{
     self, ArrangementRequest, BassGenerationRequest, DrumGenerationRequest, DrumProfile,
     HarmonyConfig, HarmonyType, SectionRequest,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut document = guitar_tab::fixtures::power_chords();
+    let mut document = guitar_tabs::fixtures::power_chords();
     let source_tracks = [0];
     let drum_profile = DrumProfile {
         kick_voice: 35,
@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             source_track: 0,
             key: None,
             harmony: HarmonyType::Parallel { semitones: 7 },
-            tuning: guitar_tab::fixtures::TUNING_E_STANDARD.to_vec(),
+            tuning: guitar_tabs::fixtures::TUNING_E_STANDARD.to_vec(),
             max_fret: 24,
             max_leap: 12,
             octave_range: 1,

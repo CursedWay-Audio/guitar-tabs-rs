@@ -1,8 +1,8 @@
 #![cfg(feature = "rhythm")]
 
-use guitar_tab::fixtures;
-use guitar_tab::generation::drums::extract_bar_onsets;
-use guitar_tab::generation::rhythm::{
+use guitar_tabs::fixtures;
+use guitar_tabs::generation::drums::extract_bar_onsets;
+use guitar_tabs::generation::rhythm::{
     apply_bass_fill, derive_bass_tuning, extract_riff_roots, generate_bass_pattern,
     generate_riff_locked_bass, optimize_bass_positions, score_rhythm_compatibility,
     voice_leading_leaps, BassFillStep, BassHit, BassProfile, BassStrategy,
@@ -64,11 +64,11 @@ fn bass_fills_are_marked_and_excluded_from_riff_lock_score() {
     assert_eq!(score.score, 1.0);
 }
 
-fn onset(step: u32, midi: i32, accent: bool) -> guitar_tab::generation::drums::RiffOnset {
-    guitar_tab::generation::drums::RiffOnset {
+fn onset(step: u32, midi: i32, accent: bool) -> guitar_tabs::generation::drums::RiffOnset {
+    guitar_tabs::generation::drums::RiffOnset {
         step,
         exact: true,
-        onset: guitar_tab::inspect::Fraction::new(u64::from(step), 16),
+        onset: guitar_tabs::inspect::Fraction::new(u64::from(step), 16),
         lowest_pitch: Some(midi),
         palm_mute: false,
         accent,
@@ -109,11 +109,11 @@ fn bass_strategies_produce_distinct_patterns_and_sustained_durations() {
 #[test]
 fn supported_guitar_tunings_map_to_matching_bass_ranges() {
     assert_eq!(
-        derive_bass_tuning(&guitar_tab::fixtures::TUNING_E_STANDARD),
+        derive_bass_tuning(&guitar_tabs::fixtures::TUNING_E_STANDARD),
         Some(vec![28, 33, 38, 43])
     );
     assert_eq!(
-        derive_bass_tuning(&guitar_tab::fixtures::TUNING_DROP_D),
+        derive_bass_tuning(&guitar_tabs::fixtures::TUNING_DROP_D),
         Some(vec![26, 33, 38, 43])
     );
     assert_eq!(

@@ -1,9 +1,9 @@
 #![cfg(feature = "ascii")]
 
-use guitar_tab::edits;
-use guitar_tab::fixtures;
-use guitar_tab::format::ascii::{render_compare, render_track, Ascii};
-use guitar_tab::format::WriteFormat;
+use guitar_tabs::edits;
+use guitar_tabs::fixtures;
+use guitar_tabs::format::ascii::{render_compare, render_track, Ascii};
+use guitar_tabs::format::WriteFormat;
 
 /// The golden encodes the string convention, so it is written out in full:
 /// strings are 0-based from the lowest, and tablature is read with the highest

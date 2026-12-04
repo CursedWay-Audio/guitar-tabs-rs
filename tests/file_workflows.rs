@@ -1,11 +1,11 @@
 #![cfg(feature = "gp")]
 
-use guitar_tab::facade::file;
-use guitar_tab::facade::generation::{self, KnownRegressionCase};
+use guitar_tabs::facade::file;
+use guitar_tabs::facade::generation::{self, KnownRegressionCase};
 
 #[test]
 fn persist_is_a_deterministic_document_round_trip() {
-    let source = guitar_tab::save(&guitar_tab::fixtures::power_chords()).expect("fixture saves");
+    let source = guitar_tabs::save(&guitar_tabs::fixtures::power_chords()).expect("fixture saves");
     let first = file::persist(&source).expect("file persists");
     let second = file::persist(&source).expect("file persists twice");
     assert_eq!(first, second);
@@ -14,11 +14,11 @@ fn persist_is_a_deterministic_document_round_trip() {
 
 #[test]
 fn file_transpose_changes_written_pitches() {
-    let source_document = guitar_tab::fixtures::repeated_frets();
-    let source = guitar_tab::save(&source_document).expect("fixture saves");
+    let source_document = guitar_tabs::fixtures::repeated_frets();
+    let source = guitar_tabs::save(&source_document).expect("fixture saves");
     let output = file::transpose(&source, 2).expect("transpose file");
     let transposed = file::read(&output).expect("read transposed file");
-    let first_pitch = |document: &guitar_tab::Document| {
+    let first_pitch = |document: &guitar_tabs::Document| {
         document
             .bars
             .iter()
@@ -35,7 +35,7 @@ fn file_transpose_changes_written_pitches() {
 
 #[test]
 fn file_generation_returns_the_generated_track_report() {
-    let source = guitar_tab::save(&guitar_tab::fixtures::power_chords()).expect("fixture saves");
+    let source = guitar_tabs::save(&guitar_tabs::fixtures::power_chords()).expect("fixture saves");
     let profile = generation::DrumProfile {
         kick_voice: 35,
         snare_voice: 38,
@@ -68,7 +68,7 @@ fn file_generation_returns_the_generated_track_report() {
 fn known_regression_study_reports_each_case_and_overall_verdict() {
     let case = KnownRegressionCase {
         label: "fixture".into(),
-        document: guitar_tab::fixtures::power_chords(),
+        document: guitar_tabs::fixtures::power_chords(),
         references: Vec::new(),
         policy: generation::GatePolicy::default(),
     };

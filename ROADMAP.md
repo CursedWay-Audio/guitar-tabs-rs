@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status: 0.3, on [crates.io](https://crates.io/crates/guitar-tab).** Everything listed
+**Status: 0.3, on [crates.io](https://crates.io/crates/guitar-tabs).** Everything listed
 under *Done* is implemented and tested. The public API may still change before 1.0.
 
 Scope: notation, codecs, deterministic edits, and style-neutral generation and

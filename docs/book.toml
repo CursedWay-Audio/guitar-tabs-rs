@@ -1,5 +1,5 @@
 [book]
-title = "guitar-tab"
+title = "guitar-tabs"
 description = "A tablature and deterministic music-generation library for Rust"
 authors = ["Andrei Romanov"]
 language = "en"

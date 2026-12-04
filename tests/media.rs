@@ -1,10 +1,10 @@
 #![cfg(all(feature = "midi", feature = "musicxml", feature = "wav"))]
 
-use guitar_tab::fixtures;
-use guitar_tab::format::midi::Midi;
-use guitar_tab::format::musicxml::MusicXml;
-use guitar_tab::format::wav;
-use guitar_tab::format::{ReadFormat, WriteFormat};
+use guitar_tabs::fixtures;
+use guitar_tabs::format::midi::Midi;
+use guitar_tabs::format::musicxml::MusicXml;
+use guitar_tabs::format::wav;
+use guitar_tabs::format::{ReadFormat, WriteFormat};
 
 #[test]
 fn midi_export_import_preserves_pitched_note_count() {

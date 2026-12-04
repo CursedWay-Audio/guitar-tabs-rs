@@ -1,9 +1,9 @@
 # Agent guide
 
-A compact reference for coding agents and scripts that use guitar-tab. The whole
+A compact reference for coding agents and scripts that use guitar-tabs. The whole
 book is also available as one Markdown file, [`llms-full.txt`](llms-full.txt),
 with an index in [`llms.txt`](llms.txt); the rustdoc is under
-[`api/guitar_tab/`](api/guitar_tab/index.html).
+[`api/guitar_tabs/`](api/guitar_tabs/index.html).
 
 ## Rules that prevent most mistakes
 
@@ -28,7 +28,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 
 | task | Rust API | `tabs` CLI |
 | --- | --- | --- |
-| read any supported file | `guitar_tab::load(&bytes)` | — |
+| read any supported file | `guitar_tabs::load(&bytes)` | — |
 | read / write GP | `format::gp::Gp::read` / `Gp::write` | — |
 | score overview | `inspect::summary`, `inspect::statistics` | `tabs info song.gp` |
 | key and mode, with confidence | `inspect::determine_key` | — |
@@ -58,9 +58,9 @@ the full `ScoreDiff` with one-based numbers. The fields are listed in the
 ## A minimal round trip
 
 ```rust,ignore
-use guitar_tab::{format::{ascii, gp::Gp}, pitch, ReadFormat, WriteFormat};
+use guitar_tabs::{format::{ascii, gp::Gp}, pitch, ReadFormat, WriteFormat};
 
-let mut doc = guitar_tab::load(&std::fs::read("song.gp")?)?;
+let mut doc = guitar_tabs::load(&std::fs::read("song.gp")?)?;
 pitch::transpose(&mut doc, 2)?;
 println!("{}", ascii::render_track(&doc, 0, 0, 3)?); // first track, bars 1–4
 std::fs::write("out.gp", Gp::write(&doc)?)?;

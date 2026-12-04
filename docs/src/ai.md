@@ -15,8 +15,8 @@ calls. Each connector is a separate feature on top of it:
 Configure any of them through one type, `AiConfig`:
 
 ```rust,ignore
-use guitar_tab::generation::ai::{generate_rationale, AiConfig, AiConnector, PromptInput, ProviderOptions};
-use guitar_tab::generation::assessment::assess;
+use guitar_tabs::generation::ai::{generate_rationale, AiConfig, AiConnector, PromptInput, ProviderOptions};
+use guitar_tabs::generation::assessment::assess;
 
 let provider = AiConfig::new(AiConnector::Anthropic)
     .with_options(ProviderOptions::default().with_max_retries(2))
