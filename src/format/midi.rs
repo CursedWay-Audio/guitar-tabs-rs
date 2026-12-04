@@ -112,7 +112,8 @@ pub fn write(doc: &Document) -> Vec<u8> {
     for (track_index, track) in doc.tracks.iter().enumerate() {
         let channel = track.midi_channel.unwrap_or(0).clamp(0, 15) as u8;
         let mut absolute: Vec<(u32, u8, u8, u8)> = Vec::new();
-        let mut open_notes: BTreeMap<u8, usize> = BTreeMap::new();
+        // Keyed by voice and pitch: a tie continues the note of its own voice only.
+        let mut open_notes: BTreeMap<(usize, u8), usize> = BTreeMap::new();
         let mut base_velocity = 100u8;
         let mut cursor = 0;
         for master_index in crate::inspect::playback_order(doc) {
@@ -121,7 +122,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == bar_id as u32) {
                 let bar_start = cursor;
                 let mut bar_end = cursor;
-                for voice in &bar.voices {
+                for (voice_index, voice) in bar.voices.iter().enumerate() {
                     cursor = bar_start;
                     for beat in &voice.beats {
                         let duration = ticks(beat.rhythm);
@@ -145,7 +146,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             if let Some(midi) = midi {
                                 let pitch = midi as u8;
                                 let tied = note.techniques.contains(&Technique::TieDestination);
-                                match open_notes.get(&pitch) {
+                                match open_notes.get(&(voice_index, pitch)) {
                                     // A tie continues the sounding note instead of striking it again.
                                     Some(&off) if tied && absolute[off].0 == cursor => {
                                         absolute[off].0 = cursor + duration;
@@ -163,7 +164,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                             pitch,
                                             0,
                                         ));
-                                        open_notes.insert(pitch, absolute.len() - 1);
+                                        open_notes.insert((voice_index, pitch), absolute.len() - 1);
                                     }
                                 }
                             }
@@ -218,17 +219,22 @@ fn dynamic_velocity(mark: &str) -> Option<u8> {
     })
 }
 
-/// Velocity of one note: the running dynamic, shaped by accent, ghost, dead and palm mute.
+/// Velocity of one note: the running dynamic, shaped by ghost, dead, accent and palm mute. The order
+/// is fixed (scaling marks first, then accent, then palm mute), whatever the order of `techniques`.
 fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
+    let has = |technique: Technique| techniques.contains(&technique);
     let mut velocity = i32::from(base);
-    for technique in techniques {
-        match technique {
-            Technique::Accent => velocity += 20,
-            Technique::Ghost => velocity /= 2,
-            Technique::Dead => velocity = velocity * 2 / 5,
-            Technique::PalmMute => velocity -= 8,
-            _ => {}
-        }
+    if has(Technique::Ghost) {
+        velocity /= 2;
+    }
+    if has(Technique::Dead) {
+        velocity = velocity * 2 / 5;
+    }
+    if has(Technique::Accent) {
+        velocity += 20;
+    }
+    if has(Technique::PalmMute) {
+        velocity -= 8;
     }
     velocity.clamp(1, 127) as u8
 }
@@ -247,6 +253,8 @@ fn conductor_track(doc: &Document) -> Vec<u8> {
     for index in crate::inspect::playback_order(doc) {
         let master = &doc.master_bars[index];
         let bpm = tempo_at(index);
+        // A MIDI time signature has a power-of-two denominator; other signatures (3/3, 4/6) get no
+        // event, only their length in the cursor below.
         if master.time != last_time && master.time.0 > 0 && master.time.1.is_power_of_two() {
             events.extend(varint(cursor - last_event));
             events.extend([
@@ -267,6 +275,8 @@ fn conductor_track(doc: &Document) -> Vec<u8> {
             events.extend(&micros.to_be_bytes()[1..]);
             (last_tempo, last_event) = (bpm, cursor);
         }
+        debug_assert!(master.time.1 > 0, "time signature denominator must be > 0");
+        // max(1) keeps a malformed denominator from dividing by zero in release builds.
         cursor += master.time.0 * 1920 / master.time.1.max(1);
     }
     events.extend([0, 0xff, 0x2f, 0]);

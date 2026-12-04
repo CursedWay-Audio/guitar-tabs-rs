@@ -172,3 +172,15 @@ fn writer_sounds_every_voice_of_a_bar() {
     let both = write(&source).iter().filter(|b| **b == 0x90).count();
     assert!(both > single);
 }
+
+#[test]
+fn velocity_does_not_depend_on_the_order_of_techniques() {
+    assert_eq!(
+        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
+        super::note_velocity(100, &[Technique::Accent, Technique::Ghost]),
+    );
+    assert_eq!(
+        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
+        70
+    );
+}

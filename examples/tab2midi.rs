@@ -3,7 +3,7 @@
 //! Writes `<out_dir>/all.mid` plus one `NN_<track>.mid` per track, and prints a JSON
 //! summary (tempo, tuning, program, channel per track) on stdout.
 
-use std::{env, fs, path::PathBuf, process};
+use std::{collections::HashSet, env, fs, path::PathBuf, process};
 
 use tabslib::{edits, facade::file, model::Document};
 
@@ -79,7 +79,7 @@ fn shift_midi_pitch(document: &mut Document, semitones: i32) {
         .iter()
         .map(|track| track.midi_channel != Some(9))
         .collect();
-    let ids: Vec<u32> = document
+    let ids: HashSet<u32> = document
         .master_bars
         .iter()
         .flat_map(|master| {
