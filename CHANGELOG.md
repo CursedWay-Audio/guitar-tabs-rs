@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.4.0 - 2026-12-04
+
+### Features
+- Tempo map, voices, velocity and DAW import examples (#63) (7ce066f)
+
 ## v0.3.0 - 2026-11-30
 
 ### Bug Fixes
