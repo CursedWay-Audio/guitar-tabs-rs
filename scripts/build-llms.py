@@ -6,7 +6,7 @@ first sentence. llms-full.txt is the whole book as a single Markdown file, with
 `{{#include}}` directives resolved and relative links made absolute.
 
 Usage: build-llms.py SRC_DIR OUT_DIR BASE_URL
-       (the Pages workflow runs: build-llms.py docs/src docs/book https://.../guitar-tab-rs/)
+       (the Pages workflow runs: build-llms.py docs/src docs/book https://.../guitartabs-rs/)
 """
 
 from __future__ import annotations

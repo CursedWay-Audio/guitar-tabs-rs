@@ -53,7 +53,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 Run `tabs` with no arguments for the full CLI usage. Add `--json` to any
 command for one compact JSON document instead of text; `tabs diff --json` reports
 the full `ScoreDiff` with one-based numbers. The fields are listed in the
-[`tabs` README](https://github.com/ansromanov/guitar-tab-rs/blob/main/extras/README.md#machine-readable-output).
+[`tabs` README](https://github.com/ansromanov/guitartabs-rs/blob/main/extras/README.md#machine-readable-output).
 
 ## A minimal round trip
 
