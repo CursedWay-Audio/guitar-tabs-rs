@@ -5,7 +5,7 @@ cargo test
 cargo run --release --example bench -- song.gp
 ```
 
-No files are needed and none are committed. `tabslib::fixtures` generates test
+No files are needed and none are committed. `guitar_tabs::fixtures` generates test
 documents in code from generic instrumental material — every note value plain,
 dotted, triplet and quintuplet; repeated frets; a two-octave scale run; power
 chords; one bar per technique; standard drum patterns (straight beat, double

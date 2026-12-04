@@ -1,9 +1,9 @@
 //! Regression tests for inspection and structural-edit bugs.
 
-use tabslib::edits;
-use tabslib::fixtures;
-use tabslib::inspect::{self, BarFeel, Fraction, TrackKind};
-use tabslib::model::{Beat, Rhythm};
+use guitar_tabs::edits;
+use guitar_tabs::fixtures;
+use guitar_tabs::inspect::{self, BarFeel, Fraction, TrackKind};
+use guitar_tabs::model::{Beat, Rhythm};
 
 #[test]
 fn zero_denominators_and_empty_tunings_are_safe() {
@@ -92,12 +92,12 @@ fn swung_and_unsupported_feel_are_distinguishable() {
             id: 0,
             rhythm: if i % 2 == 0 {
                 Rhythm {
-                    value: tabslib::model::NoteValue::Eighth,
+                    value: guitar_tabs::model::NoteValue::Eighth,
                     dots: 1,
                     tuplet: None,
                 }
             } else {
-                Rhythm::new(tabslib::model::NoteValue::Sixteenth)
+                Rhythm::new(guitar_tabs::model::NoteValue::Sixteenth)
             },
             notes: vec![note.clone()],
             dynamic: None,
@@ -109,7 +109,7 @@ fn swung_and_unsupported_feel_are_distinguishable() {
         .map(|i| Beat {
             id: i,
             rhythm: Rhythm {
-                value: tabslib::model::NoteValue::Eighth,
+                value: guitar_tabs::model::NoteValue::Eighth,
                 dots: 0,
                 tuplet: Some((3, 2)),
             },

@@ -72,7 +72,7 @@ exactly** — and both halves of that rule are the adapter's business.
 Implement one trait. Touch nothing that already exists.
 
 ```rust
-use tabslib::{model::Document, Result, WriteFormat};
+use guitar_tabs::{model::Document, Result, WriteFormat};
 
 struct MyFormat;
 
@@ -83,7 +83,7 @@ impl WriteFormat for MyFormat {
 ```
 
 `tests/adapter_boundary.rs` does exactly this from the test crate, and exists so
-that if adding an adapter ever requires reaching inside `tabslib`, the boundary
+that if adding an adapter ever requires reaching inside `guitar-tabs`, the boundary
 has leaked and that file stops compiling.
 
 An adapter that can also read implements `ReadFormat` as well, at which point
@@ -145,7 +145,7 @@ Generation, arrangement, assessment, and harmony modules live in
 `src/generation/` and build directly on the same document model. Style data is
 supplied by the caller.
 
-Applications can use the stable `tabslib::facade` path for inspection, edits,
+Applications can use the stable `guitar_tabs::facade` path for inspection, edits,
 generation, arrangement, assessment, and optional byte-oriented format
 adapters. The facade operates on `Document`; it does not restore a
 format-library score model or silently route unsupported work to another

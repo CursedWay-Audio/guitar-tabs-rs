@@ -1,9 +1,9 @@
 # Agent guide
 
-A compact reference for coding agents and scripts that use tabslib. The whole
+A compact reference for coding agents and scripts that use guitar-tabs. The whole
 book is also available as one Markdown file, [`llms-full.txt`](llms-full.txt),
 with an index in [`llms.txt`](llms.txt); the rustdoc is under
-[`api/tabslib/`](api/tabslib/index.html).
+[`api/guitar_tabs/`](api/guitar_tabs/index.html).
 
 ## Rules that prevent most mistakes
 
@@ -28,7 +28,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 
 | task | Rust API | `tabs` CLI |
 | --- | --- | --- |
-| read any supported file | `tabslib::load(&bytes)` | — |
+| read any supported file | `guitar_tabs::load(&bytes)` | — |
 | read / write GP | `format::gp::Gp::read` / `Gp::write` | — |
 | score overview | `inspect::summary`, `inspect::statistics` | `tabs info song.gp` |
 | key and mode, with confidence | `inspect::determine_key` | — |
@@ -53,14 +53,14 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 Run `tabs` with no arguments for the full CLI usage. Add `--json` to any
 command for one compact JSON document instead of text; `tabs diff --json` reports
 the full `ScoreDiff` with one-based numbers. The fields are listed in the
-[`tabs` README](https://github.com/ansromanov/tabslib-rs/blob/main/extras/README.md#machine-readable-output).
+[`tabs` README](https://github.com/ansromanov/guitar-tabs-rs/blob/main/extras/README.md#machine-readable-output).
 
 ## A minimal round trip
 
 ```rust,ignore
-use tabslib::{format::{ascii, gp::Gp}, pitch, ReadFormat, WriteFormat};
+use guitar_tabs::{format::{ascii, gp::Gp}, pitch, ReadFormat, WriteFormat};
 
-let mut doc = tabslib::load(&std::fs::read("song.gp")?)?;
+let mut doc = guitar_tabs::load(&std::fs::read("song.gp")?)?;
 pitch::transpose(&mut doc, 2)?;
 println!("{}", ascii::render_track(&doc, 0, 0, 3)?); // first track, bars 1–4
 std::fs::write("out.gp", Gp::write(&doc)?)?;

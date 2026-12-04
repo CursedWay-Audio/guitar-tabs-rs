@@ -5,10 +5,10 @@ use std::net::{TcpListener, TcpStream};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use guitar_tabs::generation::ai::RationaleProvider;
+use guitar_tabs::generation::ai::{capture_request, PromptInput};
+use guitar_tabs::generation::assessment::assess;
 use serde_json::{json, Value};
-use tabslib::generation::ai::RationaleProvider;
-use tabslib::generation::ai::{capture_request, PromptInput};
-use tabslib::generation::assessment::assess;
 
 struct MockResponse {
     status: &'static str,
@@ -91,8 +91,8 @@ fn read_request(stream: &mut TcpStream) -> String {
     String::from_utf8(bytes).unwrap()
 }
 
-fn captured_request() -> tabslib::generation::ai::CapturedRequest {
-    let report = assess(&tabslib::fixtures::repeated_frets());
+fn captured_request() -> guitar_tabs::generation::ai::CapturedRequest {
+    let report = assess(&guitar_tabs::fixtures::repeated_frets());
     capture_request("adapter-test", PromptInput::rationale("candidate", &report)).unwrap()
 }
 
@@ -108,7 +108,7 @@ fn rationale_response(text: &str) -> String {
 #[cfg(feature = "ai-openai-compatible")]
 #[test]
 fn openai_compatible_adapter_sends_structured_chat_request() {
-    use tabslib::generation::ai::OpenAiCompatibleProvider;
+    use guitar_tabs::generation::ai::OpenAiCompatibleProvider;
 
     let response = json!({
         "choices": [{ "message": { "content": rationale_response("OpenAI-compatible result") } }]
@@ -139,7 +139,7 @@ fn openai_compatible_adapter_sends_structured_chat_request() {
 #[cfg(feature = "ai-ollama")]
 #[test]
 fn ollama_adapter_uses_native_non_streaming_json_chat() {
-    use tabslib::generation::ai::OllamaProvider;
+    use guitar_tabs::generation::ai::OllamaProvider;
 
     let response = json!({
         "message": { "role": "assistant", "content": rationale_response("Ollama result") },
@@ -169,7 +169,7 @@ fn ollama_adapter_uses_native_non_streaming_json_chat() {
 #[cfg(feature = "ai-gemini")]
 #[test]
 fn gemini_adapter_uses_api_key_header_and_extracts_candidate_text() {
-    use tabslib::generation::ai::GeminiProvider;
+    use guitar_tabs::generation::ai::GeminiProvider;
 
     let response = json!({
         "candidates": [{
@@ -208,7 +208,7 @@ fn gemini_adapter_uses_api_key_header_and_extracts_candidate_text() {
 #[cfg(feature = "ai-openai-compatible")]
 #[test]
 fn openai_compatible_adapter_rejects_malformed_provider_responses() {
-    use tabslib::generation::ai::OpenAiCompatibleProvider;
+    use guitar_tabs::generation::ai::OpenAiCompatibleProvider;
 
     let (endpoint, server) = mock_endpoint(vec![mock_response("200 OK", r#"{"choices":[]}"#)]);
     let provider = OpenAiCompatibleProvider::new(endpoint, "test-model").unwrap();
@@ -221,7 +221,7 @@ fn openai_compatible_adapter_rejects_malformed_provider_responses() {
 #[cfg(feature = "ai-openai-compatible")]
 #[test]
 fn openai_compatible_adapter_retries_transient_server_responses() {
-    use tabslib::generation::ai::{OpenAiCompatibleProvider, ProviderOptions};
+    use guitar_tabs::generation::ai::{OpenAiCompatibleProvider, ProviderOptions};
 
     let success = json!({
         "choices": [{
@@ -251,7 +251,7 @@ fn openai_compatible_adapter_retries_transient_server_responses() {
 #[cfg(feature = "ai-ollama")]
 #[test]
 fn ollama_provider_retries_transient_responses_and_records_request_count() {
-    use tabslib::generation::ai::{OllamaProvider, ProviderOptions};
+    use guitar_tabs::generation::ai::{OllamaProvider, ProviderOptions};
 
     let first_response = mock_response("503 Service Unavailable", "temporary failure");
     let second_response = mock_response(
@@ -282,7 +282,7 @@ fn ollama_provider_retries_transient_responses_and_records_request_count() {
 #[cfg(feature = "ai-ollama")]
 #[test]
 fn ollama_provider_does_not_retry_auth_or_not_found_failures() {
-    use tabslib::generation::ai::{OllamaProvider, ProviderOptions};
+    use guitar_tabs::generation::ai::{OllamaProvider, ProviderOptions};
 
     for (status, expected_reason) in [("401 Unauthorized", "auth"), ("404 Not Found", "not_found")]
     {
@@ -309,7 +309,7 @@ fn ollama_provider_does_not_retry_auth_or_not_found_failures() {
 #[cfg(feature = "ai-gemini")]
 #[test]
 fn gemini_adapter_reports_http_failure_without_provider_body() {
-    use tabslib::generation::ai::GeminiProvider;
+    use guitar_tabs::generation::ai::GeminiProvider;
 
     let (endpoint, server) = mock_endpoint(vec![mock_response(
         "429 Too Many Requests",
@@ -329,7 +329,7 @@ fn gemini_adapter_reports_http_failure_without_provider_body() {
 #[cfg(feature = "ai-anthropic")]
 #[test]
 fn anthropic_connector_sends_messages_request_and_joins_text_blocks() {
-    use tabslib::generation::ai::{AnthropicProvider, ANTHROPIC_DEFAULT_MODEL};
+    use guitar_tabs::generation::ai::{AnthropicProvider, ANTHROPIC_DEFAULT_MODEL};
 
     let response = json!({
         "stop_reason": "end_turn",
@@ -366,7 +366,7 @@ fn anthropic_connector_sends_messages_request_and_joins_text_blocks() {
 #[cfg(feature = "ai-anthropic")]
 #[test]
 fn anthropic_connector_reports_refusal_instead_of_empty_text() {
-    use tabslib::generation::ai::AnthropicProvider;
+    use guitar_tabs::generation::ai::AnthropicProvider;
 
     let response = json!({ "stop_reason": "refusal", "content": [] }).to_string();
     let (endpoint, server) = mock_endpoint(vec![mock_response("200 OK", response)]);
@@ -383,7 +383,7 @@ fn anthropic_connector_reports_refusal_instead_of_empty_text() {
 #[cfg(feature = "ai-anthropic")]
 #[test]
 fn ai_config_builds_anthropic_connector_with_default_model() {
-    use tabslib::generation::ai::{AiConfig, AiConnector};
+    use guitar_tabs::generation::ai::{AiConfig, AiConnector};
 
     let response = json!({
         "stop_reason": "end_turn",
@@ -398,8 +398,8 @@ fn ai_config_builds_anthropic_connector_with_default_model() {
     let provider = config.build().unwrap();
 
     assert_eq!(provider.name(), "anthropic");
-    let report = assess(&tabslib::fixtures::repeated_frets());
-    let rationale = tabslib::generation::ai::generate_rationale(
+    let report = assess(&guitar_tabs::fixtures::repeated_frets());
+    let rationale = guitar_tabs::generation::ai::generate_rationale(
         &provider,
         PromptInput::rationale("configured", &report),
     )
@@ -416,7 +416,7 @@ fn ai_config_builds_anthropic_connector_with_default_model() {
 #[cfg(feature = "ai-openai-compatible")]
 #[test]
 fn ai_config_requires_endpoint_and_model_where_the_connector_has_no_default() {
-    use tabslib::generation::ai::{AiConfig, AiConnector, ProviderConfigError};
+    use guitar_tabs::generation::ai::{AiConfig, AiConnector, ProviderConfigError};
 
     let missing_endpoint = AiConfig::new(AiConnector::OpenAiCompatible).with_model("m");
     assert!(matches!(

@@ -69,7 +69,7 @@ pub const fn role(midi: u8) -> Option<DrumRole> {
 /// Looks up both the normalized MIDI note and broad instrument role.
 ///
 /// ```
-/// use tabslib::percussion::{lookup, DrumRole};
+/// use guitar_tabs::percussion::{lookup, DrumRole};
 ///
 /// assert_eq!(lookup(36), Some((36, DrumRole::Kick)));
 /// assert_eq!(lookup(42), Some((42, DrumRole::HiHat)));

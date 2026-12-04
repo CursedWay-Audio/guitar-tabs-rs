@@ -1,9 +1,9 @@
 //! Structural edit tests over generated fixtures.
 
-use tabslib::edits;
-use tabslib::fixtures;
-use tabslib::inspect::{self, TrackKind};
-use tabslib::model::Track;
+use guitar_tabs::edits;
+use guitar_tabs::fixtures;
+use guitar_tabs::inspect::{self, TrackKind};
+use guitar_tabs::model::Track;
 
 fn extra_track(name: &str) -> Track {
     Track {

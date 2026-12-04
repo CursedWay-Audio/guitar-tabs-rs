@@ -15,8 +15,8 @@ fn one_based_number_parser_reports_missing_values() {
     assert!(number(None, "bar").is_err());
 }
 
+use guitar_tabs::fixtures;
 use serde_json::Value;
-use tabslib::fixtures;
 
 struct Scratch(std::path::PathBuf);
 
@@ -28,7 +28,7 @@ impl Scratch {
         Self(dir)
     }
 
-    fn score(&self, name: &str, document: &tabslib::Document) -> String {
+    fn score(&self, name: &str, document: &guitar_tabs::Document) -> String {
         let path = self.0.join(name);
         fs::write(
             &path,
@@ -166,7 +166,7 @@ fn diff_json_reports_tracks_sections_and_bar_details_one_based() {
     let original = fixtures::meters_and_sections();
     let mut edited = original.clone();
     edited.tracks[0].name = "Lead".into();
-    tabslib::edits::set_section(&mut edited, 0, Some("Verse".into())).expect("section");
+    guitar_tabs::edits::set_section(&mut edited, 0, Some("Verse".into())).expect("section");
     let left = scratch.score("left.gp", &original);
     let right = scratch.score("right.gp", &edited);
     let report = json(&["diff", &left, &right]);

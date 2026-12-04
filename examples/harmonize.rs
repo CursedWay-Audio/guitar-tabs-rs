@@ -3,7 +3,7 @@
 
 use std::{env, fs};
 
-use tabslib::facade::{
+use guitar_tabs::facade::{
     file,
     generation::{self, HarmonyConfig, HarmonyType},
 };

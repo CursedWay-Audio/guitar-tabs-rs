@@ -10,8 +10,8 @@
 
 use std::path::{Path, PathBuf};
 
-use tabslib::format::gp::{opening_tempo, restyle, Gp, Restyle, VolumeDb};
-use tabslib::{tuning, ReadFormat};
+use guitar_tabs::format::gp::{opening_tempo, restyle, Gp, Restyle, VolumeDb};
+use guitar_tabs::{tuning, ReadFormat};
 
 const VOLUMES: VolumeDb = VolumeDb {
     guitar: -2.0,

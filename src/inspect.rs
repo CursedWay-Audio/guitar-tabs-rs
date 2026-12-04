@@ -88,7 +88,7 @@ pub fn bar_capacity(meter: (u32, u32)) -> Fraction {
 /// Returns master-bar indices in playback order, expanding simple repeats.
 ///
 /// ```
-/// use tabslib::{fixtures, inspect};
+/// use guitar_tabs::{fixtures, inspect};
 ///
 /// let mut score = fixtures::repeated_frets();
 /// score.master_bars[0].repeat_start = true;
@@ -118,8 +118,8 @@ pub fn playback_order(doc: &Document) -> Vec<usize> {
 /// The returned tuple is `(bar, voice, origin_beat, destination_beat)`.
 ///
 /// ```
-/// use tabslib::{fixtures, inspect};
-/// use tabslib::model::Technique;
+/// use guitar_tabs::{fixtures, inspect};
+/// use guitar_tabs::model::Technique;
 ///
 /// let mut score = fixtures::repeated_frets();
 /// score.bars[0].voices[0].beats[0].notes[0].techniques.push(Technique::TieOrigin);

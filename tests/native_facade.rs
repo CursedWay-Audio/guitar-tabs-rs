@@ -1,4 +1,4 @@
-use tabslib::facade::generation::{
+use guitar_tabs::facade::generation::{
     capability_status, AccompanimentOutcome, AccompanimentRequest, AccompanimentSkipReason,
     Capability, CapabilityStatus, UnsupportedReason,
 };
@@ -7,10 +7,10 @@ use tabslib::facade::generation::{
 fn accompaniment_is_available_from_the_stable_facade_without_generation_features() {
     let source_tracks = [0];
     let request = AccompanimentRequest::new(&source_tracks, 7);
-    let mut document = tabslib::fixtures::power_chords();
+    let mut document = guitar_tabs::fixtures::power_chords();
 
     let result =
-        tabslib::facade::generation::generate_accompaniment(&mut document, &request).unwrap();
+        guitar_tabs::facade::generation::generate_accompaniment(&mut document, &request).unwrap();
 
     assert_eq!(result.roles.len(), 5);
     assert!(result.roles.iter().all(|role| {
@@ -91,11 +91,11 @@ fn capability_status_distinguishes_unavailable_work_from_disabled_features() {
 #[cfg(all(feature = "harmony", feature = "assessment", feature = "ai"))]
 #[test]
 fn stable_facade_exposes_solo_and_provider_neutral_rationale_workflows() {
-    use tabslib::facade::generation::{
+    use guitar_tabs::facade::generation::{
         self, capture_request, Capability, CapabilityStatus, PromptInput, SoloConfig,
     };
 
-    let mut document = tabslib::fixtures::repeated_frets();
+    let mut document = guitar_tabs::fixtures::repeated_frets();
     let solo = generation::generate_solo(&mut document, &SoloConfig::c_major(0, 1, 42)).unwrap();
     assert!(solo.note_count > 0);
     assert_eq!(
@@ -118,7 +118,7 @@ fn stable_facade_exposes_solo_and_provider_neutral_rationale_workflows() {
 fn stable_facade_exposes_candidate_judging_and_tab_critique() {
     use std::collections::BTreeMap;
 
-    use tabslib::facade::generation::{
+    use guitar_tabs::facade::generation::{
         self, blend_rankings_with_deterministic, critique_tab, offline_heuristic_judge,
         CandidateRanking, Capability, CapabilityStatus, CapturedRequest, PromptCandidate,
         PromptInput, RationaleProvider,
@@ -136,7 +136,7 @@ fn stable_facade_exposes_candidate_judging_and_tab_critique() {
         }
     }
 
-    let document = tabslib::fixtures::repeated_frets();
+    let document = guitar_tabs::fixtures::repeated_frets();
     let report = generation::assess_document(&document);
     let candidates = PromptInput::judging(vec![
         PromptCandidate {
@@ -184,14 +184,14 @@ fn stable_facade_exposes_candidate_judging_and_tab_critique() {
     feature = "assessment"
 ))]
 mod end_to_end {
-    use tabslib::facade::generation::{
+    use guitar_tabs::facade::generation::{
         self, ArrangementRequest, BassGenerationRequest, DrumGenerationRequest, DrumProfile,
         HarmonyConfig, HarmonyType, Metric, SectionRequest,
     };
-    use tabslib::facade::{self, Document};
+    use guitar_tabs::facade::{self, Document};
 
     fn run_native_workflow() -> (Document, String) {
-        let mut document = tabslib::fixtures::power_chords();
+        let mut document = guitar_tabs::fixtures::power_chords();
         let source_tracks = [0];
         let bass_tuning = [28, 33, 38, 43, 47];
         let drum_profile = DrumProfile {
@@ -236,7 +236,7 @@ mod end_to_end {
                 source_track: 0,
                 key: None,
                 harmony: HarmonyType::Parallel { semitones: 7 },
-                tuning: tabslib::fixtures::TUNING_E_STANDARD.to_vec(),
+                tuning: guitar_tabs::fixtures::TUNING_E_STANDARD.to_vec(),
                 max_fret: 24,
                 max_leap: 12,
                 octave_range: 1,

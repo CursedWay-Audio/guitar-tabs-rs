@@ -1,13 +1,13 @@
 # Introduction
 
-**tabslib** is a Rust library for fretted-instrument notation: an owned,
+**guitar-tabs** is a Rust library for fretted-instrument notation: an owned,
 immutable document model, codecs for the formats that carry it, deterministic
 edits over both, and style-neutral generation, arrangement and assessment built
 on the same model.
 
 It is written from published format behaviour and depends on no vendor
 library. Tests need no score files: every document they use is generated in
-code by `tabslib::fixtures`.
+code by `guitar_tabs::fixtures`.
 
 ## What it does
 
@@ -40,5 +40,5 @@ Transposing a track can. "Add a fill where the section changes" cannot.
 ## Status
 
 Version 0.3. The API is usable and tested but may still change
-before 1.0. The crate is on [crates.io](https://crates.io/crates/tabslib). See the
+before 1.0. The crate is on [crates.io](https://crates.io/crates/guitar-tabs). See the
 [roadmap](roadmap.md).

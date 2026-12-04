@@ -1,15 +1,15 @@
 [package]
-name = "tabslib"
+name = "guitar-tabs"
 version = "0.4.0"
 edition = "2021"
 rust-version = "1.89"
-description = "A general-purpose tablature and music-generation library with an immutable document model, codecs, analysis, and deterministic edits."
+description = "Guitar tabs in Rust: convert Guitar Pro, MIDI and MusicXML, prepare songs for a DAW, transpose and change tunings, and generate drums, bass and harmony parts."
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/ansromanov/tabslib-rs"
-homepage = "https://ansromanov.github.io/tabslib-rs/"
-documentation = "https://docs.rs/tabslib"
+repository = "https://github.com/ansromanov/guitar-tabs-rs"
+homepage = "https://ansromanov.github.io/guitar-tabs-rs/"
+documentation = "https://docs.rs/guitar-tabs"
 readme = "README.md"
-keywords = ["tablature", "notation", "music", "score", "fretboard"]
+keywords = ["guitar", "tablature", "guitar-pro", "midi", "transpose"]
 categories = ["parser-implementations", "multimedia::audio"]
 include = [
     "/src/**",

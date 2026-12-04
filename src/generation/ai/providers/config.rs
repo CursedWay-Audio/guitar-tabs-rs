@@ -44,13 +44,13 @@ impl AiConnector {
 ///
 /// ```no_run
 /// # #[cfg(feature = "ai-anthropic")] {
-/// use tabslib::generation::ai::{AiConfig, AiConnector, ProviderOptions};
+/// use guitar_tabs::generation::ai::{AiConfig, AiConnector, ProviderOptions};
 ///
 /// let provider = AiConfig::new(AiConnector::Anthropic)
 ///     .with_options(ProviderOptions::default().with_max_retries(2))
 ///     .build()?;
 /// # }
-/// # Ok::<(), tabslib::generation::ai::ProviderConfigError>(())
+/// # Ok::<(), guitar_tabs::generation::ai::ProviderConfigError>(())
 /// ```
 ///
 /// Unset fields fall back to the connector's defaults: its public endpoint,

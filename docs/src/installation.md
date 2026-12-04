@@ -1,23 +1,23 @@
 # Installation
 
-tabslib needs Rust 1.89 or newer and is published on
-[crates.io](https://crates.io/crates/tabslib).
+guitar-tabs needs Rust 1.89 or newer and is published on
+[crates.io](https://crates.io/crates/guitar-tabs).
 
 ## As a library
 
 ```sh
-cargo add tabslib
+cargo add guitar-tabs
 ```
 
 or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-tabslib = "0.3"
+guitar-tabs = "0.3"
 ```
 
 To follow unreleased changes, depend on Git instead:
-`tabslib = { git = "https://github.com/ansromanov/tabslib-rs" }`.
+`guitar-tabs = { git = "https://github.com/ansromanov/guitar-tabs-rs" }`.
 
 ## Choosing features
 
@@ -40,13 +40,13 @@ The smallest build is the model, inspection and edits alone, with `thiserror`
 as the only dependency:
 
 ```toml
-tabslib = { version = "0.3", default-features = false }
+guitar-tabs = { version = "0.3", default-features = false }
 ```
 
 Add features by name:
 
 ```sh
-cargo add tabslib --features midi,musicxml
+cargo add guitar-tabs --features midi,musicxml
 ```
 
 ## WebAssembly
@@ -57,7 +57,7 @@ AI connectors (`ai-anthropic`, `ai-openai-compatible`, `ai-gemini`,
 enabling one there stops the build with a message saying so. CI builds both the
 bare core and every other feature for wasm32.
 
-Use the byte-oriented APIs in the browser: `tabslib::load(&bytes)`,
+Use the byte-oriented APIs in the browser: `guitar_tabs::load(&bytes)`,
 `Gp::write(&doc)`, and `facade::file`, which takes and returns bytes. Three things
 open paths and so compile but return an I/O error there, because the browser has
 no file system: WAV rendering, which reads the SoundFont from a path
@@ -77,7 +77,7 @@ The repository also ships `tabs`, a small CLI for everyday score chores
 (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
 
 ```sh
-cargo install --git https://github.com/ansromanov/tabslib-rs tabs
+cargo install --git https://github.com/ansromanov/guitar-tabs-rs tabs
 tabs info song.gp
 tabs tab song.gp --start 3 --end 6
 tabs info song.gp --json      # one compact JSON document, for scripts and agents
