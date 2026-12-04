@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v1.0.0 - 2026-12-04
+
+### Breaking Changes
+- Rename the crate to guitar-tabs (#82) (b369053)
+
 ## v0.4.0 - 2026-12-04
 
 ### Features
