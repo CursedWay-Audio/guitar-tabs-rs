@@ -1,6 +1,6 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use tabslib::format::midi;
+use guitar_tab::format::midi;
 
 fuzz_target!(|data: &[u8]| {
     // Only the public reader; an `Err` is fine, a panic or hang is a finding.

@@ -2,9 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::json;
-use tabslib::fixtures;
-use tabslib::generation::ai::{
+use guitar_tab::fixtures;
+use guitar_tab::generation::ai::{
     blend_rankings_with_deterministic, blind_pair, capture_request, classify_provider_failure,
     compare_candidates, format_rationale, generate_rationale, generate_section_boundaries,
     generate_section_labels, judge_candidates, judge_preference_agreement, offline_heuristic_judge,
@@ -14,11 +13,12 @@ use tabslib::generation::ai::{
     SectionFingerprint,
 };
 #[cfg(feature = "ascii")]
-use tabslib::generation::ai::{
+use guitar_tab::generation::ai::{
     capture_tab_critique_request, critique_tab, parse_tab_critique_response, TabDefectClass,
 };
-use tabslib::generation::assessment::{assess, AssessmentReport, Measurement, Metric};
-use tabslib::generation::preference::{CandidateRef, Choice, PreferenceRecord, RECORD_VERSION};
+use guitar_tab::generation::assessment::{assess, AssessmentReport, Measurement, Metric};
+use guitar_tab::generation::preference::{CandidateRef, Choice, PreferenceRecord, RECORD_VERSION};
+use serde_json::json;
 
 struct FakeProvider {
     response: Result<String, String>,
@@ -37,7 +37,7 @@ impl RationaleProvider for FakeProvider {
 fn response_for(
     label: &str,
     code: &str,
-    region: tabslib::generation::assessment::Region,
+    region: guitar_tab::generation::assessment::Region,
 ) -> String {
     json!({
         "rationale": "The supplied report shows the cited score fact.",

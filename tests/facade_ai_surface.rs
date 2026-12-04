@@ -1,6 +1,6 @@
 #![cfg(feature = "ai")]
 
-use tabslib::facade::generation::{
+use guitar_tab::facade::generation::{
     capability_status, generate_section_boundaries, generate_section_labels, AiFailureReason,
     Capability, CapabilityStatus, CapturedRequest, RationaleProvider, SectionFingerprint,
 };
@@ -34,7 +34,7 @@ fn ai_section_prompts_are_exposed_through_the_facade() {
         CapabilityStatus::Available
     );
     assert_eq!(
-        tabslib::facade::generation::classify_provider_failure("auth: HTTP 401"),
+        guitar_tab::facade::generation::classify_provider_failure("auth: HTTP 401"),
         AiFailureReason::Auth
     );
     let labels = MockProvider(

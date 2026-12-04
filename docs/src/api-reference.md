@@ -3,6 +3,6 @@
 The full rustdoc for every public item, built with all features enabled, is
 published alongside this book:
 
-**[Open the API reference](api/tabslib/index.html)**
+**[Open the API reference](api/guitar_tab/index.html)**
 
 Build it locally with `cargo doc --no-deps --all-features --open`.

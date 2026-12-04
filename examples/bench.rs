@@ -6,11 +6,11 @@ fn main() {
     let bytes = std::fs::read(&path).expect("read");
 
     let t = Instant::now();
-    let doc = tabslib::load(&bytes).expect("load");
+    let doc = guitar_tab::load(&bytes).expect("load");
     let load_ms = t.elapsed().as_secs_f64() * 1000.0;
 
     let t = Instant::now();
-    let out = tabslib::save(&doc).expect("save");
+    let out = guitar_tab::save(&doc).expect("save");
     let save_ms = t.elapsed().as_secs_f64() * 1000.0;
 
     let t = Instant::now();

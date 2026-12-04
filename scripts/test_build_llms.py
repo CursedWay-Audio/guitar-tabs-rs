@@ -25,14 +25,14 @@ class BuildLlmsTest(unittest.TestCase):
             "- [API reference (rustdoc)](api-reference.md)\n"
         )
         (self.src / "introduction.md").write_text(
-            "# Introduction\n\n**tabslib** reads and writes tablature.\n\nMore text.\n"
+            "# Introduction\n\n**guitar-tab** reads and writes tablature.\n\nMore text.\n"
         )
         (self.src / "quickstart.md").write_text(
             "# Quick start\n\nRun the example.\n\nSee [roadmap](roadmap.md).\n"
         )
         (self.src / "roadmap.md").write_text("{{#include ../../ROADMAP.md}}\n")
         (self.src / "api-reference.md").write_text(
-            "# API reference\n\nThe rustdoc: [open](api/tabslib/index.html).\n"
+            "# API reference\n\nThe rustdoc: [open](api/guitar_tab/index.html).\n"
         )
         self.out = root / "book"
         self.out.mkdir()
@@ -49,7 +49,7 @@ class BuildLlmsTest(unittest.TestCase):
 
     def test_index_links_every_page_with_a_summary_line(self):
         index, _ = self.build()
-        self.assertTrue(index.startswith("# tabslib\n"))
+        self.assertTrue(index.startswith("# guitar-tab\n"))
         self.assertIn(
             "- [Quick start](https://example.test/book/quickstart.html): Run the example.",
             index,
@@ -59,7 +59,7 @@ class BuildLlmsTest(unittest.TestCase):
 
     def test_full_text_inlines_pages_and_resolves_includes(self):
         _, full = self.build()
-        self.assertIn("**tabslib** reads and writes tablature.", full)
+        self.assertIn("**guitar-tab** reads and writes tablature.", full)
         self.assertIn("Next: crates.io.", full)
         self.assertNotIn("{{#include", full)
         self.assertLess(full.index("# Introduction"), full.index("# Quick start"))
@@ -67,7 +67,7 @@ class BuildLlmsTest(unittest.TestCase):
     def test_relative_links_become_absolute(self):
         _, full = self.build()
         self.assertIn("[roadmap](https://example.test/book/roadmap.html)", full)
-        self.assertIn("[open](https://example.test/book/api/tabslib/index.html)", full)
+        self.assertIn("[open](https://example.test/book/api/guitar_tab/index.html)", full)
 
 
 if __name__ == "__main__":

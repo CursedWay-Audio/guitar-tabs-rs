@@ -1,18 +1,18 @@
 # Generation architecture
 
 ```text
-                 tabslib
+                 guitar-tab
      document model, codecs, inspection,
        statistics, and deterministic edits
                        |
                        v
-               tabslib::generation
+               guitar_tab::generation
     generation, arrangement, calibration,
        rationale, and optional AI services
 ```
 
 The generation modules consume documents and general analysis results from
-the rest of `tabslib`. They may create a changed document through the edit APIs,
+the rest of `guitar-tab`. They may create a changed document through the edit APIs,
 but the decision about what to generate belongs here.
 
 ## Modules
@@ -28,7 +28,7 @@ but the decision about what to generate belongs here.
 | `ai` | Prompt, rationale, and blind-evaluation integrations |
 
 General key determination, score statistics, integrity, and basic operations
-remain in the general `tabslib` modules. This package must not turn those into genre-specific
+remain in the general `guitar-tab` modules. This package must not turn those into genre-specific
 rules or hide reference data inside an algorithm.
 
 ### Comparing a result with a reference
@@ -41,14 +41,14 @@ overall and per section. It compiles in no target; you decide what is good.
 Percussion tracks are rejected with `CompareError::Percussion`.
 
 ```rust
-use tabslib::facade::generation::{compare_documents, CompareOptions};
-use tabslib::fixtures;
+use guitar_tab::facade::generation::{compare_documents, CompareOptions};
+use guitar_tab::fixtures;
 
 let result = fixtures::scale_run();
 let reference = fixtures::scale_run();
 let c = compare_documents(&result, &reference, &CompareOptions::default())?;
 assert_eq!(c.rhythm_cell_overlap, 1.0);
-# Ok::<(), tabslib::facade::generation::CompareError>(())
+# Ok::<(), guitar_tab::facade::generation::CompareError>(())
 ```
 
 The optional `ai` feature, off by default, depends on assessment reports and

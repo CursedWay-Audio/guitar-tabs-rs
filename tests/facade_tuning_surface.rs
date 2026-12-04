@@ -1,4 +1,4 @@
-use tabslib::facade::generation::{
+use guitar_tab::facade::generation::{
     capability_status, preset_name_for_tuning, resolve_tuning_preset, retune_preserve_fingering,
     retune_preserve_pitch, Capability, CapabilityStatus, PitchError, PitchTarget, TuningPreset,
     TuningPresetError, TUNING_PRESETS,
@@ -17,7 +17,7 @@ fn named_tunings_and_name_aware_retuning_are_available_through_the_facade() {
     let _pitch_error: Option<PitchError> = None;
     let _target = PitchTarget::Preset("E Standard");
 
-    let original = tabslib::fixtures::repeated_frets();
+    let original = guitar_tab::fixtures::repeated_frets();
     let mut pitch_kept = original.clone();
     let preset_name = String::from("Eb Standard");
     retune_preserve_pitch(&mut pitch_kept, 0, &preset_name).unwrap();

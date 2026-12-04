@@ -1,5 +1,5 @@
 [package]
-name = "tabslib-fuzz"
+name = "guitar-tab-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2021"
@@ -10,7 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 
-[dependencies.tabslib]
+[dependencies.guitar-tab]
 path = ".."
 default-features = false
 features = ["gp", "midi", "musicxml"]

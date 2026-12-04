@@ -6,7 +6,7 @@ first sentence. llms-full.txt is the whole book as a single Markdown file, with
 `{{#include}}` directives resolved and relative links made absolute.
 
 Usage: build-llms.py SRC_DIR OUT_DIR BASE_URL
-       (the Pages workflow runs: build-llms.py docs/src docs/book https://.../tabslib-rs/)
+       (the Pages workflow runs: build-llms.py docs/src docs/book https://.../guitar-tab-rs/)
 """
 
 from __future__ import annotations
@@ -61,13 +61,13 @@ def first_sentence(text: str) -> str:
 def build(src: Path, out: Path, base_url: str) -> None:
     base_url = base_url.rstrip("/") + "/"
     index = [
-        "# tabslib",
+        "# guitar-tab",
         "",
         "> Tablature and deterministic music generation for Rust: GP7/8, MIDI and",
         "> MusicXML codecs, deterministic edits, style-neutral generation and assessment.",
         "",
         f"The whole book in one file: {base_url}llms-full.txt. "
-        f"API reference: {base_url}api/tabslib/index.html.",
+        f"API reference: {base_url}api/guitar_tab/index.html.",
     ]
     full = []
     part = object()

@@ -39,7 +39,7 @@ jobs:
       - name: Test the llms.txt builder
         run: python3 -m unittest scripts/test_build_llms.py
       - name: Write llms.txt and llms-full.txt
-        run: python3 scripts/build-llms.py docs/src docs/book https://ansromanov.github.io/tabslib-rs/
+        run: python3 scripts/build-llms.py docs/src docs/book https://ansromanov.github.io/guitar-tab-rs/
       - name: Build the API reference into the book
         run: |
           cargo doc --no-deps --all-features --locked

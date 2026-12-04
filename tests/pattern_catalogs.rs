@@ -1,11 +1,11 @@
 #![cfg(feature = "drums")]
 
-use tabslib::generation::drums::{DrumPattern, PatternStep};
-use tabslib::generation::pattern_catalog::{
+use guitar_tab::generation::drums::{DrumPattern, PatternStep};
+use guitar_tab::generation::pattern_catalog::{
     CatalogPattern, PatternCatalog, PatternConstraints, PatternError, PatternGrid,
     RhythmSectionPatternCatalog, RhythmSectionStep,
 };
-use tabslib::model::{Document, MasterBar};
+use guitar_tab::model::{Document, MasterBar};
 
 fn grid(meter: (u32, u32), subdivisions: u32) -> PatternGrid {
     PatternGrid::new(meter, subdivisions).expect("valid grid")

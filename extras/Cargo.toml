@@ -5,5 +5,5 @@ edition = "2021"
 publish = false
 
 [dependencies]
-tabslib = { path = "..", features = ["gp", "ascii", "midi", "json"] }
+guitar-tab = { path = "..", features = ["gp", "ascii", "midi", "json"] }
 serde_json = "1"

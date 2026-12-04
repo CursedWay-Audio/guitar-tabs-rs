@@ -1,9 +1,9 @@
 # Native application API
 
-Applications can use `tabslib::facade` as the stable high-level path for
+Applications can use `guitar_tab::facade` as the stable high-level path for
 score inspection, edits, generation, arrangement, assessment, and
 provider-neutral rationale workflows. Every operation works on
-`tabslib::Document`; the facade does not require a file path or another score
+`guitar_tab::Document`; the facade does not require a file path or another score
 model.
 
 When an application has GP bytes, `facade::file` provides the corresponding
@@ -15,10 +15,10 @@ caller-owned known-regression and study summaries through the generation
 facade; no reference data or style profile is bundled.
 
 ```rust
-use tabslib::facade::{self, generation};
+use guitar_tab::facade::{self, generation};
 
-fn run() -> tabslib::Result<()> {
-    let mut document = tabslib::fixtures::power_chords();
+fn run() -> guitar_tab::Result<()> {
+    let mut document = guitar_tab::fixtures::power_chords();
     let stats = facade::inspect::statistics(&document);
     let bass = generation::generate_bass(
         &mut document,
@@ -51,7 +51,7 @@ and adds Roman numerals against the estimated key. Use
 interval pairs, exact overlap durations, and a normalized weighted friction
 ratio. Percussion tracks are omitted from these analyses.
 
-The runnable [native workflow example](https://github.com/ansromanov/tabslib-rs/blob/main/examples/native_generation.rs)
+The runnable [native workflow example](https://github.com/ansromanov/guitar-tab-rs/blob/main/examples/native_generation.rs)
 combines inspection, edits, seeded drum and bass generation, harmony,
 arrangement, assessment, and an optional format round trip using generated
 fixtures. Build it with the crate's default features using
@@ -334,7 +334,7 @@ Optional build features are visible to callers through
 `facade::generation::capability_status`:
 
 ```rust
-use tabslib::facade::generation::{
+use guitar_tab::facade::generation::{
     capability_status, Capability, CapabilityStatus, UnsupportedReason,
 };
 

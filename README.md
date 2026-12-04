@@ -1,29 +1,47 @@
-# tabslib
+# guitar-tab
 
-**Tablature and deterministic music generation for Rust.**
+**Guitar tabs in Rust: convert, transpose, arrange, and get songs ready for your DAW.**
 
-[![crates.io](https://img.shields.io/crates/v/tabslib.svg)](https://crates.io/crates/tabslib)
-[![CI](https://github.com/ansromanov/tabslib-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/tabslib-rs/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://ansromanov.github.io/tabslib-rs/)
+[![crates.io](https://img.shields.io/crates/v/guitar-tab.svg)](https://crates.io/crates/guitar-tab)
+[![CI](https://github.com/ansromanov/guitar-tab-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/guitar-tab-rs/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://ansromanov.github.io/guitar-tab-rs/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 ![MSRV](https://img.shields.io/badge/rust-1.89%2B-orange)
 
 ```sh
-cargo add tabslib
+cargo add guitar-tab
 ```
 
-tabslib reads, inspects, edits and writes fretted-instrument notation — Guitar
-Pro 7/8, MIDI, MusicXML — and renders it as ASCII tablature, HTML, PDF or WAV.
-On the same document model it generates drums, bass, harmony, solos, riffs and
-whole arrangements from a seed, and assesses the result. Everything is
-deterministic: the same input and seed always give the same score.
+guitar-tab is a library for programs that work with guitar and bass tabs. It
+does the jobs musicians otherwise do by hand:
+
+- **Convert tabs.** Guitar Pro 7/8 to MIDI, MusicXML (MuseScore, Sibelius,
+  Dorico), text tab, HTML, PDF or WAV, and MIDI or MusicXML back to Guitar Pro.
+  Older GP3/GP4/GP5 and GPX files are planned
+  ([#77](https://github.com/ansromanov/guitar-tab-rs/issues/77)).
+- **Prepare a song for a DAW.** One MIDI file with every track: tempo changes,
+  time signatures, track names and instruments, dynamics and accents as
+  velocity, drums on the drum channel. It stays in time in REAPER, Cubase,
+  Logic or Ableton. Custom drum maps such as EZdrummer are planned
+  ([#72](https://github.com/ansromanov/guitar-tab-rs/issues/72)).
+- **Transpose and change tuning.** Move a song up or down, add a capo, or switch
+  to Eb Standard, Drop D, Drop C, Drop B and more, on guitar and on 4- or
+  5-string bass. Keep the sound and re-fret the notes, or keep the fingering
+  and let the pitch follow the tuning. A note that can no longer be played is
+  an error, never silently moved. Moving parts between 6, 7 and 8 strings is
+  planned ([#80](https://github.com/ansromanov/guitar-tab-rs/issues/80)).
+- **Arrange.** From a guitar part and its chords, generate a drum track, a bass
+  line, a harmony part or a second guitar, or build a song from your riffs.
+  The same input and seed always give the same result.
+- **Check a tab.** Key and mode, chords with Roman numerals, tuning, and bars
+  that are too long or too short.
 
 ```rust
-use tabslib::format::{ascii, gp::Gp};
-use tabslib::{pitch, ReadFormat, WriteFormat};
+use guitar_tab::format::{ascii, gp::Gp};
+use guitar_tab::{pitch, ReadFormat, WriteFormat};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut doc = tabslib::fixtures::power_chords(); // or tabslib::load(&std::fs::read("song.gp")?)?
+    let mut doc = guitar_tab::fixtures::power_chords(); // or guitar_tab::load(&std::fs::read("song.gp")?)?
     pitch::transpose(&mut doc, 2)?;                  // up a whole tone
     println!("{}", ascii::render_track(&doc, 0, 0, 3)?);
 
@@ -52,13 +70,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - **AI, optional** — rationale and candidate comparison through Anthropic,
   OpenAI-compatible, Gemini or Ollama connectors, off by default.
 - **No score files in the repo** — every test builds its documents in code
-  with `tabslib::fixtures`.
+  with `guitar_tab::fixtures`.
 
 ## Status
 
 **0.3.** Everything above is implemented and covered by more than
 500 tests, clippy runs with warnings denied, and every public item is documented.
-The crate is on [crates.io](https://crates.io/crates/tabslib); the API may still change before 1.0.
+The crate is on [crates.io](https://crates.io/crates/guitar-tab); the API may still change before 1.0.
 See the [roadmap](ROADMAP.md) for what comes next.
 
 | area | state |
@@ -76,31 +94,31 @@ See the [roadmap](ROADMAP.md) for what comes next.
 As a library (Rust 1.89+):
 
 ```sh
-cargo add tabslib
+cargo add guitar-tab
 # pick formats and features
-cargo add tabslib --features midi,musicxml,ai-anthropic
+cargo add guitar-tab --features midi,musicxml,ai-anthropic
 ```
 
 The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
 
 ```sh
-cargo install --git https://github.com/ansromanov/tabslib-rs tabs
+cargo install --git https://github.com/ansromanov/guitar-tab-rs tabs
 tabs tab song.gp --start 3 --end 6
 ```
 
-See [installation](https://ansromanov.github.io/tabslib-rs/installation.html)
+See [installation](https://ansromanov.github.io/guitar-tab-rs/installation.html)
 for the full feature table.
 
 ## Documentation
 
-- [The tabslib book](https://ansromanov.github.io/tabslib-rs/) — quick start,
+- [The guitar-tab book](https://ansromanov.github.io/guitar-tab-rs/) — quick start,
   formats, the application API, generation, AI connectors, architecture
-- [API reference](https://ansromanov.github.io/tabslib-rs/api/tabslib/) — rustdoc
+- [API reference](https://ansromanov.github.io/guitar-tab-rs/api/guitar_tab/) — rustdoc
   for every public item
-- [Agent guide](https://ansromanov.github.io/tabslib-rs/agents.html) — task map,
+- [Agent guide](https://ansromanov.github.io/guitar-tab-rs/agents.html) — task map,
   index conventions and rules for coding agents; the whole book as plain text in
-  [`llms-full.txt`](https://ansromanov.github.io/tabslib-rs/llms-full.txt), indexed by
-  [`llms.txt`](https://ansromanov.github.io/tabslib-rs/llms.txt)
+  [`llms-full.txt`](https://ansromanov.github.io/guitar-tab-rs/llms-full.txt), indexed by
+  [`llms.txt`](https://ansromanov.github.io/guitar-tab-rs/llms.txt)
 - [Examples](examples/) — runnable with `cargo run --example <name>`
 
 ## Development

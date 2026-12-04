@@ -1,15 +1,15 @@
 #![cfg(all(feature = "drums", feature = "rhythm"))]
 
-use tabslib::fixtures;
-use tabslib::format::{ReadFormat, WriteFormat};
-use tabslib::generation::drums::performance::DrumProfile;
-use tabslib::generation::drums::voices;
-use tabslib::generation::meter::BeatGrouping;
-use tabslib::generation::rhythm::{BassGenerationConfig, BassProfile, BassStrategy, BassTuning};
-use tabslib::generation::workflows::{
+use guitar_tab::fixtures;
+use guitar_tab::format::{ReadFormat, WriteFormat};
+use guitar_tab::generation::drums::performance::DrumProfile;
+use guitar_tab::generation::drums::voices;
+use guitar_tab::generation::meter::BeatGrouping;
+use guitar_tab::generation::rhythm::{BassGenerationConfig, BassProfile, BassStrategy, BassTuning};
+use guitar_tab::generation::workflows::{
     generate_bass, generate_bass_with_groupings, generate_drums, generate_drums_with_groupings,
 };
-use tabslib::inspect;
+use guitar_tab::inspect;
 
 fn drum_profile() -> DrumProfile {
     DrumProfile {
@@ -131,8 +131,8 @@ fn document_workflows_are_reproducible_and_round_trip() {
     generate_drums(&mut second, &[0], &drum_profile(), 7, 140).unwrap();
     assert_eq!(first, second);
 
-    let bytes = <tabslib::format::gp::Gp as WriteFormat>::write(&first).unwrap();
-    let reloaded = <tabslib::format::gp::Gp as ReadFormat>::read(&bytes).unwrap();
+    let bytes = <guitar_tab::format::gp::Gp as WriteFormat>::write(&first).unwrap();
+    let reloaded = <guitar_tab::format::gp::Gp as ReadFormat>::read(&bytes).unwrap();
     assert_eq!(reloaded.note_count(), first.note_count());
     assert_eq!(
         reloaded.technique_count(|_| true),
@@ -153,7 +153,7 @@ fn workflows_reject_missing_sources() {
 /// taken before the track was appended.
 #[test]
 fn a_generated_track_logs_a_decision_for_every_bar() {
-    use tabslib::generation::execution_log::{explain, GeneratedRole};
+    use guitar_tab::generation::execution_log::{explain, GeneratedRole};
 
     let mut doc = fixtures::power_chords();
     let bars = doc.master_bars.len();
@@ -318,7 +318,7 @@ fn workflow_succeeds_with_one_four_bar_and_csharp_standard_source() {
     );
 }
 
-fn clear_7_8_after_downbeat(document: &mut tabslib::Document) {
+fn clear_7_8_after_downbeat(document: &mut guitar_tab::Document) {
     let master_index = document
         .master_bars
         .iter()
@@ -337,7 +337,12 @@ fn clear_7_8_after_downbeat(document: &mut tabslib::Document) {
     }
 }
 
-fn midi_steps(document: &tabslib::Document, track: usize, master_bar: usize, midi: u8) -> Vec<u32> {
+fn midi_steps(
+    document: &guitar_tab::Document,
+    track: usize,
+    master_bar: usize,
+    midi: u8,
+) -> Vec<u32> {
     let bar_id = u32::try_from(document.master_bars[master_bar].bar_ids[track]).unwrap();
     let bar = document.bars.iter().find(|bar| bar.id == bar_id).unwrap();
     bar.voices[0]
@@ -354,7 +359,7 @@ fn midi_steps(document: &tabslib::Document, track: usize, master_bar: usize, mid
 }
 
 fn dynamic_steps(
-    document: &tabslib::Document,
+    document: &guitar_tab::Document,
     track: usize,
     master_bar: usize,
     dynamic: &str,
@@ -377,16 +382,16 @@ fn dynamic_steps(
 #[test]
 fn arrange_short_meter_overfull_fixture_fits_destination_meter() {
     let source = fixtures::short_meter_overfull();
-    let motifs = tabslib::generation::arrangement::segment_motifs(
+    let motifs = guitar_tab::generation::arrangement::segment_motifs(
         &source,
         source.master_bars.len().max(1),
         0.0,
     )
     .unwrap();
     assert_eq!(motifs.len(), 1);
-    let plan = tabslib::generation::arrangement::ArrangementPlan::new(
+    let plan = guitar_tab::generation::arrangement::ArrangementPlan::new(
         0,
-        vec![tabslib::generation::arrangement::SectionRequest {
+        vec![guitar_tab::generation::arrangement::SectionRequest {
             label: "Motif 1".into(),
             bars: 3,
             candidates: vec![0],
@@ -397,7 +402,8 @@ fn arrange_short_meter_overfull_fixture_fits_destination_meter() {
             climax: false,
         }],
     );
-    let output = tabslib::generation::arrangement::compose_plan(&source, &motifs, &plan).unwrap();
+    let output =
+        guitar_tab::generation::arrangement::compose_plan(&source, &motifs, &plan).unwrap();
     assert_eq!(output.master_bars.len(), 3);
     for master in &output.master_bars {
         assert_eq!(master.time, (1, 4));

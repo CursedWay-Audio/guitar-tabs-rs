@@ -1,11 +1,11 @@
 [book]
-title = "tabslib"
+title = "guitar-tab"
 description = "A tablature and deterministic music-generation library for Rust"
 authors = ["Andrei Romanov"]
 language = "en"
 src = "src"
 
 [output.html]
-git-repository-url = "https://github.com/ansromanov/tabslib-rs"
-edit-url-template = "https://github.com/ansromanov/tabslib-rs/edit/main/docs/{path}"
-site-url = "/tabslib-rs/"
+git-repository-url = "https://github.com/ansromanov/guitar-tab-rs"
+edit-url-template = "https://github.com/ansromanov/guitar-tab-rs/edit/main/docs/{path}"
+site-url = "/guitar-tab-rs/"

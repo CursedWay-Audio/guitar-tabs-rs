@@ -51,12 +51,12 @@ deterministic regeneration.
 ## Reading and writing
 
 ```rust,ignore
-use tabslib::{format::gp::Gp, ReadFormat, WriteFormat};
+use guitar_tab::{format::gp::Gp, ReadFormat, WriteFormat};
 
 let bytes = std::fs::read("song.gp")?;
 
 // whichever compiled-in adapter recognises the bytes
-let doc = tabslib::load(&bytes)?;
+let doc = guitar_tab::load(&bytes)?;
 // or name the format, for a precise error when it is malformed
 let doc = Gp::read(&bytes)?;
 

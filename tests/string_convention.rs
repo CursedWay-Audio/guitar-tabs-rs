@@ -10,8 +10,8 @@
 //! than against a string number, which is a convention the library could get
 //! wrong in both places at once.
 
-use tabslib::fixtures;
-use tabslib::model::{open_pitch, sounding_pitch};
+use guitar_tab::fixtures;
+use guitar_tab::model::{open_pitch, sounding_pitch};
 
 /// The invariant every other string operation rests on.
 #[test]
@@ -61,7 +61,7 @@ fn string_zero_is_the_lowest_string() {
 /// stays correct even if the numbering convention were ever to change.
 #[test]
 fn tablature_puts_the_highest_string_on_the_top_line() {
-    use tabslib::{format::ascii::Ascii, WriteFormat};
+    use guitar_tab::{format::ascii::Ascii, WriteFormat};
 
     let doc = fixtures::bass_line();
     let tuning = &doc.tracks[0].tuning;

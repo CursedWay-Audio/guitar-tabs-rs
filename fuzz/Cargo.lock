@@ -141,6 +141,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "guitar-tab"
+version = "0.4.0"
+dependencies = [
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "zip",
+]
+
+[[package]]
+name = "guitar-tab-fuzz"
+version = "0.0.0"
+dependencies = [
+ "guitar-tab",
+ "libfuzzer-sys",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -356,26 +376,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
-]
-
-[[package]]
-name = "tabslib"
-version = "0.2.0"
-dependencies = [
- "quick-xml",
- "serde",
- "serde_json",
- "sha2",
- "thiserror",
- "zip",
-]
-
-[[package]]
-name = "tabslib-fuzz"
-version = "0.0.0"
-dependencies = [
- "libfuzzer-sys",
- "tabslib",
 ]
 
 [[package]]

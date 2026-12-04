@@ -1,10 +1,10 @@
 #![cfg(all(feature = "harmony", feature = "gp"))]
 
-use tabslib::fixtures;
-use tabslib::format::{ReadFormat, WriteFormat};
-use tabslib::generation::solo::{generate_solo, SoloConfig};
-use tabslib::inspect;
-use tabslib::model::{Bar, Document};
+use guitar_tab::fixtures;
+use guitar_tab::format::{ReadFormat, WriteFormat};
+use guitar_tab::generation::solo::{generate_solo, SoloConfig};
+use guitar_tab::inspect;
+use guitar_tab::model::{Bar, Document};
 
 type GeneratedPitch = (i32, u32, i32);
 type GeneratedEvent = ((u64, u64), Option<GeneratedPitch>);
@@ -125,9 +125,9 @@ fn solo_rejects_an_unplayable_register_without_mutating_the_document() {
 #[test]
 fn solo_is_seeded_preserves_phrase_boundaries_and_round_trips() {
     let source_bytes =
-        <tabslib::format::gp::Gp as WriteFormat>::write(&fixtures::repeated_frets()).unwrap();
-    let mut first = <tabslib::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
-    let mut second = <tabslib::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
+        <guitar_tab::format::gp::Gp as WriteFormat>::write(&fixtures::repeated_frets()).unwrap();
+    let mut first = <guitar_tab::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
+    let mut second = <guitar_tab::format::gp::Gp as ReadFormat>::read(&source_bytes).unwrap();
     let config = SoloConfig {
         phrase_bars: 2,
         phrase_tail_notes: 2,
@@ -142,8 +142,8 @@ fn solo_is_seeded_preserves_phrase_boundaries_and_round_trips() {
         sequence(&first, generated.track_index),
         sequence(&second, second_result.track_index)
     );
-    let bytes = <tabslib::format::gp::Gp as WriteFormat>::write(&first).unwrap();
-    let reloaded = <tabslib::format::gp::Gp as ReadFormat>::read(&bytes).unwrap();
+    let bytes = <guitar_tab::format::gp::Gp as WriteFormat>::write(&first).unwrap();
+    let reloaded = <guitar_tab::format::gp::Gp as ReadFormat>::read(&bytes).unwrap();
     assert_eq!(
         sequence(&reloaded, generated.track_index),
         sequence(&first, generated.track_index)

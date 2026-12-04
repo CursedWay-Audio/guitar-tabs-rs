@@ -1,8 +1,8 @@
 //! Inspection tests over generic in-memory fixtures.
 
-use tabslib::fixtures;
-use tabslib::inspect::{self, BarFeel, Fraction, TrackKind};
-use tabslib::model::Technique;
+use guitar_tab::fixtures;
+use guitar_tab::inspect::{self, BarFeel, Fraction, TrackKind};
+use guitar_tab::model::Technique;
 
 #[test]
 fn summary_reports_fixture_shape() {

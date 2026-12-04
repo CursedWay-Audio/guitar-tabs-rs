@@ -1,6 +1,6 @@
 //! Integration tests for the arrangement-plan surface reachable through the facade.
 
-use tabslib::facade::{
+use guitar_tab::facade::{
     self,
     generation::{
         apply_intent, apply_performance_layer, assert_texture_class_preserved, assign_roles,
@@ -10,7 +10,7 @@ use tabslib::facade::{
         RoleAssignment, SectionRequest, SlotAddress, TextureError, PLAN_VERSION,
     },
 };
-use tabslib::fixtures;
+use guitar_tab::fixtures;
 
 #[test]
 fn item1_motif_roles_and_candidates() {
@@ -111,7 +111,7 @@ fn item3_plan_sidecars_and_stale_source_rejection() {
 
 #[test]
 fn item4_drum_performance_layer_pipeline() {
-    use tabslib::generation::drums::{voices, DrumHit};
+    use guitar_tab::generation::drums::{voices, DrumHit};
 
     let mut hat = DrumHit::new(voices::OPEN_HI_HAT, 0);
     hat.accent = true;

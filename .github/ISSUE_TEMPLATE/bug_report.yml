@@ -14,13 +14,13 @@ body:
     attributes:
       label: How to reproduce
       description: >-
-        A minimal snippet, ideally built with `tabslib::fixtures`. Please do not
+        A minimal snippet, ideally built with `guitar_tab::fixtures`. Please do not
         attach score files of music you did not write.
       render: rust
   - type: input
     id: version
     attributes:
-      label: tabslib revision and features
+      label: guitar-tab revision and features
       placeholder: "commit abc1234, features = [\"midi\"]"
   - type: input
     id: rust

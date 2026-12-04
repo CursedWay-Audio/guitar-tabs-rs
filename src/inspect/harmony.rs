@@ -57,7 +57,7 @@ impl MusicalMode {
     /// Pitch classes of this mode rooted on `tonic`, ascending from the tonic.
     ///
     /// ```
-    /// use tabslib::inspect::MusicalMode;
+    /// use guitar_tab::inspect::MusicalMode;
     ///
     /// assert_eq!(MusicalMode::Phrygian.pitch_classes(4), [4, 5, 7, 9, 11, 0, 2]);
     /// ```
@@ -76,7 +76,7 @@ impl MusicalMode {
     /// with the major.
     ///
     /// ```
-    /// use tabslib::inspect::MusicalMode;
+    /// use guitar_tab::inspect::MusicalMode;
     ///
     /// assert!(MusicalMode::Dorian.is_minor());
     /// assert!(!MusicalMode::Mixolydian.is_minor());

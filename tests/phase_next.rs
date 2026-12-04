@@ -2,16 +2,16 @@
 
 use std::io::{Cursor, Read, Write};
 
-use tabslib::fixtures;
-use tabslib::format::gp::Gp;
-use tabslib::format::musicxml::MusicXml;
-use tabslib::format::{ReadFormat, WriteFormat};
-use tabslib::inspect;
-use tabslib::model::Technique;
+use guitar_tab::fixtures;
+use guitar_tab::format::gp::Gp;
+use guitar_tab::format::musicxml::MusicXml;
+use guitar_tab::format::{ReadFormat, WriteFormat};
+use guitar_tab::inspect;
+use guitar_tab::model::Technique;
 
 #[test]
 fn retained_container_entries_survive_a_changed_score() {
-    let payload = tabslib::format::gp::write_payload(&fixtures::repeated_frets());
+    let payload = guitar_tab::format::gp::write_payload(&fixtures::repeated_frets());
     let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = zip::write::FileOptions::<()>::default();
     archive.start_file("Content/score.gpif", options).unwrap();
@@ -39,8 +39,8 @@ fn mixer_parameters_round_trip_through_gpif() {
     doc.tracks[0].volume = Some(0.75);
     doc.tracks[0].mute = true;
     doc.tracks[0].solo = true;
-    let xml = tabslib::format::gp::write_payload(&doc);
-    let loaded = tabslib::format::gp::parse_payload(&xml).unwrap();
+    let xml = guitar_tab::format::gp::write_payload(&doc);
+    let loaded = guitar_tab::format::gp::parse_payload(&xml).unwrap();
     let track = &loaded.tracks[0];
     assert_eq!(track.pan, Some(0.25));
     assert_eq!(track.volume, Some(0.75));
@@ -59,8 +59,8 @@ fn ties_and_repeats_are_modelled_and_serialized() {
     doc.master_bars[0].repeat_start = true;
     let last = doc.master_bars.len() - 1;
     doc.master_bars[last].repeat_end = Some(2);
-    let xml = tabslib::format::gp::write_payload(&doc);
-    let loaded = tabslib::format::gp::parse_payload(&xml).unwrap();
+    let xml = guitar_tab::format::gp::write_payload(&doc);
+    let loaded = guitar_tab::format::gp::parse_payload(&xml).unwrap();
     assert_eq!(
         inspect::playback_order(&loaded).len(),
         doc.master_bars.len() * 2
@@ -73,10 +73,10 @@ fn ties_and_repeats_are_modelled_and_serialized() {
 #[test]
 fn percussion_mapping_and_musicxml_import_are_available() {
     assert_eq!(
-        tabslib::percussion::lookup(36).unwrap().1,
-        tabslib::percussion::DrumRole::Kick
+        guitar_tab::percussion::lookup(36).unwrap().1,
+        guitar_tab::percussion::DrumRole::Kick
     );
-    assert!(tabslib::percussion::lookup(1).is_none());
+    assert!(guitar_tab::percussion::lookup(1).is_none());
     let source = fixtures::repeated_frets();
     let xml = <MusicXml as WriteFormat>::write(&source).unwrap();
     let imported = <MusicXml as ReadFormat>::read(&xml).unwrap();
@@ -91,6 +91,6 @@ fn repeated_playback_contributes_to_summary_duration() {
     doc.master_bars[last].repeat_end = Some(2);
     assert_eq!(
         inspect::summary(&doc).duration,
-        tabslib::inspect::Fraction::new(10, 1)
+        guitar_tab::inspect::Fraction::new(10, 1)
     );
 }

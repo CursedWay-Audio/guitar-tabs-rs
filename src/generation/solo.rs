@@ -102,8 +102,8 @@ struct BarPlan {
 /// seed, so identical inputs always produce identical pitch and fingering data.
 ///
 /// ```
-/// use tabslib::fixtures;
-/// use tabslib::generation::solo::{generate_solo, SoloConfig};
+/// use guitar_tab::fixtures;
+/// use guitar_tab::generation::solo::{generate_solo, SoloConfig};
 ///
 /// let mut score = fixtures::repeated_frets();
 /// let request = SoloConfig::c_major(1, 3, 42);

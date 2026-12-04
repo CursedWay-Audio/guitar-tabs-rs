@@ -1,9 +1,9 @@
 //! Pitch and tuning transformation tests over generic fixtures.
 
-use tabslib::fixtures;
-use tabslib::pitch;
+use guitar_tab::fixtures;
+use guitar_tab::pitch;
 
-fn pitches(doc: &tabslib::Document) -> Vec<(Option<i32>, Option<i32>, Option<u32>)> {
+fn pitches(doc: &guitar_tab::Document) -> Vec<(Option<i32>, Option<i32>, Option<u32>)> {
     doc.bars
         .iter()
         .flat_map(|bar| &bar.voices)
@@ -56,11 +56,11 @@ fn retune_modes_are_distinct_and_pitch_mode_is_reversible() {
 
 #[test]
 fn key_mapping_diatonic_interval_and_capo_are_deterministic() {
-    let c = tabslib::model::KeySignature {
+    let c = guitar_tab::model::KeySignature {
         tonic: 0,
         minor: false,
     };
-    let g = tabslib::model::KeySignature {
+    let g = guitar_tab::model::KeySignature {
         tonic: 7,
         minor: false,
     };
