@@ -21,7 +21,7 @@ pub use crate::{Document, Error, Result};
 ///
 /// # Errors
 ///
-/// Returns `Ok` for every document: MIDI encoding has no error condition today.
+/// [`Error::Malformed`] when a master bar has an invalid meter (a zero numerator or denominator).
 #[cfg(feature = "midi")]
 pub fn export_midi(document: &Document) -> Result<Vec<u8>> {
     crate::format::midi::try_write(document)

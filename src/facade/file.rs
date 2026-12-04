@@ -64,7 +64,8 @@ pub fn remove_track(bytes: &[u8], track_index: usize) -> Result<Vec<u8>> {
 ///
 /// # Errors
 ///
-/// Returns any error from [`read`] if `bytes` are not a valid GP file.
+/// Returns any error from [`read`] if `bytes` are not a valid GP file, and
+/// [`Error::Malformed`] when a master bar has an invalid meter.
 #[cfg(feature = "midi")]
 pub fn export_midi(bytes: &[u8]) -> Result<Vec<u8>> {
     crate::format::midi::try_write(&read(bytes)?)
