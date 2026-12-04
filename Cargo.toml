@@ -1,6 +1,6 @@
 [package]
 name = "tabslib"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.89"
 description = "A general-purpose tablature and music-generation library with an immutable document model, codecs, analysis, and deterministic edits."
