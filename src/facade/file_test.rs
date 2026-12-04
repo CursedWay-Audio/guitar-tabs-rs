@@ -1,3 +1,4 @@
+#[cfg(feature = "midi")]
 use super::*;
 
 #[cfg(feature = "midi")]
