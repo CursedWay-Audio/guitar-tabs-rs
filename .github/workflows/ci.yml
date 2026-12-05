@@ -260,12 +260,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Every job succeeded (fail closed)
         run: python3 scripts/check-needs.py
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
           # tests-changed, issue-linked and review-bot run only for pull requests;
-          # semver only for the release pull request.
+          # semver only for the release pull request, where it must run.
           ALLOW_SKIPPED: tests-changed,issue-linked,review-bot,semver
-          ALLOW_SKIPPED_PR: semver
+          ALLOW_SKIPPED_PR: ${{ github.head_ref == 'release/next' && '' || 'semver' }}

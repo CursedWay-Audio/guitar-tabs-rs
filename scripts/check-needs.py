@@ -14,7 +14,7 @@ import sys
 
 def bad_jobs(needs, allow_skipped, event="", allow_skipped_pr=()):
     if event == "pull_request":
-        allow_skipped = allow_skipped_pr  # the pull-request-only jobs must have run
+        allow_skipped = set(allow_skipped) & set(allow_skipped_pr)  # the pull-request-only jobs must have run
     if not needs:
         return ["(no needed jobs)"]
     bad = []

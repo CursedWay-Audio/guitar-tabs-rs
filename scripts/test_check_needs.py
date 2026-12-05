@@ -49,6 +49,14 @@ class CheckNeedsTests(unittest.TestCase):
         self.assertEqual(bad(n, SKIPPABLE | {"semver"}, "pull_request", {"semver"}), ["tests-changed"])
         self.assertEqual(bad(n, SKIPPABLE | {"semver"}, "push", {"semver"}), [])
 
+    def test_pr_allowance_cannot_widen_the_push_allowance(self):
+        n = needs(semver="skipped")
+        self.assertEqual(bad(n, SKIPPABLE, "pull_request", {"semver"}), ["semver"])
+
+    def test_empty_pr_allowance_requires_semver_on_the_release_pr(self):
+        n = needs(semver="skipped")
+        self.assertEqual(bad(n, {"semver"}, "pull_request", set()), ["semver"])
+
     def test_no_needs_fails(self):
         self.assertEqual(bad({}, SKIPPABLE), ["(no needed jobs)"])
 
