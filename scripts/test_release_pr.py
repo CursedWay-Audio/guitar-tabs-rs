@@ -27,8 +27,10 @@ def run_release(next_version, stable):
             'if [[ "$1" == "--bumped-version" ]]; then echo "$FAKE_NEXT"; else echo "notes"; fi\n'
         )
         cliff.chmod(0o755)
-        if stable:
+        if stable is True:
             (root / "STABLE").write_text("2026-12-05 https://example.com/issues/1\n")
+        elif stable == "":
+            (root / "STABLE").write_text("")
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(GIT + ["add", "-A"], cwd=root, check=True)
         subprocess.run(GIT + ["commit", "-q", "-m", "init"], cwd=root, check=True)
@@ -59,6 +61,14 @@ class ReleaseGuardTests(unittest.TestCase):
     def test_a_later_major_is_refused_without_stable(self):
         result = run_release("2.3.1", stable=False)
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("STABLE", result.stderr)
+
+    def test_an_empty_stable_file_does_not_count(self):
+        result = run_release("1.0.0", stable="")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_a_leading_zero_is_not_read_as_octal(self):
+        result = run_release("08.0.0", stable=False)
         self.assertIn("STABLE", result.stderr)
 
     def test_one_point_zero_is_allowed_with_stable(self):
