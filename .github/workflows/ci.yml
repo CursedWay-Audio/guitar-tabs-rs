@@ -259,4 +259,13 @@ jobs:
     needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, review-bot, deny, features, semver]
     runs-on: ubuntu-latest
     steps:
-      - run: test '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}' = 'false'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Every job succeeded (fail closed)
+        run: python3 scripts/check-needs.py
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          # tests-changed, issue-linked and review-bot run only for pull requests;
+          # semver only for the release pull request.
+          ALLOW_SKIPPED: tests-changed,issue-linked,review-bot,semver
+          ALLOW_SKIPPED_PR: semver
