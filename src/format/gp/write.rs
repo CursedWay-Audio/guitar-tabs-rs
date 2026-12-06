@@ -216,7 +216,7 @@ pub(crate) fn write(doc: &Document) -> String {
                                     HarmonicKind::Feedback => "Feedback",
                                 };
                                 if let Some(v) = fret {
-                                    props.push(format!("<Property name=\"HarmonicFret\"><HFret>{v}</HFret></Property>"));
+                                    props.push(format!("<Property name=\"HarmonicFret\"><HFret>{:.6}</HFret></Property>", f64::from(*v)));
                                 }
                                 format!(
                                     "<Property name=\"HarmonicType\"><HType>{k}</HType></Property>"

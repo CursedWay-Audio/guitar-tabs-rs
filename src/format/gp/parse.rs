@@ -271,7 +271,10 @@ fn techniques_of(note: &Element) -> Vec<Technique> {
         };
         let fret = note
             .property("HarmonicFret")
-            .and_then(|f| num(f.children.first()));
+            // Guitar Pro writes the fret as a float (`7.000000`).
+            .and_then(|f| f.children.first())
+            .and_then(|e| e.text.trim().parse::<f64>().ok())
+            .map(|v| v.round() as i32);
         out.push(Technique::Harmonic { kind, fret });
     }
     out

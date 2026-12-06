@@ -192,3 +192,22 @@ fn harmonics_are_spelled_as_guitar_pro_spells_them() {
             }
         )));
 }
+
+#[test]
+fn a_harmonic_fret_is_written_and_read_as_a_float() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[0].notes[0].techniques = vec![Technique::Harmonic {
+        kind: HarmonicKind::Natural,
+        fret: Some(7),
+    }];
+    let payload = write(&doc);
+    assert!(payload.contains("<HFret>7.000000</HFret>"));
+    let restored = parse(&payload).expect("payload parses");
+    assert_eq!(
+        restored.bars[0].voices[0].beats[0].notes[0].techniques,
+        vec![Technique::Harmonic {
+            kind: HarmonicKind::Natural,
+            fret: Some(7),
+        }]
+    );
+}
