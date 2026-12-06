@@ -3,6 +3,7 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+
 ## v0.5.2 - 2026-12-06
 
 ### Bug Fixes
