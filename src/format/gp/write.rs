@@ -398,7 +398,8 @@ pub(crate) fn write(doc: &Document) -> String {
 <GPIF><GPVersion>8.1.5</GPVersion>\
 <GPRevision required=\"12024\" recommended=\"13000\">13008</GPRevision>\
 <Encoding><EncodingDescription>GP8</EncodingDescription></Encoding>\
-<Score><Title>{}</Title><Artist>{}</Artist></Score>\
+<Score><Title>{}</Title><Artist>{}</Artist>\
+<ScoreZoomPolicy>Value</ScoreZoomPolicy><ScoreZoom>1.5</ScoreZoom></Score>\
 {master_track}<Tracks>{tracks}</Tracks><MasterBars>{master}</MasterBars>\
 <Bars>{bars}</Bars><Voices>{voices}</Voices><Beats>{beats}</Beats>\
 <Notes>{notes}</Notes><Rhythms>{rhythms}</Rhythms>\
