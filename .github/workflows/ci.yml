@@ -258,6 +258,10 @@ jobs:
           name() { sed -n 's/^name = "\(.*\)"$/\1/p' | head -n 1; }
           old="$(git show "$base:Cargo.toml" | name)"
           new="$(name < Cargo.toml)"
+          if [ -z "$old" ] || [ -z "$new" ]; then
+            echo "::error::no package name in Cargo.toml (at $base: '$old', now: '$new')"
+            exit 1
+          fi
           # A renamed crate is a new crate on crates.io: there is no earlier API to compare with.
           if [ "$old" != "$new" ]; then
             echo "::notice::$base is the crate $old, this is $new: nothing to compare"
