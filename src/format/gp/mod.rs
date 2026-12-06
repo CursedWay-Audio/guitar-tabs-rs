@@ -18,7 +18,7 @@ pub use container::{ContainerLimits, DEFAULT_CONTAINER_LIMITS};
 pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_LIMITS};
 pub use restyle::{opening_tempo, restyle, Restyle, VolumeDb};
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::format::{ReadFormat, WriteFormat};
 use crate::model::{Document, SourceState};
 
@@ -75,24 +75,111 @@ impl WriteFormat for Gp {
             if source.baseline == generated {
                 return Ok(source.container.clone());
             }
-            let patched = write::patch_source(doc, &source.payload).and_then(|patched| {
-                // Note patching leaves the master track alone, so an edited
-                // tempo map would otherwise save as the original tempo.
-                if tempo::master_track(&generated) == tempo::master_track(&source.baseline) {
-                    Some(patched)
-                } else {
-                    tempo::patch(&patched, &doc.tempo_map)
-                }
-            });
+            let entries = entries_for_tracks(&source.entries, doc.tracks.len())?;
+            let patched = (source.baseline.matches("<Track id=").count() == doc.tracks.len())
+                .then(|| write::patch_source(doc, &source.payload))
+                .flatten()
+                .and_then(|patched| {
+                    // Note patching leaves the master track alone, so an edited
+                    // tempo map would otherwise save as the original tempo.
+                    if tempo::master_track(&generated) == tempo::master_track(&source.baseline) {
+                        Some(patched)
+                    } else {
+                        tempo::patch(&patched, &doc.tempo_map)
+                    }
+                });
             if let Some(patched) = patched {
-                return container::write_payload_with_entries(&patched, &source.entries);
+                return container::write_payload_with_entries(&patched, &entries);
             }
-        }
-        if let Some(source) = &doc.source {
-            return container::write_payload_with_entries(&generated, &source.entries);
+            return container::write_payload_with_entries(&generated, &entries);
         }
         container::write_payload(&generated)
     }
+}
+
+fn entries_for_tracks(
+    source: &[(String, Vec<u8>)],
+    tracks: usize,
+) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut entries = source.to_vec();
+    if let Some((_, data)) = entries
+        .iter_mut()
+        .find(|(name, _)| name == "Content/PartConfiguration")
+    {
+        *data = reconcile_part_configuration(data, tracks)?;
+    }
+    Ok(entries)
+}
+
+fn reconcile_part_configuration(data: &[u8], tracks: usize) -> Result<Vec<u8>> {
+    let mut cursor = 0;
+    let view_count = read_config_count(data, &mut cursor)?;
+    let mut views = Vec::new();
+    for _ in 0..view_count {
+        let multirest = *data.get(cursor).ok_or_else(unreadable_part_configuration)?;
+        cursor += 1;
+        let groups = read_config_count(data, &mut cursor)?;
+        let end = cursor
+            .checked_add(groups)
+            .ok_or_else(unreadable_part_configuration)?;
+        let notation = data
+            .get(cursor..end)
+            .ok_or_else(unreadable_part_configuration)?
+            .to_vec();
+        cursor = end;
+        views.push((multirest, notation));
+    }
+    if views.is_empty() {
+        return Err(unreadable_part_configuration());
+    }
+
+    let mut full_score = views.remove(0);
+    full_score.1.resize(tracks, 2);
+    full_score.1.truncate(tracks);
+    views.truncate(tracks);
+    views.resize_with(tracks, || (0, vec![2]));
+
+    let view_count: i32 = tracks
+        .checked_add(1)
+        .and_then(|count| count.try_into().ok())
+        .ok_or_else(unreadable_part_configuration)?;
+    let mut output = view_count.to_be_bytes().to_vec();
+    for (multirest, groups) in std::iter::once(full_score).chain(views) {
+        let group_count: i32 = groups
+            .len()
+            .try_into()
+            .map_err(|_| unreadable_part_configuration())?;
+        output.push(multirest);
+        output.extend_from_slice(&group_count.to_be_bytes());
+        output.extend_from_slice(&groups);
+    }
+    output.extend_from_slice(
+        data.get(cursor..)
+            .ok_or_else(unreadable_part_configuration)?,
+    );
+    Ok(output)
+}
+
+fn read_config_count(data: &[u8], cursor: &mut usize) -> Result<usize> {
+    let end = cursor
+        .checked_add(4)
+        .ok_or_else(unreadable_part_configuration)?;
+    let bytes = data
+        .get(*cursor..end)
+        .ok_or_else(unreadable_part_configuration)?;
+    let count = i32::from_be_bytes(
+        bytes
+            .try_into()
+            .map_err(|_| unreadable_part_configuration())?,
+    );
+    *cursor = end;
+    count
+        .try_into()
+        .map_err(|_| unreadable_part_configuration())
+}
+
+fn unreadable_part_configuration() -> Error {
+    Error::Malformed("unreadable PartConfiguration".into())
 }
 
 /// Parses an XML payload directly, without the surrounding container.
@@ -121,3 +208,7 @@ pub fn parse_payload_with_limits(xml: &str, limits: XmlLimits) -> Result<Documen
 pub fn write_payload(doc: &Document) -> String {
     write::write(doc)
 }
+
+#[cfg(test)]
+#[path = "mod_test.rs"]
+mod tests;
