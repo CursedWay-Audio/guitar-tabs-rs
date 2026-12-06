@@ -3,8 +3,8 @@
 **Guitar tabs in Rust: convert, transpose, arrange, and get songs ready for your DAW.**
 
 [![crates.io](https://img.shields.io/crates/v/guitar-tabs.svg)](https://crates.io/crates/guitar-tabs)
-[![CI](https://github.com/ansromanov/guitar-tabs-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/ansromanov/guitar-tabs-rs/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://ansromanov.github.io/guitar-tabs-rs/)
+[![CI](https://github.com/CursedWay-Audio/guitar-tabs-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/CursedWay-Audio/guitar-tabs-rs/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-book%20%26%20API-blue)](https://cursedway-audio.github.io/guitar-tabs-rs/)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 ![MSRV](https://img.shields.io/badge/rust-1.89%2B-orange)
 
@@ -18,18 +18,18 @@ does the jobs musicians otherwise do by hand:
 - **Convert tabs.** Guitar Pro 7/8 to MIDI, MusicXML (MuseScore, Sibelius,
   Dorico), text tab, HTML, PDF or WAV, and MIDI or MusicXML back to Guitar Pro.
   Older GP3/GP4/GP5 and GPX files are planned
-  ([#77](https://github.com/ansromanov/guitar-tabs-rs/issues/77)).
+  ([#77](https://github.com/CursedWay-Audio/guitar-tabs-rs/issues/77)).
 - **Prepare a song for a DAW.** One MIDI file with every track: tempo changes,
   time signatures, track names and instruments, dynamics and accents as
   velocity, drums on the drum channel. It stays in time in REAPER, Cubase,
   Logic or Ableton. Custom drum maps such as EZdrummer are planned
-  ([#72](https://github.com/ansromanov/guitar-tabs-rs/issues/72)).
+  ([#72](https://github.com/CursedWay-Audio/guitar-tabs-rs/issues/72)).
 - **Transpose and change tuning.** Move a song up or down, add a capo, or switch
   to Eb Standard, Drop D, Drop C, Drop B and more, on guitar and on 4- or
   5-string bass. Keep the sound and re-fret the notes, or keep the fingering
   and let the pitch follow the tuning. A note that can no longer be played is
   an error, never silently moved. Moving parts between 6, 7 and 8 strings is
-  planned ([#80](https://github.com/ansromanov/guitar-tabs-rs/issues/80)).
+  planned ([#80](https://github.com/CursedWay-Audio/guitar-tabs-rs/issues/80)).
 - **Arrange.** From a guitar part and its chords, generate a drum track, a bass
   line, a harmony part or a second guitar, or build a song from your riffs.
   The same input and seed always give the same result.
@@ -102,23 +102,23 @@ cargo add guitar-tabs --features midi,musicxml,ai-anthropic
 The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
 
 ```sh
-cargo install --git https://github.com/ansromanov/guitar-tabs-rs tabs
+cargo install --git https://github.com/CursedWay-Audio/guitar-tabs-rs tabs
 tabs tab song.gp --start 3 --end 6
 ```
 
-See [installation](https://ansromanov.github.io/guitar-tabs-rs/installation.html)
+See [installation](https://cursedway-audio.github.io/guitar-tabs-rs/installation.html)
 for the full feature table.
 
 ## Documentation
 
-- [The guitar-tabs book](https://ansromanov.github.io/guitar-tabs-rs/) — quick start,
+- [The guitar-tabs book](https://cursedway-audio.github.io/guitar-tabs-rs/) — quick start,
   formats, the application API, generation, AI connectors, architecture
-- [API reference](https://ansromanov.github.io/guitar-tabs-rs/api/guitar_tabs/) — rustdoc
+- [API reference](https://cursedway-audio.github.io/guitar-tabs-rs/api/guitar_tabs/) — rustdoc
   for every public item
-- [Agent guide](https://ansromanov.github.io/guitar-tabs-rs/agents.html) — task map,
+- [Agent guide](https://cursedway-audio.github.io/guitar-tabs-rs/agents.html) — task map,
   index conventions and rules for coding agents; the whole book as plain text in
-  [`llms-full.txt`](https://ansromanov.github.io/guitar-tabs-rs/llms-full.txt), indexed by
-  [`llms.txt`](https://ansromanov.github.io/guitar-tabs-rs/llms.txt)
+  [`llms-full.txt`](https://cursedway-audio.github.io/guitar-tabs-rs/llms-full.txt), indexed by
+  [`llms.txt`](https://cursedway-audio.github.io/guitar-tabs-rs/llms.txt)
 - [Examples](examples/) — runnable with `cargo run --example <name>`
 
 ## Development

@@ -6,6 +6,6 @@ language = "en"
 src = "src"
 
 [output.html]
-git-repository-url = "https://github.com/ansromanov/guitar-tabs-rs"
-edit-url-template = "https://github.com/ansromanov/guitar-tabs-rs/edit/main/docs/{path}"
+git-repository-url = "https://github.com/CursedWay-Audio/guitar-tabs-rs"
+edit-url-template = "https://github.com/CursedWay-Audio/guitar-tabs-rs/edit/main/docs/{path}"
 site-url = "/guitar-tabs-rs/"
