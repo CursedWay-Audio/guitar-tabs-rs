@@ -17,7 +17,7 @@ guitar-tabs = "0.3"
 ```
 
 To follow unreleased changes, depend on Git instead:
-`guitar-tabs = { git = "https://github.com/ansromanov/guitar-tabs-rs" }`.
+`guitar-tabs = { git = "https://github.com/CursedWay-Audio/guitar-tabs-rs" }`.
 
 ## Choosing features
 
@@ -77,7 +77,7 @@ The repository also ships `tabs`, a small CLI for everyday score chores
 (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
 
 ```sh
-cargo install --git https://github.com/ansromanov/guitar-tabs-rs tabs
+cargo install --git https://github.com/CursedWay-Audio/guitar-tabs-rs tabs
 tabs info song.gp
 tabs tab song.gp --start 3 --end 6
 tabs info song.gp --json      # one compact JSON document, for scripts and agents
