@@ -1,0 +1,59 @@
+use super::*;
+
+#[test]
+fn write_reconciles_part_configuration_after_removing_tracks() {
+    let mut doc = crate::fixtures::all_note_values();
+    let track = doc.tracks[0].clone();
+    for _ in 1..5 {
+        crate::edits::create_track(&mut doc, track.clone());
+    }
+
+    let mut config = 6i32.to_be_bytes().to_vec();
+    config.push(0);
+    config.extend_from_slice(&5i32.to_be_bytes());
+    config.extend_from_slice(&[1, 2, 3, 4, 5]);
+    for value in 1..=5 {
+        config.push(0);
+        config.extend_from_slice(&1i32.to_be_bytes());
+        config.push(value);
+    }
+    config.extend_from_slice(&[0xaa, 0xbb]);
+    let entries = vec![
+        ("Content/PartConfiguration".to_string(), config),
+        ("Content/LayoutConfiguration".to_string(), vec![0x42]),
+    ];
+    let payload = write::write(&doc);
+    let container = container::write_payload_with_entries(&payload, &entries).unwrap();
+    doc.source = Some(SourceState {
+        container,
+        baseline: payload.clone(),
+        payload,
+        entries,
+    });
+
+    crate::edits::remove_track(&mut doc, 4).unwrap();
+    crate::edits::remove_track(&mut doc, 3).unwrap();
+    let bytes = Gp::write(&doc).unwrap();
+    let written = container::read_entries(&bytes).unwrap();
+    let part = &written
+        .iter()
+        .find(|(name, _)| name == "Content/PartConfiguration")
+        .unwrap()
+        .1;
+
+    assert_eq!(i32::from_be_bytes(part[..4].try_into().unwrap()), 4);
+    assert_eq!(i32::from_be_bytes(part[5..9].try_into().unwrap()), 3);
+    assert_eq!(&part[9..12], &[1, 2, 3]);
+    assert_eq!(
+        part[12..],
+        [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 3, 0xaa, 0xbb]
+    );
+    assert_eq!(
+        written
+            .iter()
+            .find(|(name, _)| name == "Content/LayoutConfiguration")
+            .unwrap()
+            .1,
+        [0x42]
+    );
+}
