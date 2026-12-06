@@ -260,7 +260,8 @@ fn techniques_of(note: &Element) -> Vec<Technique> {
         });
     }
     if let Some(p) = note.property("HarmonicType") {
-        let kind = match p.text.trim() {
+        // Guitar Pro spells the kind as an `<HType>` child.
+        let kind = match p.child_text("HType").unwrap_or(&p.text).trim() {
             "Artificial" => HarmonicKind::Artificial,
             "Pinch" => HarmonicKind::Pinch,
             "Tap" => HarmonicKind::Tap,

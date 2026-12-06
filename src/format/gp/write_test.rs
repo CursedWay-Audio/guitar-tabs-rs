@@ -169,3 +169,26 @@ fn the_score_opens_at_150_percent_zoom() {
     assert!(payload
         .contains("<ScoreZoomPolicy>Value</ScoreZoomPolicy><ScoreZoom>1.5</ScoreZoom></Score>"));
 }
+
+#[test]
+fn harmonics_are_spelled_as_guitar_pro_spells_them() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[0].notes[0].techniques = vec![Technique::Harmonic {
+        kind: HarmonicKind::Pinch,
+        fret: None,
+    }];
+    let payload = write(&doc);
+    // Guitar Pro crashes on a bare kind: it needs the `<HType>` child.
+    assert!(payload.contains("<Property name=\"HarmonicType\"><HType>Pinch</HType></Property>"));
+    let restored = parse(&payload).expect("payload parses");
+    assert!(restored.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .iter()
+        .any(|t| matches!(
+            t,
+            Technique::Harmonic {
+                kind: HarmonicKind::Pinch,
+                ..
+            }
+        )));
+}

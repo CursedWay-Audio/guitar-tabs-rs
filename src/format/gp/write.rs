@@ -218,7 +218,9 @@ pub(crate) fn write(doc: &Document) -> String {
                                 if let Some(v) = fret {
                                     props.push(format!("<Property name=\"HarmonicFret\"><HFret>{v}</HFret></Property>"));
                                 }
-                                format!("<Property name=\"HarmonicType\">{k}</Property>")
+                                format!(
+                                    "<Property name=\"HarmonicType\"><HType>{k}</HType></Property>"
+                                )
                             }
                             // notation-only marks carry no GPIF note property
                             Technique::Accent
