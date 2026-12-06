@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.5.1 - 2026-12-06
+
+### Bug Fixes
+- Write regenerated files that Guitar Pro 8 opens (#91) (235353a)
+
 ## v0.5.0 - 2026-12-06
 
 ### Breaking Changes
