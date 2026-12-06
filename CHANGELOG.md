@@ -3,6 +3,12 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+
+## v0.5.2 - 2026-12-06
+
+### Bug Fixes
+- Point crate metadata and docs at CursedWay-Audio/guitar-tabs-rs (#99) (f8f0f81)
+
 ## v0.5.1 - 2026-12-06
 
 ### Bug Fixes
