@@ -165,3 +165,28 @@ fn the_template_kit_maps_pitches_to_slots() {
     assert_eq!(kit_slot(38), Some(0));
     assert_eq!(kit_slot(127), None);
 }
+
+#[test]
+fn a_pitch_the_kit_does_not_play_gets_no_articulation() {
+    let track = &crate::fixtures::drum_patterns().tracks[0];
+    // GM 84 is outside the template kit; index 3 plays another drum there.
+    assert_eq!(kit_slot(84), None);
+    assert_eq!(drum_articulation(track, Some(3), Some(84)), None);
+    assert_eq!(drum_articulation(track, None, Some(84)), None);
+}
+
+#[test]
+fn the_secondary_channel_is_never_the_percussion_channel() {
+    for (primary, secondary) in [(8, 8), (15, 15), (4, 5)] {
+        let mut doc = crate::fixtures::power_chords();
+        doc.tracks[0].midi_channel = Some(primary);
+        let payload = write(&doc);
+        let track = track_elements(&payload)[0];
+        assert!(
+            track.contains(&format!(
+                "<PrimaryChannel>{primary}</PrimaryChannel><SecondaryChannel>{secondary}</SecondaryChannel>"
+            )),
+            "channel {primary}"
+        );
+    }
+}

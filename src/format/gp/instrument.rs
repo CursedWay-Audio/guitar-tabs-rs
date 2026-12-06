@@ -114,7 +114,8 @@ pub(super) fn kit_slot(midi: i32) -> Option<i32> {
 /// The note's own index is kept when it already plays the same pitch in the
 /// template kit (a file written from this template); otherwise the note's
 /// pitch, or the pitch its index plays in the track's source kit, picks the
-/// first template articulation for that pitch.
+/// first template articulation for that pitch. A pitch the template kit does
+/// not play gets no articulation: any index would sound another drum.
 pub(super) fn drum_articulation(
     track: &Track,
     articulation: Option<i32>,
@@ -136,7 +137,7 @@ pub(super) fn drum_articulation(
     if keeps_index {
         articulation
     } else {
-        kit_slot(pitch).or(articulation)
+        kit_slot(pitch)
     }
 }
 
@@ -150,10 +151,10 @@ pub(super) fn track_xml(track: &Track, pitched_index: usize, name: &str, metadat
     } else {
         CHANNELS[pitched_index % CHANNELS.len()]
     });
-    let secondary = if percussion {
-        primary
-    } else {
-        (primary + 1).min(15)
+    // The next channel, unless that is the percussion channel or past 15.
+    let secondary = match primary + 1 {
+        next if percussion || next == PERCUSSION_CHANNEL || next > 15 => primary,
+        next => next,
     };
     let (r, g, b) = track.color.unwrap_or(template.color);
     let mut parameters: Vec<String> = template

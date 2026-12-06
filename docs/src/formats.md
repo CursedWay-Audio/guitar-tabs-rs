@@ -74,12 +74,18 @@ How the writer meets them:
   tuning). The track's id, name, colour, tuning, program, MIDI channels, pan,
   volume, mute and solo are filled in; a value the document leaves open gets the
   template's default, so it reads back as that default.
+- **MIDI channels.** A track without a channel gets the next free pair
+  (0/1, 2/3, 4/5, 6/7, 10/11, 12/13, 14/15), drums get 9. The seven pairs use
+  every channel but 8 and 9, so from the eighth pitched track on the pairs repeat
+  and those tracks share a channel in playback. The secondary channel is the
+  primary plus one, or the primary itself when that would be 9 or above 15.
 - **Drum notes.** `<InstrumentArticulation>` indexes the kit's articulations in
   file order across all elements, not General MIDI keys. The template kit has
   Guitar Pro's 95 articulations. The writer maps each drum note to the first
   articulation that plays its pitch (the note's MIDI pitch, or the pitch its index
   plays in the track's source kit); an index that already plays that pitch is
-  kept. On read, `Track::percussion_articulations` maps each index back to a pitch,
+  kept. A pitch the kit does not play (outside General MIDI 35 to 81) gets no
+  articulation, since any index would sound another drum. On read, `Track::percussion_articulations` maps each index back to a pitch,
   so resolve a drum note through it before treating an index as a MIDI key.
   A drum staff's tuning is written as six zero pitches and read back as empty.
 - **Note pitch.** The octave is `midi / 12`, so MIDI 60 is C5; accidentals are
