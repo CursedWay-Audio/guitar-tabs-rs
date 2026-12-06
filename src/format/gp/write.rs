@@ -121,7 +121,8 @@ pub(crate) fn write(doc: &Document) -> String {
         .collect();
 
     for bar in &doc.bars {
-        let track = track_of_bar.get(&bar.id).map(|t| &doc.tracks[*t]);
+        // A file may reference more bars per master bar than it has tracks.
+        let track = track_of_bar.get(&bar.id).and_then(|t| doc.tracks.get(*t));
         let percussion_track = track.filter(|t| super::instrument::is_percussion(t));
         let mut voice_ids = Vec::new();
         for voice in &bar.voices {
