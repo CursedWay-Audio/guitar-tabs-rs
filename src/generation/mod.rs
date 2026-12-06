@@ -78,4 +78,6 @@ pub mod transforms;
 pub mod transitions;
 // Uses the rhythm module and the drum section requests; `rhythm` turns `drums` on.
 #[cfg(feature = "rhythm")]
+mod workflow_bars;
+#[cfg(feature = "rhythm")]
 pub mod workflows;

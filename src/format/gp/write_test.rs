@@ -162,3 +162,10 @@ fn the_score_carries_the_header_guitar_pro_writes() {
         assert!(master.starts_with("<Key>"), "{master}");
     }
 }
+
+#[test]
+fn the_score_opens_at_150_percent_zoom() {
+    let payload = write(&crate::fixtures::power_chords());
+    assert!(payload
+        .contains("<ScoreZoomPolicy>Value</ScoreZoomPolicy><ScoreZoom>1.5</ScoreZoom></Score>"));
+}

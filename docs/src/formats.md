@@ -82,6 +82,8 @@ How the writer meets them:
   kept. On read, `Track::percussion_articulations` maps each index back to a pitch,
   so resolve a drum note through it before treating an index as a MIDI key.
   A drum staff's tuning is written as six zero pitches and read back as empty.
+- **Zoom.** A regenerated score opens at 150% (`<ScoreZoom>1.5</ScoreZoom>`).
+  `restyle` changes it; a patched file keeps the zoom of its source.
 - **Note pitch.** The octave is `midi / 12`, so MIDI 60 is C5; accidentals are
   sharps. `TransposedPitch` is an octave above `ConcertPitch` on fretted tracks
   (the templates transpose by an octave, as Guitar Pro does for guitar and bass)
