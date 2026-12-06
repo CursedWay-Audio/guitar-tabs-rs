@@ -23,6 +23,12 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 - **Features.** Defaults cover GP, ASCII/HTML/PDF rendering, generation and
   assessment. Add `midi`, `musicxml`, `wav`, or an AI connector feature when you
   need it; see [Installation](installation.md).
+- **Drum notes from a file.** A note's `articulation` names a slot of its
+  track's kit, not a General MIDI key. Resolve it through
+  `Track::percussion_articulations` (slot to pitch) before treating it as a key.
+- **Guitar Pro output.** A structural edit regenerates the file from Guitar Pro
+  track templates; settings the document leaves open come back as Guitar Pro
+  defaults. See [Guitar Pro compatibility](formats.md#guitar-pro-compatibility).
 
 ## Task map
 

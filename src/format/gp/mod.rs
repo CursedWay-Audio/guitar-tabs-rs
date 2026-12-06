@@ -7,6 +7,7 @@
 
 mod container;
 mod dom;
+mod instrument;
 mod note_value;
 mod parse;
 mod restyle;

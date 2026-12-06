@@ -419,3 +419,30 @@ fn arrange_short_meter_overfull_fixture_fits_destination_meter() {
         );
     }
 }
+
+#[test]
+fn generated_tracks_use_the_clef_of_their_instrument() {
+    let mut doc = fixtures::power_chords();
+    let drums = generate_drums(&mut doc, &[0], &drum_profile(), 42, 120).unwrap();
+    let bass = generate_bass(&mut doc, &[0], BassGenerationConfig::new(bass_profile())).unwrap();
+    let clefs = |track: usize| -> std::collections::BTreeSet<Option<String>> {
+        doc.master_bars
+            .iter()
+            .map(|master| {
+                let id = master.bar_ids[track] as u32;
+                doc.bars
+                    .iter()
+                    .find(|bar| bar.id == id)
+                    .unwrap()
+                    .clef
+                    .clone()
+            })
+            .collect()
+    };
+    // Guitar Pro draws a pitched staff with a neutral clef as percussion.
+    assert_eq!(clefs(bass.track_index), [Some("F4".to_string())].into());
+    assert_eq!(
+        clefs(drums.track_index),
+        [Some("Neutral".to_string())].into()
+    );
+}

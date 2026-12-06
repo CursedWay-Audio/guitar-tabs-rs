@@ -293,3 +293,28 @@ fn no_target_value_is_compiled_into_the_crate() {
     assert_eq!(LOW_STRINGS, 3);
     assert_eq!(HYPERMETER_BARS, 4);
 }
+
+#[test]
+fn cymbal_coverage_reads_a_file_kit_through_its_mapping() {
+    let mut doc = fixtures::drum_patterns();
+    let expected = ratio(&doc, Metric::CymbalCoverage);
+    // As read from Guitar Pro: notes name a kit slot, the track maps slots to pitches.
+    let mut mappings = Vec::new();
+    for note in doc
+        .bars
+        .iter_mut()
+        .flat_map(|b| &mut b.voices)
+        .flat_map(|v| &mut v.beats)
+        .flat_map(|b| &mut b.notes)
+    {
+        let midi = note
+            .articulation
+            .expect("fixture drum notes carry their pitch");
+        let slot = 200 + midi;
+        note.articulation = Some(slot);
+        note.midi = None;
+        mappings.extend(crate::percussion::articulation(slot, midi));
+    }
+    doc.tracks[0].percussion_articulations = mappings;
+    assert_eq!(ratio(&doc, Metric::CymbalCoverage), expected);
+}

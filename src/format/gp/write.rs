@@ -12,6 +12,79 @@ fn cdata(s: &str) -> String {
     format!("<![CDATA[{}]]>", s.replace("]]>", "]]]]><![CDATA[>"))
 }
 
+/// Pitch names of the twelve semitones, spelled with sharps as Guitar Pro does.
+const STEPS: [(&str, &str); 12] = [
+    ("C", ""),
+    ("C", "#"),
+    ("D", ""),
+    ("D", "#"),
+    ("E", ""),
+    ("F", ""),
+    ("F", "#"),
+    ("G", ""),
+    ("G", "#"),
+    ("A", ""),
+    ("A", "#"),
+    ("B", ""),
+];
+
+/// A `<Pitch>` as Guitar Pro writes it: octave is `midi / 12`, so MIDI 60 is C5.
+/// `None` is the spelling of an unpitched (drum) note. `octave_shift` moves the
+/// written pitch, as a track's transposition does for `TransposedPitch`.
+pub(super) fn pitch_xml(midi: Option<i32>, octave_shift: i32) -> String {
+    let (step, accidental, octave) = match midi {
+        Some(midi) => {
+            let (step, accidental) = STEPS[midi.rem_euclid(12) as usize];
+            (step, accidental, midi.div_euclid(12) + octave_shift)
+        }
+        None => ("C", "", -1),
+    };
+    let accidental = if accidental.is_empty() {
+        "<Accidental/>".to_string()
+    } else {
+        format!("<Accidental>{accidental}</Accidental>")
+    };
+    format!("<Pitch><Step>{step}</Step>{accidental}<Octave>{octave}</Octave></Pitch>")
+}
+
+/// The rests that fill an empty bar of `time`, longest first, as Guitar Pro
+/// writes a bar without notes: one rest when a plain or dotted value fits.
+pub(super) fn bar_rest((num, den): (u32, u32)) -> Vec<Rhythm> {
+    const VALUES: [(NoteValue, u64); 7] = [
+        (NoteValue::Whole, 64),
+        (NoteValue::Half, 32),
+        (NoteValue::Quarter, 16),
+        (NoteValue::Eighth, 8),
+        (NoteValue::Sixteenth, 4),
+        (NoteValue::ThirtySecond, 2),
+        (NoteValue::SixtyFourth, 1),
+    ];
+    let mut left = u64::from(num) * 64 / u64::from(den.max(1));
+    let mut rests = Vec::new();
+    while left > 0 {
+        let Some(rest) = VALUES.iter().find_map(|(value, length)| {
+            let dotted = length * 3 / 2;
+            if *length > 1 && dotted <= left {
+                left -= dotted;
+                Some(Rhythm {
+                    value: *value,
+                    dots: 1,
+                    tuplet: None,
+                })
+            } else if *length <= left {
+                left -= length;
+                Some(Rhythm::new(*value))
+            } else {
+                None
+            }
+        }) else {
+            break;
+        };
+        rests.push(rest);
+    }
+    rests
+}
+
 /// Serialises a [`Document`] to a GPIF payload.
 pub(crate) fn write(doc: &Document) -> String {
     // one entry per distinct rhythm, addressed by id
@@ -31,69 +104,155 @@ pub(crate) fn write(doc: &Document) -> String {
     let mut bars = String::new();
     let (mut bid, mut nid, mut vid) = (0u32, 0u32, 0u32);
 
+    // Drum notes need their track's kit, so each bar is resolved to its track.
+    let track_of_bar: std::collections::HashMap<u32, usize> = doc
+        .master_bars
+        .iter()
+        .flat_map(|m| m.bar_ids.iter().enumerate())
+        .filter(|(_, id)| **id >= 0)
+        .map(|(track, id)| (*id as u32, track))
+        .collect();
+    let time_of_bar: std::collections::HashMap<u32, (u32, u32)> = doc
+        .master_bars
+        .iter()
+        .flat_map(|m| m.bar_ids.iter().map(move |id| (*id, m.time)))
+        .filter(|(id, _)| *id >= 0)
+        .map(|(id, time)| (id as u32, time))
+        .collect();
+
     for bar in &doc.bars {
+        let track = track_of_bar.get(&bar.id).map(|t| &doc.tracks[*t]);
+        let percussion_track = track.filter(|t| super::instrument::is_percussion(t));
         let mut voice_ids = Vec::new();
         for voice in &bar.voices {
             let mut beat_ids = Vec::new();
             for beat in &voice.beats {
                 let mut note_ids = Vec::new();
                 for n in &beat.notes {
-                    let mut props = String::new();
+                    let mut props = Vec::new();
                     if let Some(f) = n.fret {
-                        props.push_str(&format!(
+                        props.push(format!(
                             "<Property name=\"Fret\"><Fret>{f}</Fret></Property>"
                         ));
                     }
                     if let Some(s) = n.string {
-                        props.push_str(&format!(
+                        props.push(format!(
                             "<Property name=\"String\"><String>{s}</String></Property>"
                         ));
                     }
                     if let Some(m) = n.midi {
-                        props.push_str(&format!(
+                        props.push(format!(
                             "<Property name=\"Midi\"><Number>{m}</Number></Property>"
                         ));
                     }
+                    // Guitar Pro drops a note that lacks either pitch.
+                    let sounding = if percussion_track.is_some() {
+                        None
+                    } else {
+                        n.midi.or_else(|| {
+                            let open = track?.tuning.get(usize::try_from(n.string?).ok()?)?;
+                            Some(open + n.fret?)
+                        })
+                    };
+                    let shift = i32::from(percussion_track.is_none());
+                    props.push(format!(
+                        "<Property name=\"ConcertPitch\">{}</Property>",
+                        pitch_xml(sounding, 0)
+                    ));
+                    props.push(format!(
+                        "<Property name=\"TransposedPitch\">{}</Property>",
+                        pitch_xml(sounding, shift)
+                    ));
+                    let mut tie = (false, false);
                     for t in &n.techniques {
-                        props.push_str(&match t {
-                            Technique::PalmMute => "<Property name=\"PalmMuted\"><Enable/></Property>".to_string(),
-                            Technique::Dead => "<Property name=\"Muted\"><Enable/></Property>".to_string(),
-                            Technique::Tapped => "<Property name=\"Tapped\"><Enable/></Property>".to_string(),
-                            Technique::HammerOrigin => "<Property name=\"HopoOrigin\"><Enable/></Property>".to_string(),
-                            Technique::HammerDestination => "<Property name=\"HopoDestination\"><Enable/></Property>".to_string(),
-                            Technique::LetRing => "<Property name=\"LetRing\"><Enable/></Property>".to_string(),
-                            Technique::TieOrigin => "<Tie origin=\"true\"/>".to_string(),
-                            Technique::TieDestination => "<Tie destination=\"true\"/>".to_string(),
-                            Technique::Slide { flags } => format!("<Property name=\"Slide\"><Flags>{flags}</Flags></Property>"),
-                            Technique::Bend { origin, middle, dest } => format!(
-                                "<Property name=\"Bended\"><Enable/></Property>\
-                                 <Property name=\"BendOriginValue\"><Float>{origin}</Float></Property>\
-                                 <Property name=\"BendMiddleValue\"><Float>{middle}</Float></Property>\
-                                 <Property name=\"BendDestinationValue\"><Float>{dest}</Float></Property>"),
+                        let property = match t {
+                            Technique::PalmMute => {
+                                "<Property name=\"PalmMuted\"><Enable/></Property>".to_string()
+                            }
+                            Technique::Dead => {
+                                "<Property name=\"Muted\"><Enable/></Property>".to_string()
+                            }
+                            Technique::Tapped => {
+                                "<Property name=\"Tapped\"><Enable/></Property>".to_string()
+                            }
+                            Technique::HammerOrigin => {
+                                "<Property name=\"HopoOrigin\"><Enable/></Property>".to_string()
+                            }
+                            Technique::HammerDestination => {
+                                "<Property name=\"HopoDestination\"><Enable/></Property>"
+                                    .to_string()
+                            }
+                            Technique::LetRing => {
+                                "<Property name=\"LetRing\"><Enable/></Property>".to_string()
+                            }
+                            Technique::TieOrigin => {
+                                tie.0 = true;
+                                String::new()
+                            }
+                            Technique::TieDestination => {
+                                tie.1 = true;
+                                String::new()
+                            }
+                            Technique::Slide { flags } => format!(
+                                "<Property name=\"Slide\"><Flags>{flags}</Flags></Property>"
+                            ),
+                            Technique::Bend {
+                                origin,
+                                middle,
+                                dest,
+                            } => {
+                                props.push(format!("<Property name=\"BendOriginValue\"><Float>{origin}</Float></Property>"));
+                                props.push(format!("<Property name=\"BendMiddleValue\"><Float>{middle}</Float></Property>"));
+                                props.push(format!("<Property name=\"BendDestinationValue\"><Float>{dest}</Float></Property>"));
+                                "<Property name=\"Bended\"><Enable/></Property>".to_string()
+                            }
                             Technique::Harmonic { kind, fret } => {
                                 let k = match kind {
-                                    HarmonicKind::Natural => "Natural", HarmonicKind::Artificial => "Artificial",
-                                    HarmonicKind::Pinch => "Pinch", HarmonicKind::Tap => "Tap",
-                                    HarmonicKind::Semi => "Semi", HarmonicKind::Feedback => "Feedback",
+                                    HarmonicKind::Natural => "Natural",
+                                    HarmonicKind::Artificial => "Artificial",
+                                    HarmonicKind::Pinch => "Pinch",
+                                    HarmonicKind::Tap => "Tap",
+                                    HarmonicKind::Semi => "Semi",
+                                    HarmonicKind::Feedback => "Feedback",
                                 };
-                                let f = fret.map(|v| format!("<Property name=\"HarmonicFret\"><HFret>{v}</HFret></Property>")).unwrap_or_default();
-                                format!("<Property name=\"HarmonicType\">{k}</Property>{f}")
+                                if let Some(v) = fret {
+                                    props.push(format!("<Property name=\"HarmonicFret\"><HFret>{v}</HFret></Property>"));
+                                }
+                                format!("<Property name=\"HarmonicType\">{k}</Property>")
                             }
                             // notation-only marks carry no GPIF note property
-                            Technique::Accent | Technique::Ghost | Technique::Staccato | Technique::Vibrato => String::new(),
-                        });
+                            Technique::Accent
+                            | Technique::Ghost
+                            | Technique::Staccato
+                            | Technique::Vibrato => String::new(),
+                        };
+                        props.push(property);
                     }
+                    // Guitar Pro keeps note properties sorted by name.
+                    props.retain(|p| !p.is_empty());
+                    props.sort();
+                    let props = props.concat();
+                    let tie = if tie.0 || tie.1 {
+                        format!("<Tie origin=\"{}\" destination=\"{}\"/>", tie.0, tie.1)
+                    } else {
+                        String::new()
+                    };
                     let vib = if n.techniques.contains(&Technique::Vibrato) {
                         "<Vibrato>Slight</Vibrato>"
                     } else {
                         ""
                     };
-                    let art = n
-                        .articulation
+                    let articulation = match percussion_track {
+                        Some(track) => {
+                            super::instrument::drum_articulation(track, n.articulation, n.midi)
+                        }
+                        None => n.articulation,
+                    };
+                    let art = articulation
                         .map(|a| format!("<InstrumentArticulation>{a}</InstrumentArticulation>"))
                         .unwrap_or_default();
                     notes.push_str(&format!(
-                        "<Note id=\"{nid}\">{art}{vib}<Properties>{props}</Properties></Note>"
+                        "<Note id=\"{nid}\">{vib}{tie}{art}<Properties>{props}</Properties></Note>"
                     ));
                     note_ids.push(nid.to_string());
                     nid += 1;
@@ -112,6 +271,23 @@ pub(crate) fn write(doc: &Document) -> String {
                 beats.push_str(&format!(
                     "<Beat id=\"{bid}\">{dyn_}<Rhythm ref=\"{r}\"/>{nrefs}</Beat>"
                 ));
+                beat_ids.push(bid.to_string());
+                bid += 1;
+            }
+            voices.push_str(&format!(
+                "<Voice id=\"{vid}\"><Beats>{}</Beats></Voice>",
+                beat_ids.join(" ")
+            ));
+            voice_ids.push(vid.to_string());
+            vid += 1;
+        }
+        if voice_ids.is_empty() {
+            // Guitar Pro fails on a bar with no voice; it writes a rest instead.
+            let time = time_of_bar.get(&bar.id).copied().unwrap_or((4, 4));
+            let mut beat_ids = Vec::new();
+            for rest in bar_rest(time) {
+                let r = index_of(rest);
+                beats.push_str(&format!("<Beat id=\"{bid}\"><Rhythm ref=\"{r}\"/></Beat>"));
                 beat_ids.push(bid.to_string());
                 bid += 1;
             }
@@ -185,7 +361,7 @@ pub(crate) fn write(doc: &Document) -> String {
             let direction = m.direction.as_deref().map(|d| format!("<Direction>{}</Direction>", cdata(d))).unwrap_or_default();
             let refs: Vec<String> = m.bar_ids.iter().map(|i| i.to_string()).collect();
             format!(
-                "<MasterBar><Time>{}/{}</Time>{sec}{db}{repeat}{alternative}{direction}<Bars>{}</Bars></MasterBar>",
+                "<MasterBar><Key><AccidentalCount>0</AccidentalCount><Mode>Major</Mode><TransposeAs>Sharps</TransposeAs></Key><Time>{}/{}</Time>{sec}{db}{repeat}{alternative}{direction}<Bars>{}</Bars></MasterBar>",
                 m.time.0,
                 m.time.1,
                 refs.join(" ")
@@ -207,44 +383,26 @@ pub(crate) fn write(doc: &Document) -> String {
         )
     };
 
-    let tracks: String = doc.tracks.iter().map(|t| {
-        let color = t.color.map(|(r, g, b)| format!("<Color>{r} {g} {b}</Color>")).unwrap_or_default();
-        let tuning = if t.tuning.is_empty() { String::new() } else {
-            format!("<Properties><Property name=\"Tuning\"><Pitches>{}</Pitches></Property></Properties>",
-                t.tuning.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "))
-        };
-        let sounds = t
-            .midi_program
-            .map(|p| format!("<Sounds><Sound><MIDI><Program>{p}</Program></MIDI></Sound></Sounds>"))
-            .unwrap_or_default();
-        let midi_conn = t
-            .midi_channel
-            .map(|c| format!("<MidiConnection><PrimaryChannel>{c}</PrimaryChannel></MidiConnection>"))
-            .unwrap_or_default();
+    let tracks: String = doc.tracks.iter().enumerate().map(|(index, t)| {
+        let pitched_index = doc.tracks[..index].iter().filter(|o| !super::instrument::is_percussion(o)).count();
         let generator_metadata = t.generator_metadata.as_ref().and_then(|metadata| {
             serde_json::to_string(metadata).ok().map(|json| {
                 format!("<Properties><Property name=\"GeneratorMetadata\"><Text>{}</Text></Property></Properties>", esc(&json))
             })
         }).unwrap_or_default();
-        let channel = if t.pan.is_some() || t.volume.is_some() || t.mute || t.solo {
-            let mut params = vec!["0".to_string(); 13];
-            if let Some(pan) = t.pan { params[11] = pan.to_string(); }
-            if let Some(volume) = t.volume { params[12] = volume.to_string(); }
-            let mute = if t.mute { "<Mute/>" } else { "" };
-            let solo = if t.solo { "<Solo/>" } else { "" };
-            format!("<RSE><ChannelStrip><Parameters>{}</Parameters>{mute}{solo}</ChannelStrip></RSE>", params.join(" "))
-        } else { String::new() };
-        format!("<Track id=\"{}\"><Name>{}</Name>{color}{generator_metadata}<Staves><Staff>{tuning}</Staff></Staves>{sounds}{midi_conn}{channel}</Track>",
-            t.id, cdata(&t.name))
+        super::instrument::track_xml(t, pitched_index, &cdata(&t.name), &generator_metadata)
     }).collect();
 
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
-<GPIF><GPVersion>8.1.4</GPVersion>\
+<GPIF><GPVersion>8.1.5</GPVersion>\
+<GPRevision required=\"12024\" recommended=\"13000\">13008</GPRevision>\
+<Encoding><EncodingDescription>GP8</EncodingDescription></Encoding>\
 <Score><Title>{}</Title><Artist>{}</Artist></Score>\
 {master_track}<Tracks>{tracks}</Tracks><MasterBars>{master}</MasterBars>\
 <Bars>{bars}</Bars><Voices>{voices}</Voices><Beats>{beats}</Beats>\
-<Notes>{notes}</Notes><Rhythms>{rhythms}</Rhythms></GPIF>",
+<Notes>{notes}</Notes><Rhythms>{rhythms}</Rhythms>\
+<ScoreViews><ScoreView id=\"0\"/><ScoreView id=\"1\"/><ScoreView id=\"2\"/></ScoreViews></GPIF>",
         cdata(&doc.title),
         cdata(&doc.artist)
     )
@@ -316,3 +474,7 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
     }
     Some(output)
 }
+
+#[cfg(test)]
+#[path = "write_test.rs"]
+mod tests;

@@ -586,7 +586,7 @@ fn build_bass_bar(
     }
     Ok(Bar {
         id: 0,
-        clef: Some("Neutral".into()),
+        clef: Some("F4".into()),
         voices: vec![Voice { id: 0, beats }],
     })
 }

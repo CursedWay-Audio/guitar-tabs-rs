@@ -346,6 +346,8 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 s.property("Tuning")
                     .and_then(|p| p.child_text("Pitches").map(ids))
             })
+            // A drum staff is spelled as zero pitches; the model keeps it empty.
+            .filter(|pitches| pitches.iter().any(|pitch| *pitch != 0))
             .unwrap_or_default();
         let generator_metadata = t
             .property("GeneratorMetadata")

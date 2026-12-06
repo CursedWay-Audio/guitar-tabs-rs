@@ -1,0 +1,164 @@
+use super::*;
+
+use super::super::parse::parse;
+
+/// The `<Note>` elements of a payload, in order.
+fn note_elements(payload: &str) -> Vec<&str> {
+    payload
+        .split("<Note id=")
+        .skip(1)
+        .map(|rest| &rest[..rest.find("</Note>").expect("closed note")])
+        .collect()
+}
+
+fn property_names(note: &str) -> Vec<&str> {
+    note.split("<Property name=\"")
+        .skip(1)
+        .map(|rest| &rest[..rest.find('"').expect("quoted name")])
+        .collect()
+}
+
+#[test]
+fn pitches_are_spelled_as_guitar_pro_spells_them() {
+    assert_eq!(
+        pitch_xml(Some(38), 0),
+        "<Pitch><Step>D</Step><Accidental/><Octave>3</Octave></Pitch>"
+    );
+    assert_eq!(
+        pitch_xml(Some(37), 1),
+        "<Pitch><Step>C</Step><Accidental>#</Accidental><Octave>4</Octave></Pitch>"
+    );
+    assert_eq!(
+        pitch_xml(None, 0),
+        "<Pitch><Step>C</Step><Accidental/><Octave>-1</Octave></Pitch>"
+    );
+}
+
+#[test]
+fn fretted_notes_carry_concert_and_transposed_pitch() {
+    let doc = crate::fixtures::power_chords();
+    let payload = write(&doc);
+    let notes = note_elements(&payload);
+    assert!(!notes.is_empty());
+    for note in &notes {
+        // Without both pitches Guitar Pro drops the note and shows a rest.
+        assert!(
+            note.contains("<Property name=\"ConcertPitch\"><Pitch>"),
+            "{note}"
+        );
+        assert!(
+            note.contains("<Property name=\"TransposedPitch\"><Pitch>"),
+            "{note}"
+        );
+    }
+    let first = &doc.bars[0].voices[0].beats[0].notes[0];
+    let track = &doc.tracks[0];
+    let midi = track.tuning[first.string.unwrap() as usize] + first.fret.unwrap();
+    assert!(notes[0].contains(&pitch_xml(Some(midi), 0)));
+    assert!(notes[0].contains(&pitch_xml(Some(midi), 1)));
+}
+
+#[test]
+fn drum_notes_carry_the_unpitched_spelling() {
+    let payload = write(&crate::fixtures::drum_patterns());
+    for note in note_elements(&payload) {
+        assert!(note.contains(&format!(
+            "<Property name=\"ConcertPitch\">{}</Property>",
+            pitch_xml(None, 0)
+        )));
+    }
+}
+
+#[test]
+fn note_properties_are_sorted_and_ties_are_note_children() {
+    let mut doc = crate::fixtures::power_chords();
+    let note = &mut doc.bars[0].voices[0].beats[0].notes[0];
+    note.techniques = vec![
+        Technique::TieOrigin,
+        Technique::PalmMute,
+        Technique::Vibrato,
+    ];
+    let payload = write(&doc);
+    for note in note_elements(&payload) {
+        let names = property_names(note);
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        assert_eq!(names, sorted, "{note}");
+        let properties = &note[note.find("<Properties>").expect("properties")..];
+        assert!(!properties.contains("<Tie"), "{note}");
+    }
+    let first = note_elements(&payload)[0];
+    assert!(first.contains("<Vibrato>Slight</Vibrato><Tie origin=\"true\" destination=\"false\"/>"));
+
+    let restored = parse(&payload).expect("payload parses");
+    let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    for technique in [
+        Technique::TieOrigin,
+        Technique::PalmMute,
+        Technique::Vibrato,
+    ] {
+        assert!(techniques.contains(&technique), "{technique:?} lost");
+    }
+}
+
+#[test]
+fn a_voiceless_bar_is_written_as_a_bar_long_rest() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.master_bars[0].time = (3, 4);
+    let bar_id = doc.master_bars[0].bar_ids[0] as u32;
+    let bar = doc
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == bar_id)
+        .expect("bar");
+    bar.voices.clear();
+
+    let payload = write(&doc);
+    assert!(!payload.contains("<Voices>-1 -1 -1 -1</Voices>"));
+
+    let restored = parse(&payload).expect("payload parses");
+    let bar = restored
+        .bars
+        .iter()
+        .find(|bar| bar.id == bar_id)
+        .expect("bar");
+    let beats = &bar.voices[0].beats;
+    assert!(beats.iter().all(|beat| beat.notes.is_empty()));
+    let total: (u64, u64) = beats
+        .iter()
+        .map(|b| b.rhythm.as_fraction())
+        .fold((0, 1), |(n, d), (bn, bd)| (n * bd + bn * d, d * bd));
+    assert_eq!(total.0 * 4, total.1 * 3, "the rest fills 3/4");
+}
+
+#[test]
+fn rests_fill_a_bar_with_the_fewest_values() {
+    let spell = |time| -> Vec<(NoteValue, u8)> {
+        bar_rest(time)
+            .into_iter()
+            .map(|r| (r.value, r.dots))
+            .collect()
+    };
+    assert_eq!(spell((4, 4)), vec![(NoteValue::Whole, 0)]);
+    assert_eq!(spell((2, 4)), vec![(NoteValue::Half, 0)]);
+    assert_eq!(spell((3, 4)), vec![(NoteValue::Half, 1)]);
+    assert_eq!(
+        spell((5, 4)),
+        vec![(NoteValue::Whole, 0), (NoteValue::Quarter, 0)]
+    );
+    assert_eq!(
+        spell((7, 8)),
+        vec![(NoteValue::Half, 1), (NoteValue::Eighth, 0)]
+    );
+}
+
+#[test]
+fn the_score_carries_the_header_guitar_pro_writes() {
+    let payload = write(&crate::fixtures::power_chords());
+    assert!(payload.contains("</GPVersion><GPRevision "));
+    assert!(payload.contains("<Encoding><EncodingDescription>GP8</EncodingDescription></Encoding>"));
+    assert!(payload.ends_with("</ScoreViews></GPIF>"));
+    for master in payload.split("<MasterBar>").skip(1) {
+        assert!(master.starts_with("<Key>"), "{master}");
+    }
+}

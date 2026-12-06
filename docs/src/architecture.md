@@ -111,7 +111,9 @@ only reads `.gp` should not compile a PDF writer.
 feature. The `gp` adapter retains the original container entries and GPIF
 payload on read so an unedited load/save can return it byte-for-byte;
 model-owned scalar note changes are patched into that retained payload, while
-structural changes fall back to deterministic regeneration. The MIDI and
+structural changes fall back to deterministic regeneration, which writes
+each track from a template Guitar Pro produced (see
+[Guitar Pro compatibility](formats.md#guitar-pro-compatibility)). The MIDI and
 MusicXML adapters provide read/write conversion; `ascii`, `html`, `pdf` and
 `wav` are write-only views.
 

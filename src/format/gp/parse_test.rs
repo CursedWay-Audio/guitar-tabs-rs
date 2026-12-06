@@ -136,6 +136,19 @@ fn bend_values_written_as_decimals_are_read() {
     assert_eq!(bends, vec![expected; 4]);
 }
 
+/// Replaces the first track's body with a name, a standard tuning and `extra`,
+/// so a test sees exactly the sound and MIDI elements it spells out.
+fn with_track_body(payload: &str, extra: &str) -> String {
+    let start = payload.find("<Track id=").expect("a track");
+    let open = start + payload[start..].find('>').expect("track tag") + 1;
+    let close = open + payload[open..].find("</Track>").expect("closed track");
+    format!(
+        "{}<Name><![CDATA[Guitar]]></Name><Staves><Staff><Properties><Property name=\"Tuning\"><Pitches>40 45 50 55 59 64</Pitches></Property></Properties></Staff></Staves>{extra}{}",
+        &payload[..open],
+        &payload[close..]
+    )
+}
+
 #[test]
 fn initial_sound_selected_by_bar_zero_sound_automation() {
     let document = crate::fixtures::repeated_frets();
@@ -164,10 +177,7 @@ fn initial_sound_selected_by_bar_zero_sound_automation() {
             <Value><![CDATA[Stringed/Electric Guitars/Overdrive Guitar;Overdriven Guitar;Factory]]></Value>
         </Automation>
     </Automations>"#;
-    let modified = payload.replace(
-        "<Sounds><Sound><MIDI><Program>30</Program></MIDI></Sound></Sounds>",
-        sounds_xml,
-    );
+    let modified = with_track_body(&payload, sounds_xml);
     let restored = parse(&modified).expect("multi-sound payload parses");
     assert_eq!(
         restored.tracks[0].midi_program,
@@ -191,10 +201,7 @@ fn initial_sound_selected_by_forced_sound_when_bar_zero_automation_absent() {
             <MIDI><Program>27</Program></MIDI>
         </Sound>
     </Sounds>"#;
-    let modified = payload.replace(
-        "<Sounds><Sound><MIDI><Program>30</Program></MIDI></Sound></Sounds>",
-        sounds_xml,
-    );
+    let modified = with_track_body(&payload, sounds_xml);
     let restored = parse(&modified).expect("forced sound payload parses");
     assert_eq!(
         restored.tracks[0].midi_program,
@@ -217,10 +224,7 @@ fn initial_sound_falls_back_to_first_sound() {
             <MIDI><Program>27</Program></MIDI>
         </Sound>
     </Sounds>"#;
-    let modified = payload.replace(
-        "<Sounds><Sound><MIDI><Program>30</Program></MIDI></Sound></Sounds>",
-        sounds_xml,
-    );
+    let modified = with_track_body(&payload, sounds_xml);
     let restored = parse(&modified).expect("fallback first sound payload parses");
     assert_eq!(
         restored.tracks[0].midi_program,
@@ -235,16 +239,16 @@ fn program_and_channel_fall_back_to_older_producer_spellings() {
     let payload = super::super::write::write(&document);
     let gm_xml =
         r#"<GeneralMidi><Program>25</Program><PrimaryChannel>3</PrimaryChannel></GeneralMidi>"#;
-    let modified = payload
-        .replace(
-            "<MidiConnection><PrimaryChannel>0</PrimaryChannel></MidiConnection>",
-            gm_xml,
-        )
-        .replace(
-            "<Sounds><Sound><MIDI><Program>30</Program></MIDI></Sound></Sounds>",
-            "",
-        );
+    let modified = with_track_body(&payload, gm_xml);
     let restored = parse(&modified).expect("GeneralMidi fallback payload parses");
     assert_eq!(restored.tracks[0].midi_program, Some(25));
     assert_eq!(restored.tracks[0].midi_channel, Some(3));
+}
+
+#[test]
+fn a_drum_staff_of_zero_pitches_parses_to_an_empty_tuning() {
+    let payload = super::super::write::write(&crate::fixtures::drum_patterns());
+    assert!(payload.contains("<Pitches>0 0 0 0 0 0</Pitches>"));
+    let restored = parse(&payload).expect("drum payload parses");
+    assert!(restored.tracks[0].tuning.is_empty());
 }
