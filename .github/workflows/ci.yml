@@ -292,9 +292,10 @@ jobs:
   ci:
     if: always()
     needs: [ok]
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
-      - name: CI passed succeeded
+      - name: Mirror the ok result
         run: test "$OK_RESULT" = success
         env:
           OK_RESULT: ${{ needs.ok.result }}
