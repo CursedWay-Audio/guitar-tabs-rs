@@ -76,15 +76,18 @@ impl WriteFormat for Gp {
                 return Ok(source.container.clone());
             }
             let entries = entries_for_tracks(&source.entries, doc.tracks.len())?;
-            let patched = write::patch_source(doc, &source.payload).and_then(|patched| {
-                // Note patching leaves the master track alone, so an edited
-                // tempo map would otherwise save as the original tempo.
-                if tempo::master_track(&generated) == tempo::master_track(&source.baseline) {
-                    Some(patched)
-                } else {
-                    tempo::patch(&patched, &doc.tempo_map)
-                }
-            });
+            let patched = (source.baseline.matches("<Track id=").count() == doc.tracks.len())
+                .then(|| write::patch_source(doc, &source.payload))
+                .flatten()
+                .and_then(|patched| {
+                    // Note patching leaves the master track alone, so an edited
+                    // tempo map would otherwise save as the original tempo.
+                    if tempo::master_track(&generated) == tempo::master_track(&source.baseline) {
+                        Some(patched)
+                    } else {
+                        tempo::patch(&patched, &doc.tempo_map)
+                    }
+                });
             if let Some(patched) = patched {
                 return container::write_payload_with_entries(&patched, &entries);
             }

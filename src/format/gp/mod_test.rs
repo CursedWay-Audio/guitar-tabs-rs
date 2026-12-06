@@ -35,6 +35,13 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
     crate::edits::remove_track(&mut doc, 3).unwrap();
     let bytes = Gp::write(&doc).unwrap();
     let written = container::read_entries(&bytes).unwrap();
+    let score = &written
+        .iter()
+        .find(|(name, _)| name == "Content/score.gpif")
+        .unwrap()
+        .1;
+    let score = String::from_utf8(score.clone()).unwrap();
+    assert_eq!(score.matches("<Track id=").count(), 3);
     let part = &written
         .iter()
         .find(|(name, _)| name == "Content/PartConfiguration")
