@@ -252,3 +252,21 @@ fn a_drum_staff_of_zero_pitches_parses_to_an_empty_tuning() {
     let restored = parse(&payload).expect("drum payload parses");
     assert!(restored.tracks[0].tuning.is_empty());
 }
+
+#[test]
+fn a_harmonic_kind_is_read_from_its_htype_child() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[0].notes[0].techniques = vec![crate::model::Technique::Harmonic {
+        kind: crate::model::HarmonicKind::Tap,
+        fret: Some(12),
+    }];
+    let payload = super::super::write::write(&doc);
+    let restored = parse(&payload).expect("payload parses");
+    assert_eq!(
+        restored.bars[0].voices[0].beats[0].notes[0].techniques,
+        vec![crate::model::Technique::Harmonic {
+            kind: crate::model::HarmonicKind::Tap,
+            fret: Some(12),
+        }]
+    );
+}

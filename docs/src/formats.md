@@ -63,6 +63,7 @@ Guitar Pro and look at the tablature.
 | --- | --- | --- |
 | `<Track>` | the full instrument: `<InstrumentSet>` (for drums, a kit whose articulations name their RSE sounds) plus `ShortName`, `PlayingStyle`, `IconId`, a `<Sound>` with `Path`, `Role` and an RSE patch, `PlaybackState`, `AudioEngineState`, `Lyrics` and staff properties | no instrument set: each note's MIDI number is shown as its fret; an instrument set without the rest: Guitar Pro hangs or crashes on open |
 | `<Note>` | `ConcertPitch` and `TransposedPitch` properties | the note is dropped and shown as a rest |
+| `HarmonicType` | the kind in an `<HType>` child, the fret in `<HFret>` | a bare kind crashes Guitar Pro on open |
 | `<Clef>` | `G2` for guitar, `F4` for bass, `Neutral` for drums | a pitched staff with `Neutral` is drawn with a percussion clef |
 | `<Bar>`, `<GPIF>` | a voice in every bar; `GPRevision` and `Encoding` after `GPVersion`, a `<Key>` in every `<MasterBar>`, `ScoreViews` at the end | with complete tracks but none of these, Guitar Pro crashes on open; which one it needs was not isolated, so the writer emits all of them, as Guitar Pro does |
 
