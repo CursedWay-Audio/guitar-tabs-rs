@@ -26,3 +26,26 @@ fn load_with_diagnostics_keeps_valid_documents_clean() {
     let (_, diagnostics) = crate::load_with_diagnostics(&bytes).expect("fixture loads");
     assert!(diagnostics.is_empty());
 }
+
+#[test]
+fn drum_notes_may_carry_a_tablature_line() {
+    // Guitar Pro stores a drum-tab line as each drum note's string; a drum
+    // track has no tuning, so that string is not checked against one.
+    let mut document = fixtures::drum_patterns();
+    assert!(document.tracks[0].tuning.is_empty());
+    document.bars[0].voices[0].beats[0].notes[0].string = Some(4);
+    assert!(validate(&document).is_empty(), "{:?}", validate(&document));
+}
+
+#[cfg(feature = "gp")]
+#[test]
+fn a_drum_file_read_back_encodes() {
+    let payload = crate::format::gp::write_payload(&fixtures::drum_patterns());
+    let payload = payload.replacen(
+        "<Properties><Property name=\"ConcertPitch\">",
+        "<Properties><Property name=\"String\"><String>4</String></Property><Property name=\"ConcertPitch\">",
+        1,
+    );
+    let document = crate::format::gp::parse_payload(&payload).expect("payload parses");
+    crate::serialization::encode(&document).expect("a drum file read back encodes");
+}
