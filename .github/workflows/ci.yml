@@ -269,10 +269,23 @@ jobs:
           fi
           cargo semver-checks --all-features --baseline-rev "$base"
 
+  secrets:
+    name: no secrets in the history
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: TruffleHog
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          extra_args: --results=verified,unknown
+
   ok:
     name: CI passed
     if: always()
-    needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, review-bot, deny, features, semver]
+    needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, review-bot, deny, features, semver, secrets]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
