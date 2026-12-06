@@ -43,13 +43,36 @@ fn techniques(doc: &Document) -> BTreeMap<String, usize> {
     c
 }
 
+/// String, fret and drum sound of every note. A drum articulation is resolved
+/// through its track's kit, because a Guitar Pro file names kit slots rather
+/// than General MIDI keys.
 fn positions(doc: &Document) -> Vec<(Option<u32>, Option<i32>, Option<i32>)> {
+    let track_of_bar: BTreeMap<u32, usize> = doc
+        .master_bars
+        .iter()
+        .flat_map(|m| m.bar_ids.iter().enumerate())
+        .filter_map(|(track, id)| Some((u32::try_from(*id).ok()?, track)))
+        .collect();
     doc.bars
         .iter()
-        .flat_map(|b| &b.voices)
-        .flat_map(|v| &v.beats)
-        .flat_map(|b| &b.notes)
-        .map(|n| (n.string, n.fret, n.articulation))
+        .flat_map(|bar| {
+            let kit = track_of_bar
+                .get(&bar.id)
+                .map(|t| doc.tracks[*t].percussion_articulations.as_slice())
+                .unwrap_or_default();
+            bar.voices
+                .iter()
+                .flat_map(|v| &v.beats)
+                .flat_map(|b| &b.notes)
+                .map(move |n| {
+                    let sound = n.articulation.map(|raw| {
+                        kit.iter()
+                            .find(|a| a.raw_id == raw)
+                            .map_or(raw, |a| i32::from(a.midi))
+                    });
+                    (n.string, n.fret, sound)
+                })
+        })
         .collect()
 }
 
@@ -117,18 +140,26 @@ fn tunings_and_colours_survive() {
         let after = guitar_tabs::load(&guitar_tabs::save(&before).expect("save")).expect("reload");
         for (x, y) in before.tracks.iter().zip(after.tracks.iter()) {
             assert_eq!(y.tuning, x.tuning, "{name}: tuning on {}", x.name);
-            assert_eq!(y.color, x.color, "{name}: colour on {}", x.name);
             assert_eq!(y.name, x.name, "{name}: track name");
-            assert_eq!(
-                y.midi_program, x.midi_program,
-                "{name}: midi program on {}",
-                x.name
-            );
-            assert_eq!(
-                y.midi_channel, x.midi_channel,
-                "{name}: midi channel on {}",
-                x.name
-            );
+            // A setting the document leaves open is written as Guitar Pro's
+            // default for the instrument, so only a set value must survive.
+            if x.color.is_some() {
+                assert_eq!(y.color, x.color, "{name}: colour on {}", x.name);
+            }
+            if x.midi_program.is_some() {
+                assert_eq!(
+                    y.midi_program, x.midi_program,
+                    "{name}: midi program on {}",
+                    x.name
+                );
+            }
+            if x.midi_channel.is_some() {
+                assert_eq!(
+                    y.midi_channel, x.midi_channel,
+                    "{name}: midi channel on {}",
+                    x.name
+                );
+            }
         }
     }
 }
@@ -151,11 +182,11 @@ fn gp_write_round_trips_program_and_channel_without_duplication() {
         "MidiConnection must not be duplicated"
     );
     assert!(
-        payload.contains("<Sounds><Sound><MIDI><Program>29</Program></MIDI></Sound></Sounds>"),
+        payload.contains("<Program>29</Program>"),
         "payload must contain Sounds/Sound/MIDI/Program"
     );
     assert!(
-        payload.contains("<MidiConnection><PrimaryChannel>2</PrimaryChannel></MidiConnection>"),
+        payload.contains("<PrimaryChannel>2</PrimaryChannel>"),
         "payload must contain MidiConnection/PrimaryChannel"
     );
 

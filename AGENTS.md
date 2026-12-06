@@ -24,6 +24,7 @@ https://ansromanov.github.io/guitar-tabs-rs/llms-full.txt.
 
 - Everything is deterministic: the same input and seed give the same score. Do not read the clock, the environment or an unseeded RNG.
 - The core must not depend on a format adapter (`just core-only` checks it).
+- The `gp` writer must produce files Guitar Pro 8 opens. Before changing `src/format/gp/write.rs`, `instrument.rs` or the track templates, read [Guitar Pro compatibility](docs/src/formats.md#guitar-pro-compatibility), and open a regenerated file in Guitar Pro after the change.
 - Public repository: no private corpora, licensed tablature or MIDI, or links to private projects. Read [CONTENT-POLICY.md](CONTENT-POLICY.md) before adding fixtures.
 
 ## Gate

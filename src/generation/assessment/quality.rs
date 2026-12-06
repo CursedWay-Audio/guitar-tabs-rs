@@ -203,7 +203,13 @@ fn percussion_balance(doc: &Document, percussion: &[usize]) -> PercussionBalance
                         let Some(articulation) = note.articulation else {
                             continue;
                         };
-                        let Some((_, role)) = lookup(articulation) else {
+                        // A kit read from a file maps its slots to pitches.
+                        let pitch = doc.tracks[*track_index]
+                            .percussion_articulations
+                            .iter()
+                            .find(|mapping| mapping.raw_id == articulation)
+                            .map_or(articulation, |mapping| i32::from(mapping.midi));
+                        let Some((_, role)) = lookup(pitch) else {
                             continue;
                         };
                         bar_notes += 1;
