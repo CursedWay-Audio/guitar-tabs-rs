@@ -211,3 +211,15 @@ fn a_harmonic_fret_is_written_and_read_as_a_float() {
         }]
     );
 }
+
+#[test]
+fn a_bar_reference_past_the_last_track_does_not_panic() {
+    let mut doc = crate::fixtures::power_chords();
+    // Some files list more bar references per master bar than they have tracks.
+    let extra = doc.bars[0].clone();
+    let id = doc.bars.iter().map(|b| b.id).max().unwrap() + 1;
+    doc.bars.push(crate::model::Bar { id, ..extra });
+    doc.master_bars[0].bar_ids.push(id as i32);
+    let payload = write(&doc);
+    assert!(payload.contains("<GPIF>"));
+}
