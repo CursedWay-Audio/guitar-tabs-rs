@@ -345,7 +345,10 @@ fn read_track(c: &mut Cursor, v: Version, number: usize, lost: &mut Losses) -> R
         }
         lost.add("sound engine settings");
     }
-    let channel = usize::try_from(channel - 1).ok().filter(|i| *i < 64);
+    let channel = channel
+        .checked_sub(1)
+        .and_then(|i| usize::try_from(i).ok())
+        .filter(|i| *i < 64);
     Ok(TrackHeader {
         name,
         tuning,
@@ -374,3 +377,7 @@ pub(crate) fn read_tracks(
     }
     Ok(tracks)
 }
+
+#[cfg(test)]
+#[path = "header_test.rs"]
+mod tests;

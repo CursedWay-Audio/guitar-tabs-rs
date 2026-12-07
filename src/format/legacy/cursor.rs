@@ -154,3 +154,7 @@ impl<'a> Cursor<'a> {
         self.byte_string(size)
     }
 }
+
+#[cfg(test)]
+#[path = "cursor_test.rs"]
+mod tests;

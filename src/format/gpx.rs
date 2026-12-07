@@ -129,7 +129,8 @@ fn extract(image: &[u8], wanted: &[u8]) -> Result<Vec<u8>> {
                 .ok_or_else(|| malformed("sector out of range"))?;
             data.extend_from_slice(
                 image
-                    .get(start..start + SECTOR)
+                    .get(start..)
+                    .and_then(|rest| rest.get(..SECTOR))
                     .ok_or_else(|| malformed("sector out of range"))?,
             );
             slot += 4;
@@ -143,12 +144,21 @@ fn extract(image: &[u8], wanted: &[u8]) -> Result<Vec<u8>> {
 /// Notes of Guitar Pro 6 carry a string and a fret but no pitch; the pitch is
 /// the open string plus the fret.
 fn fill_pitches(doc: &mut Document) {
+    let index: std::collections::HashMap<u32, usize> = doc
+        .bars
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.id, i))
+        .collect();
     for (t, track) in doc.tracks.iter().enumerate() {
         for master in &doc.master_bars {
-            let Some(id) = master.bar_ids.get(t).and_then(|id| u32::try_from(*id).ok()) else {
-                continue;
-            };
-            let Some(bar) = doc.bars.iter_mut().find(|bar| bar.id == id) else {
+            let Some(bar) = master
+                .bar_ids
+                .get(t)
+                .and_then(|id| u32::try_from(*id).ok())
+                .and_then(|id| index.get(&id))
+                .map(|i| &mut doc.bars[*i])
+            else {
                 continue;
             };
             for note in bar
@@ -168,6 +178,12 @@ fn fill_pitches(doc: &mut Document) {
 /// Drum notes of Guitar Pro 6 name a kit element and variation by number, and
 /// the file holds no table for them, so the instrument is not known.
 fn unknown_drums(doc: &Document) -> usize {
+    let index: std::collections::HashMap<u32, usize> = doc
+        .bars
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.id, i))
+        .collect();
     doc.tracks
         .iter()
         .enumerate()
@@ -177,7 +193,7 @@ fn unknown_drums(doc: &Document) -> usize {
                 .iter()
                 .filter_map(move |m| m.bar_ids.get(t).and_then(|id| u32::try_from(*id).ok()))
         })
-        .filter_map(|id| doc.bars.iter().find(|bar| bar.id == id))
+        .filter_map(|id| index.get(&id).map(|i| &doc.bars[*i]))
         .flat_map(|bar| {
             bar.voices
                 .iter()

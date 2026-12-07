@@ -28,19 +28,51 @@ fn a_dynamic_applies_until_the_next_one() {
             .iter()
             .map(|b| b.dynamic.clone().unwrap())
             .collect();
-        assert_eq!(dynamics, ["F", "FF", "FF"], "{format:?}: forte until marked, then sticky");
+        assert_eq!(
+            dynamics,
+            ["F", "FF", "FF"],
+            "{format:?}: forte until marked, then sticky"
+        );
     }
 }
 
 #[test]
 fn a_bend_curve_reduces_to_three_points() {
     let rise = bend_technique(&[(0, 0), (6, 100), (12, 100)]);
-    assert_eq!(rise, Technique::Bend { origin: 0, middle: 100, dest: 100 });
+    assert_eq!(
+        rise,
+        Technique::Bend {
+            origin: 0,
+            middle: 100,
+            dest: 100
+        }
+    );
     let release = bend_technique(&[(0, 100), (6, 50), (12, 0)]);
-    assert_eq!(release, Technique::Bend { origin: 100, middle: 50, dest: 0 });
+    assert_eq!(
+        release,
+        Technique::Bend {
+            origin: 100,
+            middle: 50,
+            dest: 0
+        }
+    );
     let two = bend_technique(&[(0, 0), (12, 50)]);
-    assert_eq!(two, Technique::Bend { origin: 0, middle: 50, dest: 50 });
-    assert_eq!(bend_technique(&[]), Technique::Bend { origin: 0, middle: 0, dest: 0 });
+    assert_eq!(
+        two,
+        Technique::Bend {
+            origin: 0,
+            middle: 50,
+            dest: 50
+        }
+    );
+    assert_eq!(
+        bend_technique(&[]),
+        Technique::Bend {
+            origin: 0,
+            middle: 0,
+            dest: 0
+        }
+    );
 }
 
 #[test]

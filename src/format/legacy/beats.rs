@@ -583,3 +583,7 @@ fn bend_technique(points: &[(i32, i32)]) -> Technique {
         dest: value(points.last()),
     }
 }
+
+#[cfg(test)]
+#[path = "beats_test.rs"]
+mod tests;

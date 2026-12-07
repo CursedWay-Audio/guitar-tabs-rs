@@ -35,7 +35,7 @@ The readers do not write. To keep a score, convert it:
 
 | | GP3 / GP4 / GP5 | GPX |
 | --- | --- | --- |
-| read | tracks, tunings (capo added to the pitch), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key, tempo and tempo changes, rhythm (dots, tuplets 3 and 5 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers | everything the `.gp` reader reads; the pitch is the open string plus the fret |
+| read | tracks, tunings (capo added to the pitch), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key, tempo and tempo changes, rhythm (dots, tuplets of 3, 5, 6, 7 and 9 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers | everything the `.gp` reader reads; the pitch is the open string plus the fret |
 | techniques | palm mute, dead, ghost, accent, staccato, let-ring, vibrato, tapping, hammer-on/pull-off, slide, bend, harmonics, ties | as `.gp` |
 | text | Windows-1252, or Windows-1251 when the text is plainly Cyrillic: the files name no code page | UTF-8 |
 
