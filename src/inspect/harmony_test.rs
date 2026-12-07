@@ -249,7 +249,7 @@ fn roman_numerals_name_triads_in_the_mode() {
         "vii°"
     );
     assert_eq!(
-        roman_numeral(10, ChordQuality::Major, 0, MusicalMode::Major),
-        "bVII"
+        roman_numeral(7, ChordQuality::Major, 4, MusicalMode::NaturalMinor),
+        "III"
     );
 }
