@@ -246,15 +246,24 @@ macro_rules! legacy_adapter {
 
 legacy_adapter!(
     /// Guitar Pro 3 files (`.gp3`).
-    "gp3", Gp3, "gp3", 3
+    "gp3",
+    Gp3,
+    "gp3",
+    3
 );
 legacy_adapter!(
     /// Guitar Pro 4 files (`.gp4`).
-    "gp4", Gp4, "gp4", 4
+    "gp4",
+    Gp4,
+    "gp4",
+    4
 );
 legacy_adapter!(
     /// Guitar Pro 5 files (`.gp5`, versions 5.00 and 5.10).
-    "gp5", Gp5, "gp5", 5
+    "gp5",
+    Gp5,
+    "gp5",
+    5
 );
 
 #[cfg(test)]
