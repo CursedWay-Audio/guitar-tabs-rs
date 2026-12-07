@@ -3,6 +3,12 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## Unreleased
+
+### Features
+
+- Add track lyric lines and beat-level lyric queries. Preserve lyrics in GP7/8,
+  import them from GP4–6, and support MusicXML, MIDI export and ASCII tablature.
 
 ## v0.7.0 - 2026-12-07
 

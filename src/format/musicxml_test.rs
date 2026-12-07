@@ -20,3 +20,17 @@ fn a_plain_part_name_is_read_as_written() {
     let doc = read(one_part("Lead").as_bytes()).unwrap();
     assert_eq!(doc.tracks[0].name, "Lead");
 }
+
+#[test]
+fn imports_and_reexports_lyrics_at_the_original_note() {
+    let xml = one_part("Lead").replace(
+        "<note><rest/><duration>1920</duration></note>",
+        "<note><pitch><step>C</step><octave>4</octave></pitch><duration>480</duration></note>\
+         <note><pitch><step>D</step><octave>4</octave></pitch><duration>480</duration>\
+         <lyric number=\"2\"><text>sea &amp; sky</text></lyric></note>",
+    );
+    let doc = read(xml.as_bytes()).unwrap();
+    let exported = write(&doc);
+    assert_eq!(exported.matches("<lyric ").count(), 1);
+    assert!(exported.contains("<lyric number=\"2\"><text>sea &amp; sky</text></lyric>"));
+}

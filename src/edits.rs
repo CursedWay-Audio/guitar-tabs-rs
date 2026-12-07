@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::inspect::{bar_capacity, bar_integrity, rhythm_duration, Fraction};
-use crate::model::{Bar, Beat, Document, Note, Rhythm, Track, Voice};
+use crate::model::{Bar, Beat, Document, Note, Rhythm, Track, TrackLyrics, Voice};
 
 /// Error returned when an edit would leave an over-full voice or has invalid indices.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -199,6 +199,9 @@ pub fn clone_track(doc: &mut Document, track_index: usize) -> Result<usize, Edit
         master.bar_ids.push(new_id);
     }
     check(doc, &before)?;
+    if let Some(lyrics) = doc.lyrics.get(&doc.tracks[track_index].id).cloned() {
+        doc.lyrics.insert(doc.tracks[new_index].id, lyrics);
+    }
     Ok(new_index)
 }
 /// Removes a track and its bar references.
@@ -223,6 +226,7 @@ pub fn remove_track(doc: &mut Document, track_index: usize) -> Result<Track, Edi
         .filter_map(|master| master.bar_ids.get(track_index).copied())
         .collect::<std::collections::BTreeSet<_>>();
     let removed = doc.tracks.remove(track_index);
+    doc.lyrics.remove(&removed.id);
     for master in &mut doc.master_bars {
         if track_index < master.bar_ids.len() {
             master.bar_ids.remove(track_index);
@@ -299,7 +303,96 @@ pub fn slice(doc: &Document, start: usize, end: usize) -> Result<Document, EditE
         .map(|id| id as u32)
         .collect::<std::collections::BTreeSet<_>>();
     out.bars.retain(|bar| ids.contains(&bar.id));
+    if out.master_bars.len() != doc.master_bars.len() && !doc.lyrics.is_empty() {
+        out.lyrics = doc
+            .tracks
+            .iter()
+            .enumerate()
+            .filter_map(|(track, part)| {
+                let beats = lyric_beats(doc, track, start, end + 1, 0);
+                (!beats.is_empty()).then_some((
+                    part.id,
+                    TrackLyrics {
+                        lines: Vec::new(),
+                        beats,
+                    },
+                ))
+            })
+            .collect();
+    }
     Ok(out)
+}
+
+fn lyric_beats(
+    doc: &Document,
+    track: usize,
+    start: usize,
+    end: usize,
+    offset: usize,
+) -> Vec<(crate::model::LyricBeat, Vec<String>)> {
+    doc.lyrics_by_beat(track)
+        .into_iter()
+        .filter(|((bar, _, _), _)| (start..end).contains(bar))
+        .map(|((bar, voice, beat), verses)| {
+            (
+                (offset + (bar - start), voice, beat),
+                verses.into_iter().map(str::to_owned).collect(),
+            )
+        })
+        .collect()
+}
+
+fn joined_lyrics(
+    destination: &Document,
+    dest_start: usize,
+    dest_end: usize,
+    source: &Document,
+    source_start: usize,
+    count: usize,
+) -> BTreeMap<u32, TrackLyrics> {
+    if destination.lyrics.is_empty() && source.lyrics.is_empty() {
+        return BTreeMap::new();
+    }
+    destination
+        .tracks
+        .iter()
+        .enumerate()
+        .filter_map(|(track, part)| {
+            let inserted = lyric_beats(
+                source,
+                track,
+                source_start,
+                source_start + count,
+                dest_start,
+            );
+            // Nothing is added or removed for this track, so its lines stay editable as lines.
+            if inserted.is_empty()
+                && lyric_beats(destination, track, dest_start, dest_end, 0).is_empty()
+            {
+                return destination
+                    .lyrics
+                    .get(&part.id)
+                    .cloned()
+                    .map(|lyrics| (part.id, lyrics));
+            }
+            let mut beats = lyric_beats(destination, track, 0, dest_start, 0);
+            beats.extend(inserted);
+            beats.extend(lyric_beats(
+                destination,
+                track,
+                dest_end,
+                destination.master_bars.len(),
+                dest_end,
+            ));
+            (!beats.is_empty()).then_some((
+                part.id,
+                TrackLyrics {
+                    lines: Vec::new(),
+                    beats,
+                },
+            ))
+        })
+        .collect()
 }
 /// Replaces a destination bar range with a source range of equal length.
 ///
@@ -332,6 +425,14 @@ pub fn splice(
         ));
     }
     let source_slice = slice(source, source_start, source_start + count - 1)?;
+    let lyrics = joined_lyrics(
+        destination,
+        dest_start,
+        dest_end + 1,
+        source,
+        source_start,
+        count,
+    );
     let mut next = next_id(destination);
     for offset in 0..count {
         destination.master_bars[dest_start + offset] = source_slice.master_bars[offset].clone();
@@ -351,7 +452,9 @@ pub fn splice(
             destination.master_bars[dest_start + offset].bar_ids[track] = (next - 1) as i32;
         }
     }
-    check(destination, &before)
+    check(destination, &before)?;
+    destination.lyrics = lyrics;
+    Ok(())
 }
 /// Appends all bars from another document with matching track count.
 ///
@@ -376,6 +479,8 @@ pub fn append(destination: &mut Document, source: &Document) -> Result<(), EditE
             .checked_sub(1)
             .ok_or_else(|| EditError::InvalidRange("source is empty".into()))?,
     )?;
+    let len = destination.master_bars.len();
+    let lyrics = joined_lyrics(destination, len, len, source, 0, source.master_bars.len());
     let mut next = next_id(destination);
     for mut master in source_part.master_bars {
         for id in &mut master.bar_ids {
@@ -394,7 +499,9 @@ pub fn append(destination: &mut Document, source: &Document) -> Result<(), EditE
         master.index = destination.master_bars.len();
         destination.master_bars.push(master);
     }
-    check(destination, &before)
+    check(destination, &before)?;
+    destination.lyrics = lyrics;
+    Ok(())
 }
 
 /// Sets or clears a section marker at a bar.
@@ -570,3 +677,7 @@ pub fn assert_no_overfull(doc: &Document) -> Result<(), EditError> {
     let empty = IntegrityState::new();
     check(doc, &empty)
 }
+
+#[cfg(test)]
+#[path = "edits_test.rs"]
+mod tests;

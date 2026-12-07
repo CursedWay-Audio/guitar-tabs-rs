@@ -151,6 +151,9 @@ fn assemble(
             direction: h.direction.map(str::to_string),
         });
     }
+    if let Some((track, lines)) = song.lyrics {
+        doc.lyrics.entry(doc.tracks[track].id).or_default().lines = lines;
+    }
     doc.tempo_map = tempo_map(song.tempo, &measures.tempo_changes);
     doc
 }

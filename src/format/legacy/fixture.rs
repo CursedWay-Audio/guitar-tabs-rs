@@ -138,6 +138,8 @@ pub struct Song {
     pub tracks: Vec<Track>,
     /// The bars.
     pub bars: Vec<Bar>,
+    /// Lyrics track and starting measures (both one-based), with text per line.
+    pub lyrics: Option<(i32, Vec<(i32, String)>)>,
 }
 
 impl Song {
@@ -148,6 +150,7 @@ impl Song {
             artist: "Nobody".into(),
             tempo: 120,
             key: 0,
+            lyrics: None,
             tracks: vec![Track {
                 name: "Guitar".into(),
                 tuning: vec![64, 59, 55, 50, 45, 40],
@@ -227,10 +230,13 @@ fn header(o: &mut Out, f: Format, song: &Song) {
         o.u8(0); // triplet feel
     }
     if f.major() >= 4 {
-        o.i32(0);
-        for _ in 0..5 {
-            o.i32(0);
-            o.i32(0);
+        o.i32(song.lyrics.as_ref().map_or(0, |(track, _)| *track));
+        for index in 0..5 {
+            let line = song.lyrics.as_ref().and_then(|(_, lines)| lines.get(index));
+            let (start, text) = line.map_or((0, ""), |(start, text)| (*start, text.as_str()));
+            o.i32(start);
+            o.i32(text.len() as i32);
+            o.0.extend(text.as_bytes());
         }
     }
     if v5 {

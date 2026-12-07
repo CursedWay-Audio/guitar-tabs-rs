@@ -381,6 +381,27 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             percussion_articulations: kit_articulations(t),
             generator_metadata,
         });
+        let lines: Vec<_> = t
+            .child("Lyrics")
+            .into_iter()
+            .flat_map(|lyrics| lyrics.children_named("Line"))
+            .map(|line| LyricLine {
+                start_bar: line
+                    .child_text("Offset")
+                    .and_then(|n| n.parse().ok())
+                    .unwrap_or(0),
+                text: line
+                    .child("Text")
+                    .map_or_else(String::new, |text| text.text.clone()),
+            })
+            .collect();
+        if lines
+            .iter()
+            .any(|line| line.start_bar != 0 || !line.text.is_empty())
+        {
+            let id = doc.tracks[i].id;
+            doc.lyrics.entry(id).or_default().lines = lines;
+        }
     }
 
     for (i, m) in root
@@ -531,6 +552,36 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 .filter_map(build_voice)
                 .collect(),
         });
+    }
+    let beat_lyrics: std::collections::HashMap<_, _> = beat_ix
+        .iter()
+        .filter_map(|(&id, &index)| Some((id as u32, beat_els[index].child("Lyrics")?)))
+        .collect();
+    if !beat_lyrics.is_empty() {
+        let bars: std::collections::HashMap<_, _> =
+            doc.bars.iter().map(|bar| (bar.id as i32, bar)).collect();
+        for (bar_index, master) in doc.master_bars.iter().enumerate() {
+            for (track, bar_id) in doc.tracks.iter().zip(&master.bar_ids) {
+                let Some(bar) = bars.get(bar_id) else {
+                    continue;
+                };
+                for (voice_index, voice) in bar.voices.iter().enumerate() {
+                    for (beat_index, beat) in voice.beats.iter().enumerate() {
+                        if let Some(lyrics) = beat_lyrics.get(&beat.id) {
+                            let verses = lyrics
+                                .children_named("Line")
+                                .map(|line| line.text.clone())
+                                .collect();
+                            doc.lyrics
+                                .entry(track.id)
+                                .or_default()
+                                .beats
+                                .push(((bar_index, voice_index, beat_index), verses));
+                        }
+                    }
+                }
+            }
+        }
     }
     for (track_index, track) in doc.tracks.iter_mut().enumerate() {
         if !track.tuning.is_empty() && track.tuning.iter().any(|pitch| *pitch != 0) {

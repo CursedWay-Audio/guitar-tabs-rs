@@ -85,6 +85,24 @@ pub(super) fn bar_rest((num, den): (u32, u32)) -> Vec<Rhythm> {
     rests
 }
 
+// GP3-5 files hold five lines; GP7/8 writes as many `Line` elements as the model has, and the
+// reader here accepts any number, so nothing is truncated.
+fn track_lyrics_xml(lines: &[LyricLine]) -> String {
+    let mut xml = String::from("<Lyrics dispatched=\"true\">");
+    if lines.is_empty() {
+        xml.push_str(&"<Line><Text><![CDATA[]]></Text><Offset>0</Offset></Line>".repeat(5));
+    }
+    for line in lines {
+        xml.push_str(&format!(
+            "<Line><Text>{}</Text><Offset>{}</Offset></Line>",
+            cdata(&line.text),
+            line.start_bar
+        ));
+    }
+    xml.push_str("</Lyrics>");
+    xml
+}
+
 /// Serialises a [`Document`] to a GPIF payload.
 pub(crate) fn write(doc: &Document) -> String {
     // one entry per distinct rhythm, addressed by id
@@ -119,15 +137,29 @@ pub(crate) fn write(doc: &Document) -> String {
         .filter(|(id, _)| *id >= 0)
         .map(|(id, time)| (id as u32, time))
         .collect();
+    let mut beat_lyrics = std::collections::HashMap::new();
+    for track in 0..doc.tracks.len() {
+        for ((bar, voice, beat), verses) in doc.lyrics_by_beat(track) {
+            if let Some(&id) = doc
+                .master_bars
+                .get(bar)
+                .and_then(|master| master.bar_ids.get(track))
+            {
+                if let Ok(id) = u32::try_from(id) {
+                    beat_lyrics.insert((id, voice, beat), verses);
+                }
+            }
+        }
+    }
 
     for bar in &doc.bars {
         // A file may reference more bars per master bar than it has tracks.
         let track = track_of_bar.get(&bar.id).and_then(|t| doc.tracks.get(*t));
         let percussion_track = track.filter(|t| super::instrument::is_percussion(t));
         let mut voice_ids = Vec::new();
-        for voice in &bar.voices {
+        for (voice_index, voice) in bar.voices.iter().enumerate() {
             let mut beat_ids = Vec::new();
-            for beat in &voice.beats {
+            for (beat_index, beat) in voice.beats.iter().enumerate() {
                 let mut note_ids = Vec::new();
                 for n in &beat.notes {
                     let mut props = Vec::new();
@@ -272,8 +304,16 @@ pub(crate) fn write(doc: &Document) -> String {
                     format!("<Notes>{}</Notes>", note_ids.join(" "))
                 };
                 beats.push_str(&format!(
-                    "<Beat id=\"{bid}\">{dyn_}<Rhythm ref=\"{r}\"/>{nrefs}</Beat>"
+                    "<Beat id=\"{bid}\">{dyn_}<Rhythm ref=\"{r}\"/>{nrefs}"
                 ));
+                if let Some(verses) = beat_lyrics.get(&(bar.id, voice_index, beat_index)) {
+                    beats.push_str("<Lyrics>");
+                    for verse in verses {
+                        beats.push_str(&format!("<Line>{}</Line>", cdata(verse)));
+                    }
+                    beats.push_str("</Lyrics>");
+                }
+                beats.push_str("</Beat>");
                 beat_ids.push(bid.to_string());
                 bid += 1;
             }
@@ -393,7 +433,10 @@ pub(crate) fn write(doc: &Document) -> String {
                 format!("<Properties><Property name=\"GeneratorMetadata\"><Text>{}</Text></Property></Properties>", esc(&json))
             })
         }).unwrap_or_default();
-        super::instrument::track_xml(t, pitched_index, &cdata(&t.name), &generator_metadata)
+        super::instrument::track_xml(
+            t, pitched_index, &cdata(&t.name), &generator_metadata,
+            &track_lyrics_xml(doc.lyric_lines(index)),
+        )
     }).collect();
 
     format!(

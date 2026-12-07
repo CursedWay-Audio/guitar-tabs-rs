@@ -190,3 +190,11 @@ fn the_secondary_channel_is_never_the_percussion_channel() {
         );
     }
 }
+
+#[test]
+fn lyrics_are_inserted_once_without_expanding_template_markers_in_text() {
+    let song = crate::fixtures::power_chords();
+    let lyrics = "<Lyrics><Line><Text><![CDATA[{{id}}]]></Text><Offset>0</Offset></Line></Lyrics>";
+    let track = track_xml(&song.tracks[0], 0, "Track", "", lyrics);
+    assert_eq!(track.matches(lyrics).count(), 1);
+}

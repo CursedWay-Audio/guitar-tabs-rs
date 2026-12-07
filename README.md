@@ -87,7 +87,8 @@ See the [roadmap](ROADMAP.md) for what comes next.
 | Inspection and edits | complete |
 | Generation and assessment | complete, API may change |
 | AI connectors | complete, off by default |
-| GP not yet modelled | stylesheets, extended properties, lyrics, chord diagrams, automations |
+| Track lyrics | GP7/8 and MusicXML read and write, GP4–6 read, MIDI and ASCII export |
+| GP not yet modelled | stylesheets, extended properties, chord diagrams, automations |
 
 ## Install
 

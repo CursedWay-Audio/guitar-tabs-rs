@@ -278,3 +278,25 @@ fn a_tuning_on_the_track_is_read_when_the_staff_has_none() {
     let doc = parse(xml).unwrap();
     assert_eq!(doc.tracks[0].tuning, [38, 45, 50, 55, 59, 64]);
 }
+
+#[test]
+fn gp7_beat_lyrics_keep_empty_verse_slots_and_override_track_text() {
+    let payload = super::super::write::write(&crate::fixtures::power_chords());
+    let payload = payload
+        .replacen(
+            "<Text><![CDATA[]]></Text>",
+            "<Text><![CDATA[old]]></Text>",
+            1,
+        )
+        .replacen(
+            "</Beat>",
+            "<Lyrics><Line/><Line><![CDATA[ sea & sky ]]></Line></Lyrics></Beat>",
+            1,
+        )
+        .replace("<GPVersion>8.1.5", "<GPVersion>7.6.0");
+    let doc = parse(&payload).unwrap();
+    assert_eq!(doc.lyric_lines(0)[0].text, "old");
+    assert_eq!(doc.lyrics_by_beat(0)[&(0, 0, 0)], ["", " sea & sky "]);
+    let reread = parse(&super::super::write::write(&doc)).unwrap();
+    assert_eq!(reread.lyrics_by_beat(0), doc.lyrics_by_beat(0));
+}

@@ -60,3 +60,29 @@ fn an_extreme_channel_number_is_not_an_overflow() {
     bytes[channel..channel + 4].copy_from_slice(&i32::MIN.to_le_bytes());
     let _ = super::super::read_with_report(&bytes);
 }
+
+#[test]
+fn legacy_lyric_payload_keeps_diacritics_and_empty_lines() {
+    let mut bytes = 2i32.to_le_bytes().to_vec();
+    for (bar, text) in [
+        (3i32, &b"caf\xe9"[..]),
+        (0, b""),
+        (0, b""),
+        (0, b""),
+        (0, b""),
+    ] {
+        bytes.extend(bar.to_le_bytes());
+        bytes.extend((text.len() as i32).to_le_bytes());
+        bytes.extend(text);
+    }
+    let (track, lines) = read_lyrics(&mut Cursor::new(&bytes)).unwrap().unwrap();
+    assert_eq!(track, 1);
+    assert_eq!(
+        lines[0],
+        LyricLine {
+            start_bar: 2,
+            text: "café".into()
+        }
+    );
+    assert_eq!(lines.len(), 5);
+}

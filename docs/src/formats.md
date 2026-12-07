@@ -42,13 +42,16 @@ The readers do not write. To keep a score, convert it:
 Content the model has no place for is not dropped silently.
 `format::legacy::read_with_report` and `format::gpx::Gpx::read_with_report`
 return a list of `Dropped { what, count }` next to the document: chord diagrams,
-beat text, lyrics, tremolo bar, slap and pop, strokes, grace notes, trills,
+beat text, tremolo bar, slap and pop, strokes, grace notes, trills,
 tremolo picking, fade-in, key changes after the first bar, mixer changes inside
 bars, sound-engine settings and score credits. A mixer tempo change inside a bar
 takes effect at the start of that bar. Drum notes of a GPX file name a kit
 element and variation by number and the file holds no table for them, so their
 instrument is not known (reported as `drum instruments`); drum tracks of GP3 to
 GP5 carry the General MIDI number and are complete.
+
+GP4 and GP5 read the lyric lines of the selected track. GPX reads track and
+beat lyrics through the same GPIF adapter as GP7/8. GP3 has no lyric lines.
 
 ## MIDI export
 
@@ -59,7 +62,16 @@ up with the score in a DAW; a `linear` tempo change is written as a step to its
 target tempo at its bar (no intermediate ramp). Every other track carries its name, program change and channel. Note
 velocity follows the written dynamic and the accent, ghost, dead and palm-mute
 techniques; a tie destination extends the sounding note; all voices of a bar
-sound. The reader skips tempo events and leaves `tempo_map` empty.
+sound. Lyric syllables are UTF-8 lyric meta events (`FF 05`) at the beat onset
+on their own track, including during repeats. The reader skips lyric and tempo
+events and leaves `tempo_map` empty.
+
+## Lyrics in MusicXML and ASCII
+
+MusicXML reads and writes lyric text on notes, preserving beat positions and
+numeric verse order in the supported first-voice score-partwise subset.
+Compact ASCII tablature adds an aligned lyric row below the strings when the
+selected range contains first-voice lyrics.
 
 ## GP adapter coverage
 
@@ -70,10 +82,10 @@ adapters are feature-gated.
 | | |
 | --- | --- |
 | container | zip read and write, deterministic (fixed timestamp) |
-| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, notes, techniques |
+| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, notes, techniques, track and beat lyrics |
 | techniques | palm mute, dead, tapped, hammer-on/pull-off, let-ring, vibrato, slide (with flags), bend (with values), harmonics (with type and fret) |
 | write | the above, in the shapes the originating application emits; regenerated tracks follow [Guitar Pro compatibility](#guitar-pro-compatibility) |
-| **not yet** | stylesheets, extended properties, lyrics, chord diagrams, automations, older container versions |
+| **not yet** | stylesheets, extended properties, chord diagrams, automations, older container versions |
 
 Unknown GP container entries and unmodelled GPIF content are retained where the
 adapter can patch the edited model in place; structural edits fall back to

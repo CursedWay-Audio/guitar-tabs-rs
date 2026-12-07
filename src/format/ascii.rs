@@ -103,6 +103,25 @@ fn render_lines(doc: &Document, track: usize, start: usize, end: usize) -> Resul
             .map(Some)
             .collect::<Vec<_>>()
     };
+    let lyrics: std::collections::BTreeMap<_, _> = doc
+        .lyrics_by_beat(track)
+        .into_iter()
+        .filter(|((bar, voice, _), _)| *voice == 0 && (start..=end).contains(bar))
+        .filter_map(|((bar, _, beat), verses)| {
+            let text = verses
+                .into_iter()
+                .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join(" / ");
+            (!text.is_empty()).then_some(((bar, beat), text))
+        })
+        .collect();
+    let cell_width = |bar, beat| {
+        lyrics
+            .get(&(bar, beat))
+            .map_or(4, |text| 4.max(text.chars().count() + 1))
+    };
     let mut lines = vec![format!("{} [{}..={}]", track_data.name, start + 1, end + 1)];
     for string in strings {
         let label = match string {
@@ -120,7 +139,7 @@ fn render_lines(doc: &Document, track: usize, start: usize, end: usize) -> Resul
                         .unwrap_or(&[])
                 })
                 .unwrap_or(&[]);
-            for beat in beats {
+            for (beat_index, beat) in beats.iter().enumerate() {
                 let note = string.and_then(|number| note_at(&beat.notes, number));
                 let text = if string.is_none() {
                     if beat.notes.is_empty() {
@@ -131,7 +150,23 @@ fn render_lines(doc: &Document, track: usize, start: usize, end: usize) -> Resul
                 } else {
                     note_text(note)
                 };
-                line.push_str(&format!("{text:^4}"));
+                line.push_str(&format!(
+                    "{text:^width$}",
+                    width = cell_width(bar_index, beat_index)
+                ));
+            }
+            line.push('|');
+        }
+        lines.push(line);
+    }
+    if !lyrics.is_empty() {
+        let mut line = String::from("ly|");
+        for bar in start..=end {
+            if let Some(voice) = bar_for(doc, bar, track).and_then(|bar| bar.voices.first()) {
+                for beat in 0..voice.beats.len() {
+                    let text = lyrics.get(&(bar, beat)).map_or("", String::as_str);
+                    line.push_str(&format!("{text:^width$}", width = cell_width(bar, beat)));
+                }
             }
             line.push('|');
         }
@@ -141,6 +176,7 @@ fn render_lines(doc: &Document, track: usize, start: usize, end: usize) -> Resul
 }
 
 /// Renders one track and an inclusive master-bar range as ASCII tablature.
+/// Includes a lyric row when the range contains lyrics in the first voice.
 ///
 /// # Errors
 ///
@@ -164,7 +200,11 @@ pub fn render_compare(
 ) -> Result<String> {
     let left_lines = render_lines(doc, track, left.0, left.1)?;
     let right_lines = render_lines(doc, track, right.0, right.1)?;
-    let width = left_lines.iter().map(String::len).max().unwrap_or(0);
+    let width = left_lines
+        .iter()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
     let mut output = Vec::new();
     for index in 0..left_lines.len().max(right_lines.len()) {
         let left_line = left_lines.get(index).map(String::as_str).unwrap_or("");
@@ -173,3 +213,7 @@ pub fn render_compare(
     }
     Ok(output.join("\n"))
 }
+
+#[cfg(test)]
+#[path = "ascii_test.rs"]
+mod tests;

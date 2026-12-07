@@ -15,3 +15,13 @@ fn every_layout_starts_with_its_version_string() {
         assert!(bytes.len() > 31);
     }
 }
+
+#[test]
+fn the_lyrics_fixture_encodes_the_binary_layout() {
+    let mut song = Song::guitar(vec![vec![quarter(1, 0)]]);
+    song.lyrics = Some((2, vec![(3, "sky".into())]));
+    let bytes = write(&song, Format::Gp4);
+    assert!(bytes
+        .windows(15)
+        .any(|window| window == b"\x02\0\0\0\x03\0\0\0\x03\0\0\0sky"));
+}

@@ -142,8 +142,14 @@ pub(super) fn drum_articulation(
 }
 
 /// The whole `<Track>` element. `pitched_index` counts the pitched tracks
-/// before this one; `name` is already escaped; `metadata` is inserted as is.
-pub(super) fn track_xml(track: &Track, pitched_index: usize, name: &str, metadata: &str) -> String {
+/// before this one; name, metadata and lyrics are already XML.
+pub(super) fn track_xml(
+    track: &Track,
+    pitched_index: usize,
+    name: &str,
+    metadata: &str,
+    lyrics: &str,
+) -> String {
     let template = template(track);
     let percussion = is_percussion(track);
     let primary = track.midi_channel.unwrap_or(if percussion {
@@ -197,6 +203,7 @@ pub(super) fn track_xml(track: &Track, pitched_index: usize, name: &str, metadat
             "{{name}}" => out.push_str(name),
             "{{color}}" => out.push_str(&format!("{r} {g} {b}")),
             "{{metadata}}" => out.push_str(metadata),
+            "{{lyrics}}" => out.push_str(lyrics),
             "{{parameters}}" => out.push_str(&parameters.join(" ")),
             "{{flags}}" => out.push_str(&flags),
             "{{program}}" => {

@@ -26,6 +26,23 @@ Nothing in `model`, `inspect`, `edits` or `fixtures` names a file format, and
 CI proves it by building with `--no-default-features` and failing if a format
 library appears in the dependency graph.
 
+## Track lyrics
+
+`model::LyricLine` stores the original text and a zero-based starting master bar.
+Use `Document::with_lyric_lines(track_index, lines)` to create an edited copy.
+The starting bar can be the first bar of a marked section, and a track can
+have multiple lines. `Document::lyric_lines(track_index)` returns those lines.
+
+`Document::lyrics_by_beat(track_index)` resolves the text into syllables by
+splitting on hyphens and whitespace. It assigns them to successive sounding
+beats of the first voice, starting at the designated bar. Its keys are
+`(master_bar, voice, beat)` indices, all zero-based. Each entry holds lyrics
+in verse order, with an empty string for a skipped verse. Imported lyrics
+already assigned to a beat take precedence at that position.
+
+The native JSON representation includes lyrics when present. Slicing,
+appending and splicing sections carry the resolved lyrics with their beats.
+
 ## Why two traits
 
 `ReadFormat` and `WriteFormat` are separate because reading and writing are

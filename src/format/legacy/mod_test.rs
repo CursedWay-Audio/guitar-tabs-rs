@@ -428,3 +428,20 @@ fn key_signatures_name_their_tonic() {
     assert_eq!(key(3, true), Some((6, true)), "three sharps: F sharp minor");
     assert_eq!(key(8, false), None);
 }
+
+#[test]
+fn gp4_and_gp5_read_track_lyrics_with_one_based_measure_offsets() {
+    let mut song = Song::guitar(vec![
+        vec![quarter(1, 0)],
+        vec![quarter(1, 1), quarter(1, 2)],
+    ]);
+    song.lyrics = Some((1, vec![(2, "riv-er".into())]));
+    for format in NOT_GP3 {
+        let (doc, losses) = read_with_report(&write(&song, format)).unwrap();
+        assert_eq!(doc.lyric_lines(0)[0].start_bar, 1);
+        assert_eq!(doc.lyrics_by_beat(0)[&(1, 0, 0)], ["riv"]);
+        assert_eq!(doc.lyrics_by_beat(0)[&(1, 0, 1)], ["er"]);
+        assert!(!format!("{losses:?}").contains("lyrics"));
+    }
+    assert!(read(&song, Format::Gp3).lyric_lines(0).is_empty());
+}
