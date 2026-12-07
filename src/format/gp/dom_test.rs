@@ -52,3 +52,14 @@ fn entity_and_character_references_in_text_are_resolved() {
 fn an_unknown_entity_reference_is_an_error() {
     assert!(parse_xml("<GPIF><Title>a &nope; b</Title></GPIF>").is_err());
 }
+
+#[test]
+fn lyric_whitespace_is_significant_in_text_and_beat_lines() {
+    let root =
+        parse_xml("<GPIF><Lyrics><Line><Text>  </Text></Line><Line>  </Line></Lyrics></GPIF>")
+            .unwrap();
+    let lyrics = root.child("Lyrics").unwrap();
+    let lines: Vec<_> = lyrics.children_named("Line").collect();
+    assert_eq!(lines[0].child("Text").unwrap().text, "  ");
+    assert_eq!(lines[1].text, "  ");
+}

@@ -31,9 +31,9 @@ fn varint(mut value: u32) -> Vec<u8> {
     bytes.reverse();
     bytes
 }
-fn push_event(track: &mut Vec<u8>, delta: u32, status: u8, a: u8, b: u8) {
-    track.extend(varint(delta));
-    track.extend([status, a, b]);
+enum TrackEvent<'a> {
+    Note([u8; 3]),
+    Lyric(&'a str),
 }
 fn ticks(rhythm: Rhythm) -> u32 {
     let (n, d) = rhythm.as_fraction();
@@ -127,7 +127,8 @@ pub fn write(doc: &Document) -> Vec<u8> {
     output.extend(tempo);
     for (track_index, track) in doc.tracks.iter().enumerate() {
         let channel = track.midi_channel.unwrap_or(0).clamp(0, 15) as u8;
-        let mut absolute: Vec<(u32, u8, u8, u8)> = Vec::new();
+        let mut absolute = Vec::new();
+        let lyrics = doc.lyrics_by_beat(track_index);
         // Keyed by voice and pitch: a tie continues the note of its own voice only.
         let mut open_notes: BTreeMap<(usize, u8), usize> = BTreeMap::new();
         // Dynamic running at the end of the previous bar; marks apply to every voice from their position.
@@ -142,7 +143,15 @@ pub fn write(doc: &Document) -> Vec<u8> {
                 let bar_dynamics = bar_dynamics(bar, bar_start);
                 for (voice_index, voice) in bar.voices.iter().enumerate() {
                     cursor = bar_start;
-                    for beat in &voice.beats {
+                    for (beat_index, beat) in voice.beats.iter().enumerate() {
+                        if let Some(verses) = lyrics.get(&(master_index, voice_index, beat_index)) {
+                            absolute.extend(
+                                verses
+                                    .iter()
+                                    .filter(|text| !text.is_empty())
+                                    .map(|text| (cursor, TrackEvent::Lyric(text))),
+                            );
+                        }
                         let duration = ticks(beat.rhythm);
                         let base_velocity = bar_dynamics
                             .iter()
@@ -174,15 +183,15 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                     _ => {
                                         absolute.push((
                                             cursor,
-                                            0x90 | channel,
-                                            pitch,
-                                            note_velocity(base_velocity, &note.techniques),
+                                            TrackEvent::Note([
+                                                0x90 | channel,
+                                                pitch,
+                                                note_velocity(base_velocity, &note.techniques),
+                                            ]),
                                         ));
                                         absolute.push((
                                             cursor + duration,
-                                            0x80 | channel,
-                                            pitch,
-                                            0,
+                                            TrackEvent::Note([0x80 | channel, pitch, 0]),
                                         ));
                                         open_notes.insert((voice_index, pitch), absolute.len() - 1);
                                     }
@@ -199,7 +208,15 @@ pub fn write(doc: &Document) -> Vec<u8> {
                 }
             }
         }
-        absolute.sort_by_key(|(at, status, _, _)| (*at, *status & 0xf0));
+        absolute.sort_by_key(|(at, event)| {
+            (
+                *at,
+                match event {
+                    TrackEvent::Note([status, ..]) => status & 0xf0,
+                    TrackEvent::Lyric(_) => 0,
+                },
+            )
+        });
         let mut events = Vec::new();
         let name = track.name.as_bytes();
         events.extend([0, 0xff, 0x03]);
@@ -209,14 +226,16 @@ pub fn write(doc: &Document) -> Vec<u8> {
             events.extend([0, 0xc0 | channel, program as u8]);
         }
         let mut previous = 0;
-        for (at, status, pitch, velocity) in absolute {
-            push_event(
-                &mut events,
-                at.saturating_sub(previous),
-                status,
-                pitch,
-                velocity,
-            );
+        for (at, event) in absolute {
+            events.extend(varint(at.saturating_sub(previous)));
+            match event {
+                TrackEvent::Note(bytes) => events.extend(bytes),
+                TrackEvent::Lyric(text) => {
+                    events.extend([0xff, 0x05]);
+                    events.extend(varint(text.len() as u32));
+                    events.extend(text.as_bytes());
+                }
+            }
             previous = at;
         }
         events.extend([0, 0xff, 0x2f, 0]);
@@ -536,6 +555,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         bars: bar_values,
         tempo_map: Vec::new(),
         key: None,
+        lyrics: Default::default(),
         source: None,
     })
 }

@@ -29,6 +29,7 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
         baseline: payload.clone(),
         payload,
         entries,
+        lyrics: Default::default(),
     });
 
     crate::edits::remove_track(&mut doc, 4).unwrap();
@@ -63,4 +64,31 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
             .1,
         [0x42]
     );
+}
+
+#[test]
+fn a_lyric_edit_on_an_imported_score_rewrites_the_container() {
+    use crate::model::LyricLine;
+    let original = Gp::write(&crate::fixtures::power_chords()).unwrap();
+    let imported = Gp::read(&original).unwrap();
+    let lines = vec![
+        LyricLine {
+            start_bar: 0,
+            text: String::new(),
+        },
+        LyricLine {
+            start_bar: 1,
+            text: "  riv-er & sky\r\n© ]]> ".into(),
+        },
+    ];
+    let edited = imported.with_lyric_lines(0, lines.clone()).unwrap();
+    let saved = Gp::write(&edited).unwrap();
+    let restored = Gp::read(&saved).unwrap();
+    assert_eq!(restored.lyric_lines(0), lines);
+    assert_eq!(restored.lyrics_by_beat(0), edited.lyrics_by_beat(0));
+    assert_eq!(Gp::write(&restored).unwrap(), saved);
+    let cleared = restored.with_lyric_lines(0, Vec::new()).unwrap();
+    let restored = Gp::read(&Gp::write(&cleared).unwrap()).unwrap();
+    assert!(restored.lyric_lines(0).is_empty());
+    assert!(restored.lyrics_by_beat(0).is_empty());
 }

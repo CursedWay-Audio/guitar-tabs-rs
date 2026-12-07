@@ -154,6 +154,7 @@ fn assemble(
         bars,
         tempo_map: vec![],
         key: None,
+        lyrics: Default::default(),
         source: None,
     }
 }
@@ -565,3 +566,7 @@ pub fn all() -> Vec<(&'static str, Document)> {
         ("tempo_changes", tempo_changes()),
     ]
 }
+
+#[cfg(test)]
+#[path = "fixtures_test.rs"]
+mod tests;

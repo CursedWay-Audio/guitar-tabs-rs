@@ -92,6 +92,7 @@ fn one_bar_document() -> Document {
             linear: false,
         }],
         key: None,
+        lyrics: Default::default(),
         source: None,
     }
 }

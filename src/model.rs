@@ -294,6 +294,24 @@ pub struct GeneratorMetadata {
     pub settings: BTreeMap<String, String>,
 }
 
+/// One track lyric line, in Guitar Pro's bar-offset and text form.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct LyricLine {
+    /// Zero-based master bar at which syllable placement begins.
+    pub start_bar: usize,
+    /// Original text, with whitespace between words and hyphens between syllables.
+    pub text: String,
+}
+
+/// A lyric position as zero-based (master bar, voice, beat) indices within a track.
+pub type LyricBeat = (usize, usize, usize);
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub(crate) struct TrackLyrics {
+    pub lines: Vec<LyricLine>,
+    pub beats: Vec<(LyricBeat, Vec<String>)>,
+}
+
 /// A tempo change effective at the beginning of a master bar.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub struct TempoChange {
@@ -339,6 +357,9 @@ pub struct Document {
     pub tempo_map: Vec<TempoChange>,
     /// Initial key signature, when present in the source.
     pub key: Option<KeySignature>,
+    // Track IDs keep lyrics attached through track reordering.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) lyrics: BTreeMap<u32, TrackLyrics>,
     /// Retained source representation for adapters that can patch in place.
     #[doc(hidden)]
     #[serde(skip)]
@@ -352,9 +373,100 @@ pub(crate) struct SourceState {
     pub payload: String,
     pub baseline: String,
     pub entries: Vec<(String, Vec<u8>)>,
+    pub lyrics: BTreeMap<u32, TrackLyrics>,
 }
 
 impl Document {
+    /// Returns the original lyric lines for a track index, in verse order.
+    pub fn lyric_lines(&self, track: usize) -> &[LyricLine] {
+        self.tracks
+            .get(track)
+            .and_then(|part| self.lyrics.get(&part.id))
+            .map_or(&[], |lyrics| &lyrics.lines)
+    }
+
+    /// Returns a new document with the track's lyrics replaced by these lines.
+    /// An empty list clears the track's lyrics.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::edits::EditError::InvalidRange`] if the track index is out of range.
+    pub fn with_lyric_lines(
+        &self,
+        track: usize,
+        lines: Vec<LyricLine>,
+    ) -> Result<Self, crate::edits::EditError> {
+        let id = self
+            .tracks
+            .get(track)
+            .ok_or_else(|| crate::edits::EditError::InvalidRange("track index".into()))?
+            .id;
+        let mut out = self.clone();
+        out.lyrics.remove(&id);
+        if !lines.is_empty() {
+            out.lyrics.insert(
+                id,
+                TrackLyrics {
+                    lines,
+                    beats: Vec::new(),
+                },
+            );
+        }
+        Ok(out)
+    }
+
+    /// Resolves a track's lyrics in score order, keyed by bar, voice and beat.
+    ///
+    /// Line text is split at hyphens and whitespace and applied to sounding
+    /// beats of the first voice, starting at the line's bar. Imported explicit
+    /// beat lyrics take precedence at their positions. Entries retain verse
+    /// order, with empty strings for skipped verses.
+    pub fn lyrics_by_beat(&self, track: usize) -> BTreeMap<LyricBeat, Vec<&str>> {
+        let Some(lyrics) = self
+            .tracks
+            .get(track)
+            .and_then(|part| self.lyrics.get(&part.id))
+        else {
+            return BTreeMap::new();
+        };
+        let mut resolved = BTreeMap::<_, Vec<_>>::new();
+        if !lyrics.lines.is_empty() {
+            let bars: BTreeMap<_, _> = self.bars.iter().map(|bar| (bar.id, bar)).collect();
+            for (verse, line) in lyrics.lines.iter().enumerate() {
+                let syllables = line
+                    .text
+                    .split(|ch: char| ch == '-' || ch.is_whitespace())
+                    .filter(|text| !text.is_empty());
+                let beats = self
+                    .master_bars
+                    .iter()
+                    .enumerate()
+                    .skip(line.start_bar)
+                    .filter_map(|(index, master)| {
+                        let id = u32::try_from(*master.bar_ids.get(track)?).ok()?;
+                        Some((index, bars.get(&id)?.voices.first()?))
+                    })
+                    .flat_map(|(bar, voice)| {
+                        voice
+                            .beats
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, beat)| !beat.notes.is_empty())
+                            .map(move |(beat, _)| (bar, 0, beat))
+                    });
+                for (syllable, position) in syllables.zip(beats) {
+                    let verses = resolved.entry(position).or_default();
+                    verses.resize(verse + 1, "");
+                    verses[verse] = syllable;
+                }
+            }
+        }
+        for (position, verses) in &lyrics.beats {
+            resolved.insert(*position, verses.iter().map(String::as_str).collect());
+        }
+        resolved
+    }
+
     /// Total sounding notes across every track.
     pub fn note_count(&self) -> usize {
         self.bars

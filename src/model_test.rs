@@ -33,3 +33,35 @@ fn string_zero_is_the_lowest_string() {
     assert_eq!(open_pitch(&tuning, 0), Some(40));
     assert_eq!(open_pitch(&tuning, 5), Some(64));
 }
+
+#[test]
+fn lyric_lines_resolve_by_track_bar_and_sounding_beat() {
+    let mut doc = crate::fixtures::power_chords();
+    let id = doc.master_bars[1].bar_ids[0] as u32;
+    let bar = doc.bars.iter_mut().find(|bar| bar.id == id).unwrap();
+    let mut rest = bar.voices[0].beats[0].clone();
+    rest.notes.clear();
+    bar.voices[0].beats.insert(0, rest);
+
+    let edited = doc
+        .with_lyric_lines(
+            0,
+            vec![
+                LyricLine {
+                    start_bar: 1,
+                    text: "riv-er  sky".into(),
+                },
+                LyricLine {
+                    start_bar: 1,
+                    text: "one".into(),
+                },
+            ],
+        )
+        .unwrap();
+    assert!(doc.lyric_lines(0).is_empty());
+    let resolved = edited.lyrics_by_beat(0);
+    assert_eq!(resolved[&(1, 0, 1)], ["riv", "one"]);
+    assert_eq!(resolved[&(1, 0, 2)], ["er"]);
+    assert!(!resolved.contains_key(&(1, 0, 0)));
+    assert!(edited.lyrics_by_beat(99).is_empty());
+}

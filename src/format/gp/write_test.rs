@@ -223,3 +223,15 @@ fn a_bar_reference_past_the_last_track_does_not_panic() {
     let payload = write(&doc);
     assert!(payload.contains("<GPIF>"));
 }
+
+#[test]
+fn regenerated_payload_keeps_track_lyric_text_and_offset() {
+    let payload = write(&crate::fixtures::power_chords()).replacen(
+        "<Line><Text><![CDATA[]]></Text><Offset>0</Offset></Line>",
+        "<Line><Text><![CDATA[  riv-er & sky\n]]></Text><Offset>1</Offset></Line>",
+        1,
+    );
+    let doc = parse(&payload).unwrap();
+    let regenerated = write(&doc);
+    assert!(regenerated.contains("<Text><![CDATA[  riv-er & sky\n]]></Text><Offset>1</Offset>"));
+}

@@ -4,6 +4,7 @@
 use super::cursor::Cursor;
 use super::Losses;
 use crate::error::{Error, Result};
+use crate::model::LyricLine;
 
 /// A file version, as `(major, minor)` from the text `v5.10` -> `(5, 10)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -55,6 +56,7 @@ pub(crate) struct Song {
     pub directions: Vec<(usize, &'static str)>,
     pub measure_count: usize,
     pub track_count: usize,
+    pub lyrics: Option<(usize, Vec<LyricLine>)>,
 }
 
 const DIRECTIONS: [&str; 19] = [
@@ -125,15 +127,20 @@ fn read_channels(c: &mut Cursor) -> Result<Vec<Channel>> {
         .collect()
 }
 
-fn read_lyrics(c: &mut Cursor, lost: &mut Losses) -> Result<()> {
-    c.skip(4)?; // the track the lyrics belong to
+fn read_lyrics(c: &mut Cursor) -> Result<Option<(usize, Vec<LyricLine>)>> {
+    let track = c.i32()?;
+    let mut lines = Vec::with_capacity(5);
     for _ in 0..5 {
-        c.skip(4)?; // starting bar
-        if !c.int_string()?.is_empty() {
-            lost.add("lyrics");
-        }
+        let start = c.i32()?;
+        lines.push(LyricLine {
+            start_bar: usize::try_from(start.saturating_sub(1)).unwrap_or_default(),
+            text: c.int_string()?,
+        });
     }
-    Ok(())
+    Ok(usize::try_from(track.saturating_sub(1))
+        .ok()
+        .filter(|_| lines.iter().any(|line| !line.text.is_empty()))
+        .map(|track| (track, lines)))
 }
 
 /// Reads everything before the measure headers.
@@ -148,13 +155,13 @@ pub(crate) fn read_song(c: &mut Cursor, v: Version, lost: &mut Losses) -> Result
         }
         4 => {
             c.skip(1)?; // triplet feel
-            read_lyrics(c, lost)?;
+            song.lyrics = read_lyrics(c)?;
             song.tempo = c.i32()?;
             song.key = c.i32()?;
             c.skip(1)?; // octave
         }
         _ => {
-            read_lyrics(c, lost)?;
+            song.lyrics = read_lyrics(c)?;
             if v.minor > 0 {
                 c.skip(4 + 4 + 11)?; // master volume, reverb, equaliser
             }
@@ -185,6 +192,14 @@ pub(crate) fn read_song(c: &mut Cursor, v: Version, lost: &mut Losses) -> Result
     }
     song.measure_count = c.count("measure")?;
     song.track_count = c.count("track")?;
+    if song
+        .lyrics
+        .as_ref()
+        .is_some_and(|(track, _)| *track >= song.track_count)
+    {
+        song.lyrics = None;
+        lost.add("lyrics with an invalid track reference");
+    }
     Ok(song)
 }
 

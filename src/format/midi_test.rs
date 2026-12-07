@@ -217,3 +217,59 @@ fn try_write_rejects_a_meter_with_a_zero_denominator() {
     source.master_bars[0].time.1 = 0;
     assert!(try_write(&source).is_err());
 }
+
+#[test]
+fn lyric_meta_events_have_the_track_and_beat_timestamp() {
+    let doc = crate::fixtures::power_chords()
+        .with_lyric_lines(
+            0,
+            vec![crate::model::LyricLine {
+                start_bar: 1,
+                text: "riv-er".into(),
+            }],
+        )
+        .unwrap();
+    let bytes = write(&doc);
+    let mut chunk = 14;
+    let conductor_len = u32::from_be_bytes(bytes[chunk + 4..chunk + 8].try_into().unwrap());
+    chunk += 8 + conductor_len as usize;
+    let length = u32::from_be_bytes(bytes[chunk + 4..chunk + 8].try_into().unwrap());
+    let events = &bytes[chunk + 8..chunk + 8 + length as usize];
+    let mut cursor = 0;
+    let mut tick = 0;
+    let mut lyrics = Vec::new();
+    while cursor < events.len() {
+        tick += read_var(events, &mut cursor).unwrap();
+        let status = events[cursor];
+        cursor += 1;
+        match status {
+            0xff => {
+                let kind = events[cursor];
+                cursor += 1;
+                let size = read_var(events, &mut cursor).unwrap() as usize;
+                if kind == 5 {
+                    lyrics.push((tick, &events[cursor..cursor + size]));
+                }
+                cursor += size;
+            }
+            0xc0..=0xcf => cursor += 1,
+            _ => cursor += 2,
+        }
+    }
+    let bar = doc.master_bars[0].bar_ids[0] as u32;
+    let opening = doc.bars.iter().find(|b| b.id == bar).unwrap();
+    let start: u32 = opening.voices[0]
+        .beats
+        .iter()
+        .map(|beat| ticks(beat.rhythm))
+        .sum();
+    let bar = doc.master_bars[1].bar_ids[0] as u32;
+    let first = &doc.bars.iter().find(|b| b.id == bar).unwrap().voices[0].beats[0];
+    assert_eq!(
+        lyrics,
+        [
+            (start, &b"riv"[..]),
+            (start + ticks(first.rhythm), &b"er"[..])
+        ]
+    );
+}

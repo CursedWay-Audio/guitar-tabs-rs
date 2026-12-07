@@ -173,3 +173,12 @@ fn drum_notes_without_an_instrument_are_reported() {
     let (_, none) = Gpx::read_with_report(&bcfs(&[("score.gpif", GP6_SCORE.as_bytes())])).unwrap();
     assert!(none.is_empty());
 }
+
+#[test]
+fn reads_gp6_lyrics_via_the_shared_gpif_model() {
+    let score = GP6_SCORE.replace("</Track>",
+        "<Lyrics dispatched=\"false\"><Line><Text>sky</Text><Offset>0</Offset></Line></Lyrics></Track>");
+    let doc = Gpx::read(&bcfs(&[("score.gpif", score.as_bytes())])).unwrap();
+    assert_eq!(doc.lyric_lines(0)[0].text, "sky");
+    assert_eq!(doc.lyrics_by_beat(0)[&(0, 0, 0)], ["sky"]);
+}

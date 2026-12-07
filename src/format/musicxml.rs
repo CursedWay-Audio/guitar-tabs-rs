@@ -10,7 +10,8 @@ use crate::error::{Error, Result};
 use crate::format::ReadFormat;
 use crate::format::WriteFormat;
 use crate::model::{
-    Bar, Beat, Document, KeySignature, MasterBar, Note, NoteValue, Rhythm, Track, Voice,
+    Bar, Beat, Document, KeySignature, MasterBar, Note, NoteValue, Rhythm, Track, TrackLyrics,
+    Voice,
 };
 
 /// MusicXML export adapter.
@@ -45,6 +46,7 @@ pub fn write(doc: &Document) -> String {
     }
     xml.push_str("</part-list>");
     for (track_index, _track) in doc.tracks.iter().enumerate() {
+        let lyrics = doc.lyrics_by_beat(track_index);
         xml.push_str(&format!("<part id=\"P{}\">", track_index + 1));
         for (bar_index, master) in doc.master_bars.iter().enumerate() {
             xml.push_str(&format!("<measure number=\"{}\">", bar_index + 1));
@@ -54,11 +56,15 @@ pub fn write(doc: &Document) -> String {
             let id = master.bar_ids.get(track_index).copied().unwrap_or(-1);
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == id as u32) {
                 if let Some(voice) = bar.voices.first() {
-                    for beat in &voice.beats {
+                    for (beat_index, beat) in voice.beats.iter().enumerate() {
                         let (n, d) = beat.rhythm.as_fraction();
                         let duration = n.saturating_mul(1920) / d;
                         if beat.notes.is_empty() {
-                            xml.push_str(&format!("<note><rest/><duration>{duration}</duration><voice>1</voice></note>"));
+                            xml.push_str(&format!(
+                                "<note><rest/><duration>{duration}</duration><voice>1</voice>"
+                            ));
+                            write_lyrics(&mut xml, lyrics.get(&(bar_index, 0, beat_index)));
+                            xml.push_str("</note>");
                         } else {
                             for (chord, note) in beat.notes.iter().enumerate() {
                                 xml.push_str("<note>");
@@ -74,14 +80,18 @@ pub fn write(doc: &Document) -> String {
                                 } else {
                                     xml.push_str("<rest/>");
                                 }
+                                xml.push_str(&format!(
+                                    "<duration>{duration}</duration><voice>1</voice>"
+                                ));
                                 if let (Some(string), Some(fret)) = (note.string, note.fret) {
                                     xml.push_str(&format!(
                                         "<notations><technical><string>{string}</string><fret>{fret}</fret></technical></notations>"
                                     ));
                                 }
-                                xml.push_str(&format!(
-                                    "<duration>{duration}</duration><voice>1</voice></note>"
-                                ));
+                                if chord == 0 {
+                                    write_lyrics(&mut xml, lyrics.get(&(bar_index, 0, beat_index)));
+                                }
+                                xml.push_str("</note>");
                             }
                         }
                     }
@@ -93,6 +103,18 @@ pub fn write(doc: &Document) -> String {
     }
     xml.push_str("</score-partwise>");
     xml
+}
+
+fn write_lyrics(xml: &mut String, verses: Option<&Vec<&str>>) {
+    for (verse, text) in verses.into_iter().flatten().enumerate() {
+        if !text.is_empty() {
+            xml.push_str(&format!(
+                "<lyric number=\"{}\"><text>{}</text></lyric>",
+                verse + 1,
+                escape(text)
+            ));
+        }
+    }
 }
 
 fn escape(value: &str) -> String {
@@ -135,6 +157,7 @@ struct XmlNote {
     string: Option<u32>,
     fret: Option<i32>,
     rest: bool,
+    lyrics: Vec<(usize, String)>,
 }
 
 /// Imports the common score-partwise subset emitted by [`MusicXml::write`].
@@ -158,12 +181,13 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     let mut buf = Vec::new();
     let mut names = Vec::new();
     let mut parts: Vec<Vec<Bar>> = Vec::new();
+    let mut part_lyrics = Vec::<TrackLyrics>::new();
     let mut current_part = None;
     let mut current_bar = None;
     let mut current_note: Option<XmlNote> = None;
     let mut current_duration = 480;
     let mut current_chord = false;
-    let mut tag = String::new();
+    let mut current_verse = None;
     let mut next_id = 0u32;
     let mut time = (4, 4);
     let mut divisions = 480u32;
@@ -178,12 +202,12 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             .map_err(|e| Error::format("musicxml", e))?
         {
             Event::Start(event) => {
-                tag = event.name().as_ref().to_string();
                 text.clear();
-                match tag.as_str() {
+                match event.name().as_ref() {
                     "part" => {
                         current_part = Some(parts.len());
                         parts.push(Vec::new());
+                        part_lyrics.push(TrackLyrics::default());
                     }
                     "measure" => {
                         current_bar = Some(Bar {
@@ -201,26 +225,43 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                         current_duration = 480;
                         current_chord = false;
                     }
+                    "lyric" => {
+                        current_verse = Some(
+                            event
+                                .try_get_attribute("number")
+                                .map_err(|e| Error::format("musicxml", e))?
+                                .and_then(|attr| attr.value.parse::<u8>().ok())
+                                .unwrap_or(1)
+                                .saturating_sub(1) as usize,
+                        );
+                    }
                     _ => {}
                 }
             }
             Event::Empty(event) => match event.name().as_ref() {
                 "rest" => {
-                    current_note = Some(XmlNote {
-                        rest: true,
-                        ..Default::default()
-                    });
+                    if let Some(note) = current_note.as_mut() {
+                        note.rest = true;
+                    }
                 }
                 "chord" => current_chord = true,
                 _ => {}
             },
             Event::Text(t) => text.push_str(&t.xml10_content()),
+            Event::CData(t) => text.push_str(&t.xml10_content()),
             Event::GeneralRef(r) => text.push_str(&resolve_reference(&r)?),
             Event::End(event) => {
-                let value = text.trim().to_string();
-                text.clear();
+                let ended = event.name().as_ref().to_string();
+                if ended == "text" {
+                    if let (Some(verse), Some(note)) = (current_verse, current_note.as_mut()) {
+                        note.lyrics.push((verse, std::mem::take(&mut text)));
+                    }
+                } else if ended == "lyric" {
+                    current_verse = None;
+                }
+                let value = std::mem::take(&mut text).trim().to_string();
                 if !value.is_empty() {
-                    match tag.as_str() {
+                    match ended.as_str() {
                         "part-name" => names.push(value),
                         "beats" => time.0 = value.parse().unwrap_or(4),
                         "beat-type" => time.1 = value.parse().unwrap_or(4),
@@ -280,10 +321,30 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                         _ => {}
                     }
                 }
-                let ended = event.name().as_ref().to_string();
                 if ended == "note" {
                     if let Some(note) = current_note.take() {
                         if let Some(bar) = current_bar.as_mut() {
+                            if let Some(part) = current_part.filter(|_| !note.lyrics.is_empty()) {
+                                let position = (
+                                    parts[part].len(),
+                                    0,
+                                    bar.voices[0]
+                                        .beats
+                                        .len()
+                                        .saturating_sub(usize::from(current_chord)),
+                                );
+                                let entries = &mut part_lyrics[part].beats;
+                                if entries.last().map(|(last, _)| *last) != Some(position) {
+                                    entries.push((position, Vec::new()));
+                                }
+                                let verses = &mut entries.last_mut().expect("beat lyrics entry").1;
+                                for (verse, text) in note.lyrics {
+                                    if verses.len() <= verse {
+                                        verses.resize(verse + 1, String::new());
+                                    }
+                                    verses[verse].push_str(&text);
+                                }
+                            }
                             let beat = Beat {
                                 id: next_id,
                                 rhythm: rhythm_from_ticks(current_duration),
@@ -318,7 +379,6 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                         parts[part].push(bar);
                     }
                 }
-                tag.clear();
             }
             Event::Eof => break,
             _ => {}
@@ -378,6 +438,12 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             tonic: tonic_from_fifths(fifths),
             minor: key_minor,
         }),
+        lyrics: part_lyrics
+            .into_iter()
+            .enumerate()
+            .filter(|(_, lyrics)| !lyrics.beats.is_empty())
+            .map(|(track, lyrics)| (track as u32, lyrics))
+            .collect(),
         source: None,
     })
 }

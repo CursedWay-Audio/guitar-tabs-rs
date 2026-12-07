@@ -117,12 +117,11 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
     loop {
         let event = reader.read_event().map_err(|e| Error::format("gp", e))?;
         if !matches!(event, Event::Text(_) | Event::GeneralRef(_)) && !pending.is_empty() {
-            if !pending.trim().is_empty() {
-                stack
-                    .last_mut()
-                    .ok_or_else(|| Error::Malformed("XML stack underflow".into()))?
-                    .text
-                    .push_str(&pending);
+            let current = stack
+                .last_mut()
+                .ok_or_else(|| Error::Malformed("XML stack underflow".into()))?;
+            if !pending.trim().is_empty() || matches!(current.name.as_str(), "Text" | "Line") {
+                current.text.push_str(&pending);
             }
             pending.clear();
         }
