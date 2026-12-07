@@ -40,8 +40,8 @@ use crate::generation::arrangement;
 #[cfg(feature = "arrangement")]
 pub use crate::generation::arrangement::{
     apply_seeded_variation, check_join, compose_plan, compose_song, fingerprint_bar,
-    score_compatibility, segment_motifs, ArrangementError, ArrangementPlan, Compatibility,
-    EnergyTexture, JoinReport, Motif, MotifFingerprint, SectionRequest,
+    motif_for_range, score_compatibility, segment_motifs, ArrangementError, ArrangementPlan,
+    Compatibility, EnergyTexture, JoinReport, Motif, MotifFingerprint, SectionRequest,
 };
 #[cfg(feature = "arrangement")]
 pub use crate::generation::arrangement_dynamics::{

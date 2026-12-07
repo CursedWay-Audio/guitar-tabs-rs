@@ -161,6 +161,36 @@ pub fn segment_motifs(
     Ok(motifs)
 }
 
+/// Builds the motif for a caller-chosen inclusive bar range, fingerprinted as
+/// [`segment_motifs`] fingerprints the regions it finds.
+///
+/// Use it when the caller, not the segmenter, decides where a riff starts and
+/// ends, and pass the result to [`compose_song`] or [`compose_plan`].
+///
+/// # Errors
+///
+/// Returns [`ArrangementError::InvalidInput`] if the range is reversed or ends past the score,
+/// and any error from [`fingerprint_bar`] if a bar in it cannot be fingerprinted.
+pub fn motif_for_range(
+    doc: &Document,
+    start_bar: usize,
+    end_bar: usize,
+) -> Result<Motif, ArrangementError> {
+    if start_bar > end_bar || end_bar >= doc.master_bars.len() {
+        return Err(ArrangementError::InvalidInput(format!(
+            "motif range {start_bar}..={end_bar} is outside the score"
+        )));
+    }
+    let parts = (start_bar..=end_bar)
+        .map(|index| fingerprint_bar(doc, index))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Motif {
+        start_bar,
+        end_bar,
+        fingerprint: combine_fingerprints(&parts),
+    })
+}
+
 /// Scores how well two fingerprints fit together.
 pub fn score_compatibility(left: &MotifFingerprint, right: &MotifFingerprint) -> Compatibility {
     let rhythm = nested_similarity(&left.rhythms, &right.rhythms);
