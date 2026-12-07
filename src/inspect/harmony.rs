@@ -9,6 +9,7 @@ use crate::model::{Document, KeySignature};
 
 #[path = "harmony/chord.rs"]
 mod chord;
+pub use chord::roman_numeral;
 use chord::*;
 
 #[path = "harmony/friction.rs"]
@@ -67,6 +68,33 @@ impl MusicalMode {
             *class = (*class + i32::from(tonic)).rem_euclid(12);
         }
         classes
+    }
+
+    /// Moves `midi` by `steps` degrees of this mode rooted on `tonic`; positive
+    /// steps move up and seven steps are an octave.
+    ///
+    /// A note outside the mode is read as the scale degree below it plus an
+    /// alteration, and the alteration is kept on the target degree.
+    ///
+    /// ```
+    /// use guitar_tabs::inspect::MusicalMode;
+    ///
+    /// // In E Phrygian, F a third up is A.
+    /// assert_eq!(MusicalMode::Phrygian.diatonic_step(4, 65, 2), 69);
+    /// // In C major, B a third up is D in the next octave.
+    /// assert_eq!(MusicalMode::Major.diatonic_step(0, 71, 2), 74);
+    /// ```
+    pub fn diatonic_step(self, tonic: i8, midi: i32, steps: i32) -> i32 {
+        let scale = self.intervals();
+        let relative = (midi - i32::from(tonic)).rem_euclid(12);
+        let degree = scale
+            .iter()
+            .rposition(|step| *step <= relative)
+            .unwrap_or(0);
+        let alteration = relative - scale[degree];
+        let target = i32::try_from(degree).unwrap_or(0) + steps;
+        let index = usize::try_from(target.rem_euclid(7)).unwrap_or(0);
+        midi - relative + target.div_euclid(7) * 12 + scale[index] + alteration
     }
 
     /// Whether a key signature for this mode is written as minor.

@@ -496,22 +496,12 @@ fn target_pitch(midi: i32, harmony: HarmonyType, key: Option<KeySignature>) -> i
                 tonic: 0,
                 minor: false,
             });
-            let scale = if key.minor {
-                [0, 2, 3, 5, 7, 8, 10]
+            let mode = if key.minor {
+                inspect::MusicalMode::NaturalMinor
             } else {
-                [0, 2, 4, 5, 7, 9, 11]
+                inspect::MusicalMode::Major
             };
-            let relative = (midi - i32::from(key.tonic)).rem_euclid(12);
-            let degree = scale
-                .iter()
-                .rposition(|step| *step <= relative)
-                .unwrap_or(0);
-            let alteration = relative - scale[degree];
-            let target_degree = i32::try_from(degree).unwrap_or(0) + steps;
-            let octave = target_degree.div_euclid(7);
-            let target_index = usize::try_from(target_degree.rem_euclid(7)).unwrap_or(0);
-            let tonic_octave = midi - relative;
-            tonic_octave + octave * 12 + scale[target_index] + alteration
+            mode.diatonic_step(key.tonic, midi, steps)
         }
     }
 }

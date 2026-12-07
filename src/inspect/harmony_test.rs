@@ -218,3 +218,38 @@ fn progression_is_grouped_inside_section_boundaries() {
         .iter()
         .all(|section| section.start_bar <= section.end_bar));
 }
+
+#[test]
+fn diatonic_step_moves_by_degrees_of_the_mode() {
+    // E Phrygian: F a third up is A, not the natural-minor G#.
+    assert_eq!(MusicalMode::Phrygian.diatonic_step(4, 65, 2), 69);
+    assert_eq!(MusicalMode::NaturalMinor.diatonic_step(4, 67, 2), 71);
+    // C major: B a third up is D in the next octave.
+    assert_eq!(MusicalMode::Major.diatonic_step(0, 71, 2), 74);
+    // Downward: E minor B a third down is G; E a fourth down is B below.
+    assert_eq!(MusicalMode::NaturalMinor.diatonic_step(4, 71, -2), 67);
+    assert_eq!(MusicalMode::NaturalMinor.diatonic_step(4, 64, -3), 59);
+    // Seven steps is an octave in every mode.
+    assert_eq!(MusicalMode::Dorian.diatonic_step(2, 50, 7), 62);
+    assert_eq!(MusicalMode::Locrian.diatonic_step(11, 59, -7), 47);
+    // A note outside the mode keeps its alteration: C# in C major a third up is E#.
+    assert_eq!(MusicalMode::Major.diatonic_step(0, 61, 2), 65);
+    // Zero steps changes nothing.
+    assert_eq!(MusicalMode::PhrygianDominant.diatonic_step(4, 68, 0), 68);
+}
+
+#[test]
+fn roman_numerals_name_triads_in_the_mode() {
+    assert_eq!(
+        roman_numeral(5, ChordQuality::Major, 4, MusicalMode::Phrygian),
+        "II"
+    );
+    assert_eq!(
+        roman_numeral(11, ChordQuality::Diminished, 0, MusicalMode::Major),
+        "vii°"
+    );
+    assert_eq!(
+        roman_numeral(7, ChordQuality::Major, 4, MusicalMode::NaturalMinor),
+        "III"
+    );
+}
