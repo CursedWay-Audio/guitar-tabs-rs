@@ -11,9 +11,9 @@ pub mod observation;
 pub mod status;
 pub use harmony::{
     analyze_bar_chords, analyze_bar_chords_in_key, analyze_section_harmony, determine_key,
-    frictions_between, progression_for_sections, safe_roots_for_bar, section_harmony, BarChord,
-    ChordQuality, ChordRange, FrictionAnalysis, FrictionEvent, HarmonySectionRange, KeyEstimate,
-    MusicalMode, SectionChordProgression, SectionHarmony,
+    frictions_between, progression_for_sections, roman_numeral, safe_roots_for_bar,
+    section_harmony, BarChord, ChordQuality, ChordRange, FrictionAnalysis, FrictionEvent,
+    HarmonySectionRange, KeyEstimate, MusicalMode, SectionChordProgression, SectionHarmony,
 };
 pub use status::{
     capability_report, rhythm_analysis, song_status, CapabilityReport, RhythmAnalysis, SongStatus,

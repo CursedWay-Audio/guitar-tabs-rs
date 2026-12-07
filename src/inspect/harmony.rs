@@ -9,6 +9,7 @@ use crate::model::{Document, KeySignature};
 
 #[path = "harmony/chord.rs"]
 mod chord;
+pub use chord::roman_numeral;
 use chord::*;
 
 #[path = "harmony/friction.rs"]

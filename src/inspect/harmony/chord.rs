@@ -85,12 +85,18 @@ pub(super) fn is_scale_root(root: i32, tonic: i8, mode: MusicalMode) -> bool {
         .contains(&((root - i32::from(tonic)).rem_euclid(12)))
 }
 
-pub(super) fn roman_numeral(
-    root: i32,
-    quality: ChordQuality,
-    tonic: i8,
-    mode: MusicalMode,
-) -> String {
+/// Names a triad by its Roman-numeral degree in a key and mode: upper case for
+/// major, lower case for minor, `°` for diminished, `+` for augmented, and `b`
+/// or `#` for a root a semitone off the scale. A root two semitones off any
+/// degree is `?`.
+///
+/// ```
+/// use guitar_tabs::inspect::{roman_numeral, ChordQuality, MusicalMode};
+///
+/// assert_eq!(roman_numeral(5, ChordQuality::Major, 4, MusicalMode::Phrygian), "II");
+/// assert_eq!(roman_numeral(4, ChordQuality::Minor, 4, MusicalMode::NaturalMinor), "i");
+/// ```
+pub fn roman_numeral(root: i32, quality: ChordQuality, tonic: i8, mode: MusicalMode) -> String {
     let degree = mode
         .intervals()
         .iter()

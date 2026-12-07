@@ -237,3 +237,19 @@ fn diatonic_step_moves_by_degrees_of_the_mode() {
     // Zero steps changes nothing.
     assert_eq!(MusicalMode::PhrygianDominant.diatonic_step(4, 68, 0), 68);
 }
+
+#[test]
+fn roman_numerals_name_triads_in_the_mode() {
+    assert_eq!(
+        roman_numeral(5, ChordQuality::Major, 4, MusicalMode::Phrygian),
+        "II"
+    );
+    assert_eq!(
+        roman_numeral(11, ChordQuality::Diminished, 0, MusicalMode::Major),
+        "vii°"
+    );
+    assert_eq!(
+        roman_numeral(10, ChordQuality::Major, 0, MusicalMode::Major),
+        "bVII"
+    );
+}
