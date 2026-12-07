@@ -287,3 +287,25 @@ fn overfull_bar_error_uses_one_based_bar_numbers_and_names_source_bar() {
         "bar 50 on track 8, voice 0 exceeds its meter (source bar 50)"
     );
 }
+
+#[test]
+fn motif_for_range_fingerprints_the_range_as_segmentation_does() {
+    let source = crate::fixtures::repeated_frets();
+    let found = segment_motifs(&source, 16, 0.0).unwrap();
+    let first = &found[0];
+    let chosen = motif_for_range(&source, first.start_bar, first.end_bar).unwrap();
+    assert_eq!(
+        &chosen, first,
+        "a caller-chosen range matches the motif segmentation finds for it"
+    );
+    let single = motif_for_range(&source, 0, 0).unwrap();
+    assert_eq!(single.fingerprint, fingerprint_bar(&source, 0).unwrap());
+}
+
+#[test]
+fn motif_for_range_rejects_reversed_and_out_of_score_ranges() {
+    let source = crate::fixtures::repeated_frets();
+    let bars = source.master_bars.len();
+    assert!(motif_for_range(&source, 1, 0).is_err());
+    assert!(motif_for_range(&source, 0, bars).is_err());
+}
