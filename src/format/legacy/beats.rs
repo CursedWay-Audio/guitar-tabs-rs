@@ -218,7 +218,7 @@ impl Reader<'_, '_> {
                 12 => Some((12, 8)),
                 13 => Some((13, 8)),
                 _ => {
-                    self.lost.add("tuplets other than 3 and 5 to 13");
+                    self.lost.add("tuplets other than 3, 5, 6, 7 and 9 to 13");
                     None
                 }
             }
