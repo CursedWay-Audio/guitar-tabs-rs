@@ -4,6 +4,19 @@ All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
 
+## v0.6.0 - 2026-12-07
+
+### Bug Fixes
+- Default regenerated scores to 150% zoom (#102) (7d48b2b)
+- Reconcile part configuration after track edits (#100) (61dcf64)
+- Spell harmonic kinds in an <HType> child (#104) (cd0b4f0)
+- Do not panic on a bar reference past the last track (#106) (db452eb)
+- Serde_json 1.0.157 for RUSTSEC-2026-0649 and -0650 (#111) (1f36ea9)
+
+
+### Features
+- Read GP3, GP4, GP5 and GPX files (#108) (6aa5f66)
+
 ## v0.5.2 - 2026-12-06
 
 ### Bug Fixes
