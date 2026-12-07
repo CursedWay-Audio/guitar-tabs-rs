@@ -27,6 +27,8 @@ generation and assessment modules. Everything else is opt-in:
 | feature | adds | default |
 | --- | --- | :-: |
 | `gp` | GP7/8 read and write | yes |
+| `gp3`, `gp4`, `gp5` | legacy Guitar Pro files, read only | yes |
+| `gpx` | Guitar Pro 6 files, read only (needs `gp`) | yes |
 | `ascii`, `html`, `pdf` | renderers | yes |
 | `json` | versioned native JSON document format | yes |
 | `drums`, `rhythm`, `harmony`, `riffs`, `arrangement`, `assessment` | generation and assessment | yes |

@@ -7,6 +7,8 @@ a score rather than a container for one.
 | adapter | reads | writes | round-trips | feature |
 | --- | :-: | :-: | :-: | --- |
 | `gp` — version 7 and 8 containers | yes | yes | yes | `gp` *(default)* |
+| `gp3`, `gp4`, `gp5` — legacy Guitar Pro binary files | yes | no | no | `gp3`, `gp4`, `gp5` *(default)* |
+| `gpx` — Guitar Pro 6 container | yes | no | no | `gpx` *(default)*, needs `gp` |
 | `ascii` — plain-text tablature | no | yes | no | `ascii` |
 | `html` — standalone responsive tablature | no | yes | no | `html` |
 | `pdf` — deterministic print tablature | no | yes | no | `pdf` |
@@ -18,6 +20,35 @@ a score rather than a container for one.
 with no format code and `thiserror` as the only dependency. CI enforces it.
 
 See [Architecture](architecture.md).
+
+## Legacy Guitar Pro files
+
+`.gp3`, `.gp4` and `.gp5` (versions 3.00, 4.x, 5.00 and 5.10) are binary files;
+each has its own feature and its own adapter (`format::legacy::{Gp3, Gp4, Gp5}`),
+which claims only files of its own major version. `.gpx` is the Guitar Pro 6
+container, a small file system (`BCFS`, or `BCFZ` when compressed) around a
+GPIF score; the `gpx` adapter (`format::gpx::Gpx`) unpacks it and hands the XML to
+the GP7/8 reader. `guitar_tabs::load` detects all of them by content.
+
+The readers do not write. To keep a score, convert it:
+`guitar_tabs::save(&guitar_tabs::load(&bytes)?)?` returns a `.gp` file.
+
+| | GP3 / GP4 / GP5 | GPX |
+| --- | --- | --- |
+| read | tracks, tunings (capo added to the pitch), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key, tempo and tempo changes, rhythm (dots, tuplets of 3, 5, 6, 7 and 9 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers | everything the `.gp` reader reads; the pitch is the open string plus the fret |
+| techniques | palm mute, dead, ghost, accent, staccato, let-ring, vibrato, tapping, hammer-on/pull-off, slide, bend, harmonics, ties | as `.gp` |
+| text | Windows-1252, or Windows-1251 when the text is plainly Cyrillic: the files name no code page | UTF-8 |
+
+Content the model has no place for is not dropped silently.
+`format::legacy::read_with_report` and `format::gpx::Gpx::read_with_report`
+return a list of `Dropped { what, count }` next to the document: chord diagrams,
+beat text, lyrics, tremolo bar, slap and pop, strokes, grace notes, trills,
+tremolo picking, fade-in, key changes after the first bar, mixer changes inside
+bars, sound-engine settings and score credits. A mixer tempo change inside a bar
+takes effect at the start of that bar. Drum notes of a GPX file name a kit
+element and variation by number and the file holds no table for them, so their
+instrument is not known (reported as `drum instruments`); drum tracks of GP3 to
+GP5 carry the General MIDI number and are complete.
 
 ## MIDI export
 

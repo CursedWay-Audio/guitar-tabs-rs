@@ -12,6 +12,7 @@
 //! | adapter | [`ReadFormat`] | [`WriteFormat`] |
 //! | --- | :-: | :-: |
 //! | `gp` | yes | yes |
+//! | `gp3`, `gp4`, `gp5`, `gpx` | yes | no |
 //! | ascii, html, pdf, wav | no | yes |
 //! | midi | yes | yes |
 //!
@@ -25,6 +26,11 @@ use crate::model::Document;
 
 #[cfg(feature = "gp")]
 pub mod gp;
+
+#[cfg(feature = "gpx")]
+pub mod gpx;
+#[cfg(any(feature = "gp3", feature = "gp4", feature = "gp5"))]
+pub mod legacy;
 
 #[cfg(feature = "ascii")]
 pub mod ascii;
@@ -40,6 +46,18 @@ pub mod pdf;
 mod tab;
 #[cfg(feature = "wav")]
 pub mod wav;
+
+/// A kind of content a reader recognised in a file and could not keep.
+///
+/// Readers that report what they drop return these alongside the document,
+/// counted by kind, so a conversion never loses content silently.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dropped {
+    /// What was dropped, such as `chord diagrams`.
+    pub what: &'static str,
+    /// How many times it occurred in the file.
+    pub count: usize,
+}
 
 /// A format that can be parsed into a [`Document`].
 pub trait ReadFormat {
@@ -89,6 +107,22 @@ pub fn read_any(bytes: &[u8]) -> Result<Document> {
     #[cfg(feature = "gp")]
     if <gp::Gp as ReadFormat>::detect(bytes) {
         return <gp::Gp as ReadFormat>::read(bytes);
+    }
+    #[cfg(feature = "gpx")]
+    if <gpx::Gpx as ReadFormat>::detect(bytes) {
+        return <gpx::Gpx as ReadFormat>::read(bytes);
+    }
+    #[cfg(feature = "gp3")]
+    if <legacy::Gp3 as ReadFormat>::detect(bytes) {
+        return <legacy::Gp3 as ReadFormat>::read(bytes);
+    }
+    #[cfg(feature = "gp4")]
+    if <legacy::Gp4 as ReadFormat>::detect(bytes) {
+        return <legacy::Gp4 as ReadFormat>::read(bytes);
+    }
+    #[cfg(feature = "gp5")]
+    if <legacy::Gp5 as ReadFormat>::detect(bytes) {
+        return <legacy::Gp5 as ReadFormat>::read(bytes);
     }
     #[cfg(feature = "midi")]
     if <midi::Midi as ReadFormat>::detect(bytes) {

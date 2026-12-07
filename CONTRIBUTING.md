@@ -25,8 +25,8 @@ Without `just`, the same gate is `cargo fmt --all -- --check`,
 
 ## Fuzzing
 
-The GP, MusicXML and MIDI readers have [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html)
-targets in `fuzz/` (`gp_read`, `musicxml_read`, `midi_read`). They need a nightly toolchain:
+The GP, legacy GP3/4/5, GPX, MusicXML and MIDI readers have [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html)
+targets in `fuzz/` (`gp_read`, `legacy_read`, `gpx_read`, `musicxml_read`, `midi_read`). They need a nightly toolchain:
 
 ```sh
 cargo install cargo-fuzz --locked

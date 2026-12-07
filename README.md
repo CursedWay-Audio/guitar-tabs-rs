@@ -53,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Features
 
-- **Formats** — GP7/8 read and write with a lossless round trip; MIDI and
+- **Formats** — GP7/8 read and write with a lossless round trip; GP3 to GP6 (`.gp3`, `.gp4`, `.gp5`, `.gpx`) read and convert to `.gp`; MIDI and
   MusicXML read and write; ASCII, HTML, PDF and WAV rendering. Each format is a
   feature; the core builds with `thiserror` as its only dependency.
 - **Exact model** — an owned, immutable document with rhythm as exact
