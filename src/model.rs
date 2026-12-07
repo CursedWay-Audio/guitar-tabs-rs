@@ -387,6 +387,7 @@ impl Document {
 
     /// Returns a new document with the track's lyrics replaced by these lines.
     /// An empty list clears the track's lyrics.
+    /// Beat-level lyrics of the track (explicit GP or MusicXML syllables) are discarded too.
     ///
     /// # Errors
     ///

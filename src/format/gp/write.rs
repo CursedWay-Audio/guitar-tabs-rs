@@ -85,6 +85,8 @@ pub(super) fn bar_rest((num, den): (u32, u32)) -> Vec<Rhythm> {
     rests
 }
 
+// GP3-5 files hold five lines; GP7/8 writes as many `Line` elements as the model has, and the
+// reader here accepts any number, so nothing is truncated.
 fn track_lyrics_xml(lines: &[LyricLine]) -> String {
     let mut xml = String::from("<Lyrics dispatched=\"true\">");
     if lines.is_empty() {
