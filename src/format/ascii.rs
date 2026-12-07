@@ -200,7 +200,11 @@ pub fn render_compare(
 ) -> Result<String> {
     let left_lines = render_lines(doc, track, left.0, left.1)?;
     let right_lines = render_lines(doc, track, right.0, right.1)?;
-    let width = left_lines.iter().map(String::len).max().unwrap_or(0);
+    let width = left_lines
+        .iter()
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap_or(0);
     let mut output = Vec::new();
     for index in 0..left_lines.len().max(right_lines.len()) {
         let left_line = left_lines.get(index).map(String::as_str).unwrap_or("");

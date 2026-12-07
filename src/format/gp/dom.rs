@@ -120,7 +120,9 @@ pub fn parse_xml_with_limits(xml: &str, limits: XmlLimits) -> Result<Element> {
             let current = stack
                 .last_mut()
                 .ok_or_else(|| Error::Malformed("XML stack underflow".into()))?;
-            if !pending.trim().is_empty() || matches!(current.name.as_str(), "Text" | "Line") {
+            if !pending.trim().is_empty()
+                || (matches!(current.name.as_str(), "Text" | "Line") && current.children.is_empty())
+            {
                 current.text.push_str(&pending);
             }
             pending.clear();

@@ -41,3 +41,20 @@ fn track_edits_keep_verses_with_the_track_id() {
     assert!(!doc.lyrics.contains_key(&original_id));
     assert_eq!(doc.lyrics_by_beat(0)[&(1, 0, 0)], ["sky"]);
 }
+
+#[test]
+fn append_without_new_lyrics_keeps_the_lyric_lines() {
+    let doc = power_chords()
+        .with_lyric_lines(
+            0,
+            vec![LyricLine {
+                start_bar: 0,
+                text: "one two".into(),
+            }],
+        )
+        .unwrap();
+    let plain = power_chords();
+    let mut joined = doc.clone();
+    append(&mut joined, &plain).unwrap();
+    assert_eq!(joined.lyric_lines(0), doc.lyric_lines(0));
+}

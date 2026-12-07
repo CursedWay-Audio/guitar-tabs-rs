@@ -358,14 +358,25 @@ fn joined_lyrics(
         .iter()
         .enumerate()
         .filter_map(|(track, part)| {
-            let mut beats = lyric_beats(destination, track, 0, dest_start, 0);
-            beats.extend(lyric_beats(
+            let inserted = lyric_beats(
                 source,
                 track,
                 source_start,
                 source_start + count,
                 dest_start,
-            ));
+            );
+            // Nothing is added or removed for this track, so its lines stay editable as lines.
+            if inserted.is_empty()
+                && lyric_beats(destination, track, dest_start, dest_end, 0).is_empty()
+            {
+                return destination
+                    .lyrics
+                    .get(&part.id)
+                    .cloned()
+                    .map(|lyrics| (part.id, lyrics));
+            }
+            let mut beats = lyric_beats(destination, track, 0, dest_start, 0);
+            beats.extend(inserted);
             beats.extend(lyric_beats(
                 destination,
                 track,
