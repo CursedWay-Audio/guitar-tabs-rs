@@ -4,6 +4,12 @@ All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
 
+## v0.7.0 - 2026-12-07
+
+### Features
+- MusicalMode::diatonic_step and a public roman_numeral (#113) (0302c0e)
+- Motif_for_range fingerprints a caller-chosen riff range (#114) (f0a119e)
+
 ## v0.6.0 - 2026-12-07
 
 ### Bug Fixes
