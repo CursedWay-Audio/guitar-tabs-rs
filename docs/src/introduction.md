@@ -11,7 +11,7 @@ code by `guitar_tabs::fixtures`.
 
 ## What it does
 
-- **Reads and writes** Guitar Pro 7/8 (`.gp`), MIDI and MusicXML; **renders**
+- **Reads and writes** Guitar Pro 7/8 (`.gp`), MIDI and MusicXML, and **reads** Guitar Pro 3 to 6 (`.gp3`, `.gp4`, `.gp5`, `.gpx`); **renders**
   ASCII tablature, standalone HTML, PDF and WAV.
 - **Inspects** a score: summary, timing, key and mode, chords, statistics,
   bar integrity.

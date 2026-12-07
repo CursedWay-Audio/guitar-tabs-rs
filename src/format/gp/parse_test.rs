@@ -270,3 +270,11 @@ fn a_harmonic_kind_is_read_from_its_htype_child() {
         }]
     );
 }
+
+#[test]
+fn a_tuning_on_the_track_is_read_when_the_staff_has_none() {
+    // Guitar Pro 6 keeps the tuning among the track's own properties.
+    let xml = r#"<GPIF><Tracks><Track id="0"><Name>G</Name><Properties><Property name="Tuning"><Pitches>38 45 50 55 59 64</Pitches></Property></Properties></Track></Tracks></GPIF>"#;
+    let doc = parse(xml).unwrap();
+    assert_eq!(doc.tracks[0].tuning, [38, 45, 50, 55, 59, 64]);
+}

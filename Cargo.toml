@@ -40,9 +40,15 @@ features = ["blocking", "json", "rustls"]
 optional = true
 
 [features]
-default = ["gp", "ascii", "html", "pdf", "drums", "rhythm", "arrangement", "assessment", "harmony", "riffs", "json"]
+default = ["gp", "gp3", "gp4", "gp5", "gpx", "ascii", "html", "pdf", "drums", "rhythm", "arrangement", "assessment", "harmony", "riffs", "json"]
 # The .gp container and its XML payload. Reads and writes.
 gp = ["dep:zip", "dep:quick-xml"]
+# Legacy Guitar Pro binary files, read only: GP3, GP4 and GP5.
+gp3 = []
+gp4 = []
+gp5 = []
+# The Guitar Pro 6 container around a GPIF score, read only.
+gpx = ["gp"]
 ascii = []
 html = []
 pdf = []

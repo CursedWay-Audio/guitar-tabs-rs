@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [gp_read, musicxml_read, midi_read]
+        target: [gp_read, legacy_read, gpx_read, musicxml_read, midi_read]
     env:
       # 60 s on a pull request, 10 min for the weekly and manual runs.
       SECONDS_PER_TARGET: ${{ github.event_name == 'pull_request' && 60 || 600 }}
