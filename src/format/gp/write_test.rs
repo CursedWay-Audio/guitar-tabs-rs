@@ -235,3 +235,20 @@ fn regenerated_payload_keeps_track_lyric_text_and_offset() {
     let regenerated = write(&doc);
     assert!(regenerated.contains("<Text><![CDATA[  riv-er & sky\n]]></Text><Offset>1</Offset>"));
 }
+
+#[test]
+fn a_track_capo_is_written_and_read_back() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.tracks[0].capo = 3;
+    let payload = write(&doc);
+    assert!(payload.contains("<Property name=\"CapoFret\"><Fret>3</Fret></Property>"));
+    assert_eq!(parse(&payload).expect("payload parses").tracks[0].capo, 3);
+}
+
+#[test]
+fn no_capo_is_written_as_fret_zero_and_a_negative_one_is_not_written() {
+    let mut doc = crate::fixtures::power_chords();
+    assert_eq!(parse(&write(&doc)).unwrap().tracks[0].capo, 0);
+    doc.tracks[0].capo = -2;
+    assert_eq!(parse(&write(&doc)).unwrap().tracks[0].capo, 0);
+}
