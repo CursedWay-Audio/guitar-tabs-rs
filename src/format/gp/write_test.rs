@@ -235,3 +235,16 @@ fn regenerated_payload_keeps_track_lyric_text_and_offset() {
     let regenerated = write(&doc);
     assert!(regenerated.contains("<Text><![CDATA[  riv-er & sky\n]]></Text><Offset>1</Offset>"));
 }
+
+#[test]
+fn the_key_survives_a_round_trip() {
+    for (tonic, minor) in [(1, true), (10, false), (7, false), (9, true), (6, false)] {
+        let mut doc = crate::fixtures::power_chords();
+        doc.key = Some(KeySignature { tonic, minor });
+        let back = parse(&write(&doc)).expect("parses");
+        assert_eq!(back.key, doc.key);
+    }
+    let mut doc = crate::fixtures::power_chords();
+    doc.key = None;
+    assert_eq!(parse(&write(&doc)).expect("parses").key, None);
+}
