@@ -467,6 +467,10 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
 
     let rhythms = rhythm_table(&root);
 
+    doc.key = root
+        .child("MasterBars")
+        .and_then(|m| m.children_named("MasterBar").next())
+        .and_then(super::key::read);
     doc.tempo_map = super::tempo::read(&root, doc.master_bars.len())?;
 
     let beat_els: Vec<&Element> = root

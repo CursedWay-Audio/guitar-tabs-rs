@@ -297,10 +297,14 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                         }
                         "octave" => {
                             if let Some(note) = current_note.as_mut() {
+                                // A hostile octave must not overflow: the fuzzer found `2147483647`.
                                 note.midi = Some(
-                                    note.midi.unwrap_or(0)
-                                        + value.parse::<i32>().unwrap_or(4) * 12
-                                        + 12,
+                                    note.midi
+                                        .unwrap_or(0)
+                                        .saturating_add(
+                                            value.parse::<i32>().unwrap_or(4).saturating_mul(12),
+                                        )
+                                        .saturating_add(12),
                                 );
                             }
                         }
