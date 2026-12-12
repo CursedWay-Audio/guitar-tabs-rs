@@ -3,6 +3,13 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.9.0 - 2026-12-12
+
+### Features
+- Write and read the score key in GPIF (#121) (312db1a)
+- Track.capo, written and read as CapoFret in GPIF (#122) (4038d5f)
+- Read and write grace notes in GPIF (#124) (5245967)
+
 ## v0.8.0 - 2026-12-07
 
 ### Features
