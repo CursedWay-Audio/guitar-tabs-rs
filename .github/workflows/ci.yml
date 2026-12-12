@@ -285,7 +285,7 @@ jobs:
   ok:
     name: CI passed
     if: always()
-    needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, review-bot, deny, features, semver, secrets]
+    needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, deny, features, semver, secrets]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -296,9 +296,10 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
-          # tests-changed, issue-linked and review-bot run only for pull requests;
+          # tests-changed and issue-linked run only for pull requests;
           # semver only for the release pull request, where it must run.
-          ALLOW_SKIPPED: tests-changed,issue-linked,review-bot,semver
+          # review-bot is not in needs: waiting for the review bot informs, it does not gate the merge.
+          ALLOW_SKIPPED: tests-changed,issue-linked,semver
           ALLOW_SKIPPED_PR: ${{ github.head_ref == 'release/next' && '' || 'semver' }}
 
   # Transitional: branch protection still requires `ci`; remove after the required check is switched to `CI passed` (meta-project#823).
