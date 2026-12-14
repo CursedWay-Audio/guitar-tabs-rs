@@ -320,3 +320,59 @@ fn an_unknown_grace_spelling_leaves_the_notes_plain() {
             .any(|t| matches!(t, crate::model::Technique::Grace { .. })));
     }
 }
+
+#[test]
+fn note_accents_and_ghost_marks_are_read_from_gpif() {
+    let payload = super::super::write::write(&crate::fixtures::power_chords()).replacen(
+        "</Properties></Note>",
+        "</Properties><Accent>9</Accent><AntiAccent>Normal</AntiAccent></Note>",
+        1,
+    );
+
+    let restored = parse(&payload).expect("GPIF parses");
+    let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    for technique in [Technique::Accent, Technique::Staccato, Technique::Ghost] {
+        assert!(techniques.contains(&technique), "{technique:?} lost");
+    }
+}
+
+#[test]
+fn accent_bits_are_read_as_separate_techniques() {
+    for (bit, expected, absent) in [
+        ("8", Technique::Accent, Technique::Staccato),
+        ("1", Technique::Staccato, Technique::Accent),
+    ] {
+        let payload = super::super::write::write(&crate::fixtures::power_chords()).replacen(
+            "</Properties></Note>",
+            &format!("</Properties><Accent>{bit}</Accent></Note>"),
+            1,
+        );
+
+        let restored = parse(&payload).expect("GPIF parses");
+        let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+        assert!(
+            techniques.contains(&expected),
+            "{expected:?} lost for bit {bit}"
+        );
+        assert!(
+            !techniques.contains(&absent),
+            "{absent:?} added for bit {bit}"
+        );
+    }
+}
+
+#[test]
+fn note_let_ring_child_is_read_from_gpif() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .push(Technique::LetRing);
+    let payload = super::super::write::write(&doc)
+        .replace("<LetRing/>", "")
+        .replacen("</Properties></Note>", "</Properties><LetRing/></Note>", 1);
+
+    let restored = parse(&payload).expect("GPIF parses");
+    assert!(restored.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .contains(&Technique::LetRing));
+}

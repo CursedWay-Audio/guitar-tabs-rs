@@ -301,3 +301,56 @@ fn a_grace_beat_is_written_as_grace_notes_and_read_back_on_its_notes() {
             .any(|t| matches!(t, Technique::Grace { .. }))));
     }
 }
+
+#[test]
+fn note_accents_and_ghost_marks_round_trip_through_gpif() {
+    use crate::model::Technique;
+
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[0].notes[0].techniques.extend([
+        Technique::Accent,
+        Technique::Staccato,
+        Technique::Ghost,
+        Technique::LetRing,
+    ]);
+
+    let payload = write(&doc);
+    assert!(payload.contains("<Accent>9</Accent>"));
+    assert!(payload.contains("<AntiAccent>Normal</AntiAccent>"));
+    assert!(payload.contains("<LetRing/>"));
+    let restored = parse(&payload).expect("payload parses");
+    let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    for technique in [
+        Technique::Accent,
+        Technique::Staccato,
+        Technique::Ghost,
+        Technique::LetRing,
+    ] {
+        assert!(techniques.contains(&technique), "{technique:?} lost");
+    }
+}
+
+#[test]
+fn accent_bits_round_trip_as_separate_techniques() {
+    use crate::model::Technique;
+
+    for (technique, mark, bit, absent) in [
+        (Technique::Accent, "Accent", "8", Technique::Staccato),
+        (Technique::Staccato, "Staccato", "1", Technique::Accent),
+    ] {
+        let mut doc = crate::fixtures::power_chords();
+        doc.bars[0].voices[0].beats[0].notes[0]
+            .techniques
+            .push(technique);
+
+        let payload = write(&doc);
+        assert!(payload.contains(&format!("<Accent>{bit}</Accent>")));
+        let restored = parse(&payload).expect("payload parses");
+        let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+        assert!(techniques.contains(&technique), "{mark} lost for bit {bit}");
+        assert!(
+            !techniques.contains(&absent),
+            "{absent:?} added for bit {bit}"
+        );
+    }
+}

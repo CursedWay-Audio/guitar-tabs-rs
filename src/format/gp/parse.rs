@@ -201,6 +201,20 @@ fn rhythm_table(root: &Element) -> Vec<(u32, Rhythm)> {
 
 fn techniques_of(note: &Element) -> Vec<Technique> {
     let mut out = Vec::new();
+    if let Some(accent) = note
+        .child_text("Accent")
+        .and_then(|v| v.parse::<u32>().ok())
+    {
+        if accent & 0x01 != 0 {
+            out.push(Technique::Staccato);
+        }
+        if accent & 0x08 != 0 {
+            out.push(Technique::Accent);
+        }
+    }
+    if note.child("AntiAccent").is_some() {
+        out.push(Technique::Ghost);
+    }
     if note.has_property("PalmMuted") {
         out.push(Technique::PalmMute);
     }
@@ -216,7 +230,7 @@ fn techniques_of(note: &Element) -> Vec<Technique> {
     if note.has_property("HopoDestination") {
         out.push(Technique::HammerDestination);
     }
-    if note.has_property("LetRing") {
+    if note.has_property("LetRing") || note.child("LetRing").is_some() {
         out.push(Technique::LetRing);
     }
     if let Some(tie) = note
