@@ -288,8 +288,20 @@ pub(crate) fn write(doc: &Document) -> String {
                     let art = articulation
                         .map(|a| format!("<InstrumentArticulation>{a}</InstrumentArticulation>"))
                         .unwrap_or_default();
+                    let accent = (n.techniques.contains(&Technique::Staccato) as u8)
+                        | ((n.techniques.contains(&Technique::Accent) as u8) << 3);
+                    let accent = if accent == 0 {
+                        String::new()
+                    } else {
+                        format!("<Accent>{accent}</Accent>")
+                    };
+                    let anti_accent = if n.techniques.contains(&Technique::Ghost) {
+                        "<AntiAccent>Normal</AntiAccent>"
+                    } else {
+                        ""
+                    };
                     notes.push_str(&format!(
-                        "<Note id=\"{nid}\">{vib}{tie}{art}<Properties>{props}</Properties></Note>"
+                        "<Note id=\"{nid}\">{vib}{tie}{art}{accent}{anti_accent}<Properties>{props}</Properties></Note>"
                     ));
                     note_ids.push(nid.to_string());
                     nid += 1;

@@ -320,3 +320,18 @@ fn an_unknown_grace_spelling_leaves_the_notes_plain() {
             .any(|t| matches!(t, crate::model::Technique::Grace { .. })));
     }
 }
+
+#[test]
+fn note_accents_and_ghost_marks_are_read_from_gpif() {
+    let payload = super::super::write::write(&crate::fixtures::power_chords()).replacen(
+        "</Properties></Note>",
+        "</Properties><Accent>9</Accent><AntiAccent>Normal</AntiAccent></Note>",
+        1,
+    );
+
+    let restored = parse(&payload).expect("GPIF parses");
+    let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    for technique in [Technique::Accent, Technique::Staccato, Technique::Ghost] {
+        assert!(techniques.contains(&technique), "{technique:?} lost");
+    }
+}
