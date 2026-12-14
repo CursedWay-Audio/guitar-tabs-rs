@@ -341,7 +341,7 @@ fn accent_bits_round_trip_as_separate_techniques() {
         let mut doc = crate::fixtures::power_chords();
         doc.bars[0].voices[0].beats[0].notes[0]
             .techniques
-            .push(technique.clone());
+            .push(technique);
 
         let payload = write(&doc);
         assert!(payload.contains(&format!("<Accent>{bit}</Accent>")));
