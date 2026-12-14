@@ -329,3 +329,28 @@ fn note_accents_and_ghost_marks_round_trip_through_gpif() {
         assert!(techniques.contains(&technique), "{technique:?} lost");
     }
 }
+
+#[test]
+fn accent_bits_round_trip_as_separate_techniques() {
+    use crate::model::Technique;
+
+    for (technique, mark, bit, absent) in [
+        (Technique::Accent, "Accent", "8", Technique::Staccato),
+        (Technique::Staccato, "Staccato", "1", Technique::Accent),
+    ] {
+        let mut doc = crate::fixtures::power_chords();
+        doc.bars[0].voices[0].beats[0].notes[0]
+            .techniques
+            .push(technique.clone());
+
+        let payload = write(&doc);
+        assert!(payload.contains(&format!("<Accent>{bit}</Accent>")));
+        let restored = parse(&payload).expect("payload parses");
+        let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+        assert!(techniques.contains(&technique), "{mark} lost for bit {bit}");
+        assert!(
+            !techniques.contains(&absent),
+            "{absent:?} added for bit {bit}"
+        );
+    }
+}

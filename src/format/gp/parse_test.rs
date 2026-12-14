@@ -337,6 +337,31 @@ fn note_accents_and_ghost_marks_are_read_from_gpif() {
 }
 
 #[test]
+fn accent_bits_are_read_as_separate_techniques() {
+    for (bit, expected, absent) in [
+        ("8", Technique::Accent, Technique::Staccato),
+        ("1", Technique::Staccato, Technique::Accent),
+    ] {
+        let payload = super::super::write::write(&crate::fixtures::power_chords()).replacen(
+            "</Properties></Note>",
+            &format!("</Properties><Accent>{bit}</Accent></Note>"),
+            1,
+        );
+
+        let restored = parse(&payload).expect("GPIF parses");
+        let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+        assert!(
+            techniques.contains(&expected),
+            "{expected:?} lost for bit {bit}"
+        );
+        assert!(
+            !techniques.contains(&absent),
+            "{absent:?} added for bit {bit}"
+        );
+    }
+}
+
+#[test]
 fn note_let_ring_child_is_read_from_gpif() {
     let mut doc = crate::fixtures::power_chords();
     doc.bars[0].voices[0].beats[0].notes[0]
