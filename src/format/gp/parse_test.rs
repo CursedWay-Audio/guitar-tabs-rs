@@ -136,6 +136,38 @@ fn bend_values_written_as_decimals_are_read() {
     assert_eq!(bends, vec![expected; 4]);
 }
 
+#[test]
+fn effects_without_model_support_are_retained_for_import_reports() {
+    let document = crate::fixtures::repeated_frets();
+    let payload = super::super::write::write(&document)
+        .replacen(
+            "</Note>",
+            "<Accent>4</Accent><Vibrato>Wide</Vibrato><Trill>1</Trill>\
+             <WhammyBar><OriginValue>0</OriginValue></WhammyBar><PickStroke>Down</PickStroke></Note>",
+            1,
+        )
+        .replacen(
+            "</Beat>",
+            "<Tremolo>1/8</Tremolo></Beat>",
+            1,
+        );
+    let restored = parse(&payload).expect("GPIF payload with unmodeled effects parses");
+    let first = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    for effect in [
+        UnsupportedTechnique::HeavyAccent,
+        UnsupportedTechnique::WideVibrato,
+        UnsupportedTechnique::Trill,
+        UnsupportedTechnique::WhammyBar,
+        UnsupportedTechnique::PickStroke,
+        UnsupportedTechnique::TremoloPicking,
+    ] {
+        assert!(
+            first.contains(&Technique::Unsupported(effect)),
+            "missing {effect:?}: {first:?}"
+        );
+    }
+}
+
 /// Replaces the first track's body with a name, a standard tuning and `extra`,
 /// so a test sees exactly the sound and MIDI elements it spells out.
 fn with_track_body(payload: &str, extra: &str) -> String {

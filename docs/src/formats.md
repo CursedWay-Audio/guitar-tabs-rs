@@ -87,6 +87,11 @@ adapters are feature-gated.
 | write | the above, in the shapes the originating application emits; regenerated tracks follow [Guitar Pro compatibility](#guitar-pro-compatibility) |
 | **not yet** | stylesheets, extended properties, chord diagrams, automations, older container versions |
 
+Effects without a model equivalent are retained as `Technique::Unsupported` so an
+importer can report them. This includes heavy accent, tremolo picking, trill, wide
+vibrato, whammy bar and pick stroke. Regenerated files do not write these markers;
+an unchanged source file can retain its original GPIF through the in-place patch path.
+
 Unknown GP container entries and unmodelled GPIF content are retained where the
 adapter can patch the edited model in place; structural edits fall back to
 deterministic regeneration.

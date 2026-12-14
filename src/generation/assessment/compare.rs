@@ -313,6 +313,14 @@ fn technique_name(technique: &Technique) -> &'static str {
         Technique::Bend { .. } => "bend",
         Technique::Harmonic { .. } => "harmonic",
         Technique::Grace { .. } => "grace",
+        Technique::Unsupported(effect) => match effect {
+            crate::model::UnsupportedTechnique::HeavyAccent => "heavy_accent",
+            crate::model::UnsupportedTechnique::TremoloPicking => "tremolo_picking",
+            crate::model::UnsupportedTechnique::Trill => "trill",
+            crate::model::UnsupportedTechnique::WideVibrato => "wide_vibrato",
+            crate::model::UnsupportedTechnique::WhammyBar => "whammy_bar",
+            crate::model::UnsupportedTechnique::PickStroke => "pick_stroke",
+        },
     }
 }
 
