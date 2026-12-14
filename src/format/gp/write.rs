@@ -259,7 +259,7 @@ pub(crate) fn write(doc: &Document) -> String {
                             | Technique::Staccato
                             | Technique::Vibrato => String::new(),
                             // a beat property, written on the `<Beat>` below
-                            Technique::Grace { .. } => String::new(),
+                            Technique::Grace { .. } | Technique::Unsupported(_) => String::new(),
                         };
                         props.push(property);
                     }

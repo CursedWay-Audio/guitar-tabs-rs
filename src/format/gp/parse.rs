@@ -2,6 +2,10 @@ use super::dom::Element;
 use crate::error::{Error, Result};
 use crate::model::*;
 
+#[path = "techniques.rs"]
+mod techniques;
+use techniques::techniques_of;
+
 fn ids(text: &str) -> Vec<i32> {
     text.split_whitespace()
         .filter_map(|s| s.parse().ok())
@@ -197,101 +201,6 @@ fn rhythm_table(root: &Element) -> Vec<(u32, Rhythm)> {
             ))
         })
         .collect()
-}
-
-fn techniques_of(note: &Element) -> Vec<Technique> {
-    let mut out = Vec::new();
-    if let Some(accent) = note
-        .child_text("Accent")
-        .and_then(|v| v.parse::<u32>().ok())
-    {
-        if accent & 0x01 != 0 {
-            out.push(Technique::Staccato);
-        }
-        if accent & 0x08 != 0 {
-            out.push(Technique::Accent);
-        }
-    }
-    if note.child("AntiAccent").is_some() {
-        out.push(Technique::Ghost);
-    }
-    if note.has_property("PalmMuted") {
-        out.push(Technique::PalmMute);
-    }
-    if note.has_property("Muted") {
-        out.push(Technique::Dead);
-    }
-    if note.has_property("Tapped") {
-        out.push(Technique::Tapped);
-    }
-    if note.has_property("HopoOrigin") {
-        out.push(Technique::HammerOrigin);
-    }
-    if note.has_property("HopoDestination") {
-        out.push(Technique::HammerDestination);
-    }
-    if note.has_property("LetRing") || note.child("LetRing").is_some() {
-        out.push(Technique::LetRing);
-    }
-    if let Some(tie) = note
-        .child("Tie")
-        .or_else(|| note.child("Properties").and_then(|p| p.child("Tie")))
-    {
-        if tie.attr("origin") == Some("true") || tie.child("Origin").is_some() {
-            out.push(Technique::TieOrigin);
-        }
-        if tie.attr("destination") == Some("true") || tie.child("Destination").is_some() {
-            out.push(Technique::TieDestination);
-        }
-    }
-    if note.child("Vibrato").is_some() {
-        out.push(Technique::Vibrato);
-    }
-    if let Some(p) = note.property("Slide") {
-        let flags = p
-            .child_text("Flags")
-            .and_then(|f| f.parse().ok())
-            .unwrap_or(0);
-        out.push(Technique::Slide { flags });
-    }
-    if note.has_property("Bended") || note.has_property("Bend") {
-        // Guitar Pro writes bend values as `<Float>50.000000</Float>`; an
-        // integer-only parse read every such bend as flat.
-        let g = |n: &str| {
-            note.property(n)
-                .and_then(|p| p.children.first())
-                .and_then(|value| value.text.trim().parse::<f64>().ok())
-                .filter(|value| value.is_finite() && value.abs() <= 10_000.0)
-                .map_or(0, |value| {
-                    // Bounded above, so the rounded value fits an i32.
-                    value.round() as i32
-                })
-        };
-        out.push(Technique::Bend {
-            origin: g("BendOriginValue"),
-            middle: g("BendMiddleValue"),
-            dest: g("BendDestinationValue"),
-        });
-    }
-    if let Some(p) = note.property("HarmonicType") {
-        // Guitar Pro spells the kind as an `<HType>` child.
-        let kind = match p.child_text("HType").unwrap_or(&p.text).trim() {
-            "Artificial" => HarmonicKind::Artificial,
-            "Pinch" => HarmonicKind::Pinch,
-            "Tap" => HarmonicKind::Tap,
-            "Semi" => HarmonicKind::Semi,
-            "Feedback" => HarmonicKind::Feedback,
-            _ => HarmonicKind::Natural,
-        };
-        let fret = note
-            .property("HarmonicFret")
-            // Guitar Pro writes the fret as a float (`7.000000`).
-            .and_then(|f| f.children.first())
-            .and_then(|e| e.text.trim().parse::<f64>().ok())
-            .map(|v| v.round() as i32);
-        out.push(Technique::Harmonic { kind, fret });
-    }
-    out
 }
 
 /// Articulations of a drum-kit `<InstrumentSet>`, keyed by their position in
@@ -553,6 +462,29 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 .map(|mut note| {
                     if let Some(grace) = grace {
                         note.techniques.push(grace);
+                    }
+                    if b.child("Tremolo").is_some() || b.has_property("Tremolo") {
+                        note.techniques
+                            .push(Technique::Unsupported(UnsupportedTechnique::TremoloPicking));
+                    }
+                    if b.child("WhammyBar").is_some()
+                        || b.child("Properties").is_some_and(|properties| {
+                            properties.children_named("Property").any(|property| {
+                                property
+                                    .attr("name")
+                                    .is_some_and(|name| name.starts_with("WhammyBar"))
+                            })
+                        })
+                        || b.children
+                            .iter()
+                            .any(|effect| effect.name.starts_with("WhammyBar"))
+                    {
+                        note.techniques
+                            .push(Technique::Unsupported(UnsupportedTechnique::WhammyBar));
+                    }
+                    if b.child("PickStroke").is_some() || b.has_property("PickStroke") {
+                        note.techniques
+                            .push(Technique::Unsupported(UnsupportedTechnique::PickStroke));
                     }
                     note
                 })

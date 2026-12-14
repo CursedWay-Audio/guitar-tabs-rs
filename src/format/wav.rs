@@ -204,7 +204,8 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                                 | Technique::Slide { .. }
                                 | Technique::Bend { .. }
                                 | Technique::Harmonic { .. }
-                                | Technique::Grace { .. } => {}
+                                | Technique::Grace { .. }
+                                | Technique::Unsupported(_) => {}
                             }
                         }
                         if note_velocity == 0 {

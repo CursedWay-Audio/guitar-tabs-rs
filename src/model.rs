@@ -185,6 +185,26 @@ pub enum Technique {
         /// beat, taking its time from the note before.
         on_beat: bool,
     },
+    /// A Guitar Pro effect the model does not yet interpret. Readers retain its kind so callers
+    /// can report it instead of silently losing it. Writers do not emit this marker.
+    Unsupported(UnsupportedTechnique),
+}
+
+/// A parsed Guitar Pro effect which has no equivalent in the score model yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+pub enum UnsupportedTechnique {
+    /// GPIF `<Accent>` bit `0x04`.
+    HeavyAccent,
+    /// GPIF `<Tremolo>` beat effect.
+    TremoloPicking,
+    /// GPIF `<Trill>` note effect.
+    Trill,
+    /// GPIF wide (bridge) vibrato, distinct from note vibrato.
+    WideVibrato,
+    /// GPIF whammy-bar effect.
+    WhammyBar,
+    /// GPIF pick-stroke direction.
+    PickStroke,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]

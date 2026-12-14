@@ -237,7 +237,8 @@ pub(crate) fn fretted(note: &Note, voice: usize) -> Cell {
             | Technique::Tapped
             | Technique::HammerOrigin
             | Technique::HammerDestination
-            | Technique::Grace { .. } => {}
+            | Technique::Grace { .. }
+            | Technique::Unsupported(_) => {}
         }
     }
     if note.techniques.contains(&Technique::Dead) {
@@ -305,7 +306,8 @@ pub(crate) fn annotations(note: &Note) -> Vec<Annotation> {
             | Technique::HammerDestination
             | Technique::Slide { .. }
             | Technique::Bend { .. }
-            | Technique::Grace { .. } => None,
+            | Technique::Grace { .. }
+            | Technique::Unsupported(_) => None,
         };
         if let Some(annotation) = annotation {
             out.push(annotation);
