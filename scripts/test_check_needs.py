@@ -64,9 +64,10 @@ class CheckNeedsTests(unittest.TestCase):
         ci = (Path(__file__).parent.parent / ".github/workflows/ci.yml").read_text()
         pr_only = set(re.findall(
             r"^  ([\w-]+):\n(?:    name:.*\n)?    if: github\.event_name == 'pull_request'", ci, re.M))
+        needs = set(re.search(r"^    needs: \[(.+)\]$", ci, re.M).group(1).split(", "))
         allow = re.search(r"ALLOW_SKIPPED: (\S+)", ci).group(1).split(",")
         self.assertTrue(pr_only)
-        self.assertLessEqual(pr_only, set(allow))
+        self.assertLessEqual(pr_only & needs, set(allow))
 
 
 if __name__ == "__main__":

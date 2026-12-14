@@ -141,7 +141,8 @@ How the writer meets them:
   sorted by name, and `<Vibrato>`, `<Tie origin=".." destination="..">` and
   `<InstrumentArticulation>` come before `<Properties>`. Note articulation
   children carry staccato (`<Accent>` bit 0), accent (bit 3) and ghost
-  (`<AntiAccent>Normal</AntiAccent>`); multiple accent bits combine.
+  (`<AntiAccent>Normal</AntiAccent>`); multiple accent bits combine. Let ring
+  reads as either a note child or a `LetRing` property.
 - **Empty bars** get one voice of rests that fills the bar: a whole rest in 4/4,
   a half rest in 2/4, a dotted value when it fits, otherwise the fewest values.
 

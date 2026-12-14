@@ -311,14 +311,21 @@ fn note_accents_and_ghost_marks_round_trip_through_gpif() {
         Technique::Accent,
         Technique::Staccato,
         Technique::Ghost,
+        Technique::LetRing,
     ]);
 
     let payload = write(&doc);
     assert!(payload.contains("<Accent>9</Accent>"));
     assert!(payload.contains("<AntiAccent>Normal</AntiAccent>"));
+    assert!(payload.contains("<LetRing/>"));
     let restored = parse(&payload).expect("payload parses");
     let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
-    for technique in [Technique::Accent, Technique::Staccato, Technique::Ghost] {
+    for technique in [
+        Technique::Accent,
+        Technique::Staccato,
+        Technique::Ghost,
+        Technique::LetRing,
+    ] {
         assert!(techniques.contains(&technique), "{technique:?} lost");
     }
 }

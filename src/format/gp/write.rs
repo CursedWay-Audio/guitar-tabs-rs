@@ -215,9 +215,7 @@ pub(crate) fn write(doc: &Document) -> String {
                                 "<Property name=\"HopoDestination\"><Enable/></Property>"
                                     .to_string()
                             }
-                            Technique::LetRing => {
-                                "<Property name=\"LetRing\"><Enable/></Property>".to_string()
-                            }
+                            Technique::LetRing => String::new(),
                             Technique::TieOrigin => {
                                 tie.0 = true;
                                 String::new()
@@ -300,8 +298,13 @@ pub(crate) fn write(doc: &Document) -> String {
                     } else {
                         ""
                     };
+                    let let_ring = if n.techniques.contains(&Technique::LetRing) {
+                        "<LetRing/>"
+                    } else {
+                        ""
+                    };
                     notes.push_str(&format!(
-                        "<Note id=\"{nid}\">{vib}{tie}{art}{accent}{anti_accent}<Properties>{props}</Properties></Note>"
+                        "<Note id=\"{nid}\">{vib}{tie}{art}{accent}{anti_accent}{let_ring}<Properties>{props}</Properties></Note>"
                     ));
                     note_ids.push(nid.to_string());
                     nid += 1;

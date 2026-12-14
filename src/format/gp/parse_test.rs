@@ -335,3 +335,19 @@ fn note_accents_and_ghost_marks_are_read_from_gpif() {
         assert!(techniques.contains(&technique), "{technique:?} lost");
     }
 }
+
+#[test]
+fn note_let_ring_child_is_read_from_gpif() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .push(Technique::LetRing);
+    let payload = super::super::write::write(&doc)
+        .replace("<LetRing/>", "")
+        .replacen("</Properties></Note>", "</Properties><LetRing/></Note>", 1);
+
+    let restored = parse(&payload).expect("GPIF parses");
+    assert!(restored.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .contains(&Technique::LetRing));
+}
