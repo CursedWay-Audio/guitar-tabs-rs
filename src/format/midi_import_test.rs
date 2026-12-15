@@ -354,3 +354,18 @@ fn a_drum_pitch_outside_general_midi_names_its_bar() {
     let error = import(&bytes, &options).unwrap_err().to_string();
     assert!(error.contains("bar 2"), "{error}");
 }
+
+#[test]
+fn tuning_pitches_outside_midi_and_unwritable_grids_are_refused() {
+    let bytes = smf_bytes(480, &[track_events("Guitar", &[(0, 480, 40)])]);
+    let options = Options {
+        tracks: vec![spec("Guitar", Instrument::Guitar, &[40, 200])],
+        ..Options::default()
+    };
+    assert!(import(&bytes, &options).is_err());
+    let options = Options {
+        tracks: vec![spec("Guitar", Instrument::Guitar, &E_STANDARD)],
+        grids: vec![80],
+    };
+    assert!(import(&bytes, &options).is_err());
+}

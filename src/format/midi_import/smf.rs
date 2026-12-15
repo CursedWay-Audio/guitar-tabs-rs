@@ -5,6 +5,7 @@
 //! `f64` until the importer quantizes them.
 
 use crate::error::{Error, Result};
+use std::collections::{BTreeMap, VecDeque};
 
 /// Output ticks per quarter note.
 pub(super) const QUARTER: f64 = 480.0;
@@ -90,9 +91,13 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Smf> {
     let scale = QUARTER / f64::from(division);
     let mut smf = Smf::default();
     // A header that counts more chunks than the file holds reads what is there.
-    while smf.tracks.len() < usize::from(count) && at < bytes.len() {
+    while smf.tracks.len() < usize::from(count) && bytes.len().saturating_sub(at) >= 8 {
         // Unknown chunks are skipped, as the standard asks.
         loop {
+            // Trailing unknown chunks or padding after the last track end the file.
+            if bytes.len().saturating_sub(at) < 8 {
+                break;
+            }
             let kind = slice(bytes, &mut at, 4)?;
             let len = u32::from_be_bytes(slice(bytes, &mut at, 4)?.try_into().expect("4 bytes"));
             let data = slice(bytes, &mut at, len as usize)?;
@@ -114,7 +119,7 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
     let mut running = 0u8;
     let mut result = SmfTrack::default();
     // Open notes per (channel, pitch), oldest first: a note-off ends the oldest.
-    let mut open: Vec<((u8, u8), f64)> = Vec::new();
+    let mut open: BTreeMap<(u8, u8), VecDeque<f64>> = BTreeMap::new();
     while at < data.len() {
         tick += varlen(data, &mut at)? as u64;
         let position = tick as f64 * scale;
@@ -128,6 +133,8 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
         }
         match status {
             0xff => {
+                // Meta and SysEx events cancel running status.
+                running = 0;
                 let kind = byte(data, &mut at)?;
                 let len = varlen(data, &mut at)?;
                 let body = slice(data, &mut at, len)?;
@@ -147,9 +154,11 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
                 }
             }
             0xf0 | 0xf7 => {
+                running = 0;
                 let len = varlen(data, &mut at)?;
                 slice(data, &mut at, len)?;
             }
+            0xf1..=0xfe => return Err(malformed("system message inside a track")),
             _ => {
                 running = status;
                 let data_len = if matches!(status & 0xf0, 0xc0 | 0xd0) {
@@ -158,13 +167,15 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
                     2
                 };
                 let body = slice(data, &mut at, data_len)?;
+                if body.iter().any(|b| b & 0x80 != 0) {
+                    return Err(malformed("status byte where a data byte belongs"));
+                }
                 let key = (status & 0x0f, body[0]);
                 let kind = status & 0xf0;
                 if kind == 0x90 && body[1] > 0 {
-                    open.push((key, position));
+                    open.entry(key).or_default().push_back(position);
                 } else if kind == 0x80 || kind == 0x90 {
-                    if let Some(index) = open.iter().position(|(k, _)| *k == key) {
-                        let (_, start) = open.remove(index);
+                    if let Some(start) = open.get_mut(&key).and_then(VecDeque::pop_front) {
                         result.notes.push(RawNote {
                             start,
                             end: position,
@@ -177,10 +188,13 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
     }
     // A note never released ends where the track ends.
     let end = tick as f64 * scale;
-    result.notes.extend(
-        open.into_iter()
-            .map(|((_, pitch), start)| RawNote { start, end, pitch }),
-    );
+    result
+        .notes
+        .extend(open.into_iter().flat_map(|((_, pitch), starts)| {
+            starts
+                .into_iter()
+                .map(move |start| RawNote { start, end, pitch })
+        }));
     result
         .notes
         .sort_by(|a, b| a.start.total_cmp(&b.start).then(a.pitch.cmp(&b.pitch)));

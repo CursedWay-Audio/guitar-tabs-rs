@@ -69,3 +69,53 @@ fn a_header_counting_too_many_tracks_reads_the_ones_present() {
     bytes[11] = 3;
     assert_eq!(parse(&bytes).expect("parses").tracks.len(), 1);
 }
+
+#[test]
+fn running_status_ends_at_a_meta_event() {
+    // Note on, a meta event, then a data byte with no status of its own.
+    let events = vec![
+        (0, vec![0x90, 40, 90]),
+        (10, vec![0xff, 0x01, 0]),
+        (10, vec![40, 0]),
+    ];
+    assert!(parse(&smf_bytes(480, &[events])).is_err());
+}
+
+#[test]
+fn system_messages_and_bad_data_bytes_are_malformed() {
+    assert!(parse(&smf_bytes(480, &[vec![(0, vec![0xf8])]])).is_err());
+    assert!(parse(&smf_bytes(480, &[vec![(0, vec![0x90, 0xff, 0x40])]])).is_err());
+}
+
+#[test]
+fn many_open_notes_of_one_pitch_close_oldest_first() {
+    let mut events = Vec::new();
+    for tick in 0..2000u32 {
+        events.push((tick, vec![0x90, 40, 90]));
+    }
+    for tick in 2000..4000u32 {
+        events.push((tick, vec![0x80, 40, 0]));
+    }
+    let smf = parse(&smf_bytes(480, &[events])).expect("parses");
+    assert_eq!(smf.tracks[0].notes.len(), 2000);
+    assert_eq!(
+        (smf.tracks[0].notes[0].start, smf.tracks[0].notes[0].end),
+        (0.0, 2000.0)
+    );
+}
+
+#[test]
+fn an_unknown_chunk_after_the_last_track_ends_the_file() {
+    let mut bytes = smf_bytes(480, &[track_events("Lead", &[(0, 480, 40)])]);
+    bytes[11] = 2;
+    bytes.extend(b"XYZW\0\0\0\x02ab");
+    assert_eq!(parse(&bytes).expect("parses").tracks.len(), 1);
+}
+
+#[test]
+fn padding_after_the_last_track_is_ignored() {
+    let mut bytes = smf_bytes(480, &[track_events("Lead", &[(0, 480, 40)])]);
+    bytes[11] = 2;
+    bytes.extend([0, 0, 0]);
+    assert_eq!(parse(&bytes).expect("parses").tracks.len(), 1);
+}

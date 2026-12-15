@@ -56,3 +56,8 @@ fn parse_note_name_inverts_note_name() {
     assert_eq!(parse_note_name("C#"), None);
     assert_eq!(parse_note_name(""), None);
 }
+
+#[test]
+fn parse_note_name_refuses_octaves_that_overflow() {
+    assert_eq!(parse_note_name("C999999999"), None);
+}
