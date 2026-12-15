@@ -103,6 +103,13 @@ fn a_score_written_from_scratch_has_the_entries_guitar_pro_8_needs() {
         [0, 0, 0, 4, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
     );
     assert_eq!(Gp::read(&Gp::write(&doc).unwrap()).unwrap().tracks.len(), 3);
+
+    doc.tracks.truncate(1);
+    let written = container::read_entries(&Gp::write(&doc).unwrap()).unwrap();
+    assert_eq!(
+        written[1].1,
+        [0, 0, 0, 2, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 2, 0, 0, 0, 1]
+    );
 }
 
 #[test]
