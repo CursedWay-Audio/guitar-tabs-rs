@@ -66,6 +66,40 @@ sound. Lyric syllables are UTF-8 lyric meta events (`FF 05`) at the beat onset
 on their own track, including during repeats. The reader skips lyric and tempo
 events and leaves `tempo_map` empty.
 
+## MIDI import for transcriptions
+
+`format::midi_import::import` builds a tablature score from a MIDI file with one
+track per instrument, such as the output of an audio-to-MIDI transcription
+(`tabs from-midi` on the command line). Each output track names its MIDI track
+(by name or chunk index), its kind (guitar, bass or drums) and its tuning.
+
+- Every time-signature change is kept, so the bars are the MIDI bars; a change
+  inside a bar is an error.
+- The tempo map is kept at bar resolution: each bar gets the tempo that gives it
+  its length in seconds, so a tempo that moves inside a bar still keeps every
+  bar where it was.
+- Note starts and ends are quantized to the grid (sixteenths by default). With
+  several grids, each quarter-note span of each track takes the one its note
+  starts fit best, so `16,12` mixes sixteenths and eighth-note triplets. Notes
+  get the fewest written rhythms that fill their length, tied across barlines,
+  with rests in between.
+- Notes that start together are one beat; a note still sounding at the next
+  beat is cut there (one voice per track).
+- Guitar and bass notes get a string and fret: a minimum-cost path over the
+  playable placements, one note per string, that prefers open strings and low
+  positions and keeps the hand still. A note out of the tuning's range (below
+  the lowest open string or above fret 24 of the highest) is an error naming the
+  bar.
+- Drum notes keep their General MIDI pitch.
+
+```sh
+tabs from-midi demo.mid demo.gp \
+  --track "Guitar L:guitar:G#1,D#2,G#2,C#3,F#3,A#3,D#4" \
+  --track "Bass:bass:G#0,D#1,G#1,C#2,F#2" \
+  --track "3=Drums:drums" \
+  --grid 16,12 --markers check.json   # [{"bar": 12, "text": "check: pitch"}]
+```
+
 ## Lyrics in MusicXML and ASCII
 
 MusicXML reads and writes lyric text on notes, preserving beat positions and

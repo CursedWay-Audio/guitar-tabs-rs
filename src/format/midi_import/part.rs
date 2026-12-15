@@ -1,0 +1,397 @@
+//! One track's notes: quantized, grouped into beats and written into bars.
+
+use super::fingering::{finger, MAX_FRET};
+use super::layout::Layout;
+use super::smf::RawNote;
+use super::{invalid, Ids, Instrument, TrackSpec, WHOLE};
+use crate::error::Result;
+use crate::model::{Bar, Beat, Note, NoteValue, Rhythm, Technique, Voice};
+use crate::pitch::names::note_name;
+use std::collections::BTreeMap;
+
+/// Notes struck together, quantized: they sound from `start` to `end`.
+#[derive(Debug, Clone, PartialEq)]
+struct Chord {
+    start: u64,
+    end: u64,
+    pitches: Vec<i32>,
+}
+
+/// A track's quantized notes with the grid each quarter-note span uses.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Part {
+    chords: Vec<Chord>,
+    /// (start, length, grid step) of every span.
+    spans: Vec<(u64, u64, u64)>,
+}
+
+fn gcd(a: u64, b: u64) -> u64 {
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
+}
+
+fn span_of<T>(spans: &[(u64, u64, T)], position: f64) -> usize {
+    spans
+        .partition_point(|(start, ..)| *start as f64 <= position)
+        .saturating_sub(1)
+}
+
+fn snap(start: u64, len: u64, step: u64, position: f64) -> u64 {
+    let steps = ((position - start as f64) / step as f64).round().max(0.0) as u64;
+    (start + steps * step).min(start + len)
+}
+
+impl Part {
+    /// Quantizes `notes` onto `layout`: each span takes the step from `steps`
+    /// that its note starts fit best, the first on a tie.
+    pub fn quantize(layout: &Layout, steps: &[u64], notes: &[RawNote]) -> Self {
+        let mut spans: Vec<(u64, u64, Vec<f64>)> = layout
+            .spans()
+            .into_iter()
+            .map(|(start, len)| (start, len, Vec::new()))
+            .collect();
+        for note in notes {
+            let index = span_of(&spans, note.start);
+            spans[index].2.push(note.start);
+        }
+        let spans: Vec<(u64, u64, u64)> = spans
+            .into_iter()
+            .map(|(start, len, onsets)| {
+                let fitting: Vec<u64> = steps
+                    .iter()
+                    .copied()
+                    .filter(|step| len % step == 0)
+                    .collect();
+                // A short final span no grid divides falls back to their common step.
+                let step = if fitting.is_empty() {
+                    gcd(steps[0], len)
+                } else {
+                    let error = |step: u64| -> f64 {
+                        onsets
+                            .iter()
+                            .map(|at| (at - snap(start, len, step, *at) as f64).abs())
+                            .sum()
+                    };
+                    fitting
+                        .iter()
+                        .copied()
+                        .fold((f64::INFINITY, fitting[0]), |best, step| {
+                            let error = error(step);
+                            if error < best.0 - 1e-9 {
+                                (error, step)
+                            } else {
+                                best
+                            }
+                        })
+                        .1
+                };
+                (start, len, step)
+            })
+            .collect();
+        let quantize = |position: f64| {
+            let (start, len, step) = spans[span_of(&spans, position)];
+            snap(start, len, step, position)
+        };
+        let mut chords: BTreeMap<u64, (u64, Vec<i32>)> = BTreeMap::new();
+        for note in notes {
+            let start = quantize(note.start);
+            if start >= layout.end {
+                continue;
+            }
+            let (_, _, step) = spans[span_of(&spans, start as f64)];
+            let end = quantize(note.end).max(start + step).min(layout.end);
+            let chord = chords.entry(start).or_insert((end, Vec::new()));
+            chord.0 = chord.0.max(end);
+            if !chord.1.contains(&i32::from(note.pitch)) {
+                chord.1.push(i32::from(note.pitch));
+            }
+        }
+        let starts: Vec<u64> = chords.keys().copied().collect();
+        let chords = chords
+            .into_iter()
+            .enumerate()
+            .map(|(index, (start, (end, mut pitches)))| {
+                pitches.sort_unstable();
+                // One voice: a chord stops where the next one starts.
+                let end = starts.get(index + 1).map_or(end, |next| end.min(*next));
+                Chord {
+                    start,
+                    end,
+                    pitches,
+                }
+            })
+            .collect();
+        Self { chords, spans }
+    }
+
+    /// Where the last note ends.
+    pub fn end(&self) -> u64 {
+        self.chords.last().map_or(0, |chord| chord.end)
+    }
+
+    /// The written bars of this part, one per bar of `layout`.
+    pub fn bars(&self, layout: &Layout, spec: &TrackSpec, ids: &mut Ids) -> Result<Vec<Bar>> {
+        let notes = self.notes(layout, spec)?;
+        let mut beats: Vec<Vec<Beat>> = vec![Vec::new(); layout.bars.len()];
+        let mut cursor = 0;
+        for (chord, notes) in self.chords.iter().zip(&notes) {
+            self.fill(layout, spec, ids, &mut beats, cursor, chord.start, &[])?;
+            self.fill(layout, spec, ids, &mut beats, chord.start, chord.end, notes)?;
+            cursor = chord.end;
+        }
+        self.fill(layout, spec, ids, &mut beats, cursor, layout.end, &[])?;
+        let clef = match spec.instrument {
+            Instrument::Guitar => "G2",
+            Instrument::Bass => "F4",
+            Instrument::Drums => "Neutral",
+        };
+        Ok(beats
+            .into_iter()
+            .map(|beats| {
+                let id = Ids::next(&mut ids.bar);
+                Bar {
+                    id,
+                    clef: Some(clef.into()),
+                    voices: vec![Voice { id, beats }],
+                }
+            })
+            .collect())
+    }
+
+    /// The notes of every chord: string and fret for a fretted instrument,
+    /// the drum pitch as articulation for drums. Ids are set when written.
+    fn notes(&self, layout: &Layout, spec: &TrackSpec) -> Result<Vec<Vec<Note>>> {
+        let note = |midi: i32| Note {
+            id: 0,
+            midi: Some(midi),
+            string: None,
+            fret: None,
+            articulation: None,
+            techniques: Vec::new(),
+        };
+        if spec.instrument == Instrument::Drums {
+            return Ok(self
+                .chords
+                .iter()
+                .map(|chord| {
+                    chord
+                        .pitches
+                        .iter()
+                        .map(|&pitch| Note {
+                            articulation: Some(pitch),
+                            ..note(pitch)
+                        })
+                        .collect()
+                })
+                .collect());
+        }
+        let tuning = &spec.tuning;
+        let (Some(&low), Some(&high)) = (tuning.iter().min(), tuning.iter().max()) else {
+            return Err(invalid(format!("track {:?} has no tuning", spec.name)));
+        };
+        let place = |chord: &Chord| {
+            format!(
+                "track {:?}, bar {}",
+                spec.name,
+                layout.bar_of(chord.start) + 1
+            )
+        };
+        let names = |pitches: &[i32]| {
+            pitches
+                .iter()
+                .map(|p| note_name(*p))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        for chord in &self.chords {
+            for &pitch in &chord.pitches {
+                if pitch < low {
+                    return Err(invalid(format!(
+                        "{}: {} is below the lowest string ({})",
+                        place(chord),
+                        note_name(pitch),
+                        note_name(low)
+                    )));
+                }
+                if pitch > high + MAX_FRET {
+                    return Err(invalid(format!(
+                        "{}: {} is above fret {MAX_FRET} of the highest string ({})",
+                        place(chord),
+                        note_name(pitch),
+                        note_name(high)
+                    )));
+                }
+            }
+            if chord.pitches.len() > tuning.len() {
+                return Err(invalid(format!(
+                    "{}: {} notes at once ({}) on {} strings",
+                    place(chord),
+                    chord.pitches.len(),
+                    names(&chord.pitches),
+                    tuning.len()
+                )));
+            }
+        }
+        let pitches: Vec<Vec<i32>> = self
+            .chords
+            .iter()
+            .map(|chord| chord.pitches.clone())
+            .collect();
+        let placements = finger(&pitches, tuning).map_err(|index| {
+            let chord = &self.chords[index];
+            invalid(format!(
+                "{}: chord {} cannot be played with one note per string",
+                place(chord),
+                names(&chord.pitches)
+            ))
+        })?;
+        Ok(self
+            .chords
+            .iter()
+            .zip(placements)
+            .map(|(chord, placement)| {
+                chord
+                    .pitches
+                    .iter()
+                    .zip(placement)
+                    .map(|(&pitch, (string, fret))| Note {
+                        string: Some(string),
+                        fret: Some(fret),
+                        ..note(pitch)
+                    })
+                    .collect()
+            })
+            .collect())
+    }
+
+    /// Writes `notes` (a rest when empty) from `from` to `to`, split at
+    /// barlines and into written rhythms, the pieces tied together.
+    #[allow(clippy::too_many_arguments)]
+    fn fill(
+        &self,
+        layout: &Layout,
+        spec: &TrackSpec,
+        ids: &mut Ids,
+        beats: &mut [Vec<Beat>],
+        from: u64,
+        to: u64,
+        notes: &[Note],
+    ) -> Result<()> {
+        let mut pieces = Vec::new();
+        let mut at = from;
+        while at < to {
+            let bar = layout.bar_of(at);
+            let end = to.min(layout.bar_end(bar));
+            for rhythm in self.rhythms(layout, bar, at, end).ok_or_else(|| {
+                invalid(format!(
+                    "track {:?}, bar {}: no written rhythm fills ticks {at}..{end}",
+                    spec.name,
+                    bar + 1
+                ))
+            })? {
+                pieces.push((bar, rhythm));
+            }
+            at = end;
+        }
+        let count = pieces.len();
+        for (index, (bar, rhythm)) in pieces.into_iter().enumerate() {
+            let notes = notes
+                .iter()
+                .map(|note| {
+                    let mut note = note.clone();
+                    note.id = Ids::next(&mut ids.note);
+                    if index + 1 < count {
+                        note.techniques.push(Technique::TieOrigin);
+                    }
+                    if index > 0 {
+                        note.techniques.push(Technique::TieDestination);
+                    }
+                    note
+                })
+                .collect();
+            beats[bar].push(Beat {
+                id: Ids::next(&mut ids.beat),
+                rhythm,
+                notes,
+                dynamic: None,
+            });
+        }
+        Ok(())
+    }
+
+    /// The fewest written rhythms from `from` to `to` inside bar `bar`, each
+    /// ending on a grid point, longest first.
+    fn rhythms(&self, layout: &Layout, bar: usize, from: u64, to: u64) -> Option<Vec<Rhythm>> {
+        let (bar_start, bar_end) = (layout.bars[bar].0, layout.bar_end(bar));
+        let first = self.spans.partition_point(|(start, ..)| *start < bar_start);
+        let mut points: Vec<u64> = self.spans[first..]
+            .iter()
+            .take_while(|(start, ..)| *start < bar_end)
+            .flat_map(|&(start, len, step)| (0..len / step).map(move |k| start + k * step))
+            .chain([bar_end, from, to])
+            .filter(|point| (from..=to).contains(point))
+            .collect();
+        points.sort_unstable();
+        points.dedup();
+        let durations = durations();
+        // Fewest pieces from each point to `to`, filled from the end.
+        let mut fewest: BTreeMap<u64, usize> = BTreeMap::from([(to, 0)]);
+        for &point in points.iter().rev().skip(1) {
+            let best = durations
+                .iter()
+                .filter_map(|(ticks, _)| fewest.get(&(point + ticks)))
+                .min();
+            if let Some(best) = best {
+                fewest.insert(point, best + 1);
+            }
+        }
+        let mut result = Vec::new();
+        let mut at = from;
+        while at < to {
+            let need = fewest.get(&at)? - 1;
+            let (ticks, rhythm) = durations
+                .iter()
+                .find(|(ticks, _)| fewest.get(&(at + ticks)) == Some(&need))?;
+            result.push(*rhythm);
+            at += ticks;
+        }
+        Some(result)
+    }
+}
+
+/// Written rhythms with their length in output ticks, longest first: plain,
+/// dotted and triplet values from a whole note down to a sixty-fourth.
+fn durations() -> Vec<(u64, Rhythm)> {
+    let values = [
+        NoteValue::Whole,
+        NoteValue::Half,
+        NoteValue::Quarter,
+        NoteValue::Eighth,
+        NoteValue::Sixteenth,
+        NoteValue::ThirtySecond,
+        NoteValue::SixtyFourth,
+    ];
+    let mut out: Vec<(u64, Rhythm)> = values
+        .into_iter()
+        .flat_map(|value| {
+            [(0, None), (1, None), (0, Some((3, 2)))].map(|(dots, tuplet)| Rhythm {
+                value,
+                dots,
+                tuplet,
+            })
+        })
+        .map(|rhythm| {
+            let (n, d) = rhythm.as_fraction();
+            (WHOLE * n / d, rhythm)
+        })
+        .collect();
+    out.sort_by_key(|(ticks, _)| std::cmp::Reverse(*ticks));
+    out
+}
+
+#[cfg(test)]
+#[path = "part_test.rs"]
+mod tests;

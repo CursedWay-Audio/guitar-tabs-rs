@@ -100,7 +100,7 @@ cargo add guitar-tabs
 cargo add guitar-tabs --features midi,musicxml,ai-anthropic
 ```
 
-The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`):
+The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`, `from-midi`):
 
 ```sh
 cargo install --git https://github.com/CursedWay-Audio/guitar-tabs-rs tabs

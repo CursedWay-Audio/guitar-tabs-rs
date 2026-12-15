@@ -48,6 +48,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | techniques over a selection | `selection::set_technique`, `selection::clear_technique` | — |
 | compare two versions | `diff::diff(&left, &right)` → `ScoreDiff` | `tabs diff a.gp b.gp` |
 | export MIDI | `format::midi` (feature `midi`) | `tabs midi in.gp out.mid` |
+| tab a MIDI transcription | `format::midi_import::import` (feature `midi`) | `tabs from-midi in.mid out.gp --track …` |
 | add drums / bass / harmony | `facade::generation::{generate_drums, generate_bass, generate_harmony}` | — |
 | write a riff from a spec | `facade::generation::write_riff` | — |
 | arrange motifs into a song | `facade::generation::arrange` | — |

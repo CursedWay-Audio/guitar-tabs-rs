@@ -38,6 +38,8 @@ pub mod ascii;
 pub mod html;
 #[cfg(feature = "midi")]
 pub mod midi;
+#[cfg(feature = "midi")]
+pub mod midi_import;
 #[cfg(feature = "musicxml")]
 pub mod musicxml;
 #[cfg(feature = "pdf")]

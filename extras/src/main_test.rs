@@ -190,3 +190,127 @@ fn diff_json_bar_entries_are_flat_and_one_based() {
     assert_eq!(bar["bar"], 2);
     assert_eq!(bar["beats"][0], 1, "beats are one-based too");
 }
+
+/// A format 1 MIDI file, 480 ticks per quarter: a conductor track, then one
+/// named track per entry holding (start, end, pitch) notes.
+fn midi_file(tracks: &[(&str, &[(u32, u32, u8)])]) -> Vec<u8> {
+    let chunk = |data: Vec<u8>| {
+        let mut out = b"MTrk".to_vec();
+        out.extend((data.len() as u32).to_be_bytes());
+        out.extend(data);
+        out
+    };
+    let mut out = b"MThd\0\0\0\x06\0\x01".to_vec();
+    out.extend((tracks.len() as u16 + 1).to_be_bytes());
+    out.extend(480u16.to_be_bytes());
+    out.extend(chunk(vec![0, 0xff, 0x58, 4, 4, 2, 24, 8, 0, 0xff, 0x2f, 0]));
+    for (name, notes) in tracks {
+        let mut events: Vec<(u32, [u8; 3])> = notes
+            .iter()
+            .flat_map(|&(start, end, pitch)| [(start, [0x90, pitch, 100]), (end, [0x80, pitch, 0])])
+            .collect();
+        events.sort_by_key(|(at, event)| (*at, event[0]));
+        let mut data = vec![0, 0xff, 0x03, name.len() as u8];
+        data.extend(name.as_bytes());
+        let mut previous = 0;
+        for (at, event) in events {
+            // Deltas below 128 ticks fit one byte; larger ones need the varlen form.
+            let mut delta = at - previous;
+            let mut bytes = vec![(delta & 0x7f) as u8];
+            delta >>= 7;
+            while delta > 0 {
+                bytes.insert(0, (delta & 0x7f) as u8 | 0x80);
+                delta >>= 7;
+            }
+            data.extend(bytes);
+            data.extend(event);
+            previous = at;
+        }
+        data.extend([0, 0xff, 0x2f, 0]);
+        out.extend(chunk(data));
+    }
+    out
+}
+
+#[test]
+fn track_spec_reads_source_kind_and_tuning() {
+    let spec = track_spec("2=Guitar L:guitar:G#1,D#2,G#2,C#3,F#3,A#3,D#4").expect("parses");
+    assert_eq!(spec.source, Source::Index(1));
+    assert_eq!(spec.name, "Guitar L");
+    assert_eq!(spec.tuning, [32, 39, 44, 49, 54, 58, 63]);
+    let spec = track_spec("Drums:drums").expect("parses");
+    assert_eq!(spec.source, Source::Name("Drums".into()));
+    assert_eq!(spec.instrument, Instrument::Drums);
+    assert!(track_spec("Bass:bass").is_err(), "a bass needs a tuning");
+    assert!(track_spec("Bass:cello:E1").is_err());
+    assert!(track_spec("Bass:bass:E1,X2").is_err());
+}
+
+#[test]
+fn from_midi_writes_a_score_with_markers() {
+    let scratch = Scratch::new("from-midi");
+    let input = scratch.path("in.mid");
+    fs::write(
+        &input,
+        midi_file(&[
+            ("Gtr", &[(0, 480, 32), (1920, 2400, 39)]),
+            ("Bass", &[(0, 960, 20)]),
+        ]),
+    )
+    .expect("save midi");
+    let markers = scratch.path("markers.json");
+    fs::write(
+        &markers,
+        r#"[{"bar": 2, "text": "check: pitch"}, {"bar": 2, "text": "check: rhythm"}]"#,
+    )
+    .expect("save markers");
+    let output = scratch.path("out.gp");
+    let report = json(&[
+        "from-midi",
+        &input,
+        &output,
+        "--track",
+        "Gtr=Guitar L:guitar:G#1,D#2,G#2,C#3,F#3,A#3,D#4",
+        "--track",
+        "Bass:bass:G#0,D#1,G#1,C#2,F#2",
+        "--grid",
+        "16,12",
+        "--markers",
+        &markers,
+    ]);
+    assert_eq!(report["command"], "from-midi");
+    assert_eq!(report["tracks"], 2);
+    assert_eq!(report["bars"], 2);
+    assert_eq!(report["notes"], 3);
+    let info = json(&["info", &output]);
+    assert_eq!(info["tracks"][0]["name"], "Guitar L");
+    assert_eq!(
+        info["tracks"][0]["tuning"].as_array().map(Vec::len),
+        Some(7)
+    );
+    assert_eq!(info["sections"][0]["bar"], 2);
+    assert_eq!(info["sections"][0]["label"], "check: pitch / check: rhythm");
+}
+
+#[test]
+fn from_midi_names_the_bar_of_an_unplayable_note() {
+    let scratch = Scratch::new("from-midi-range");
+    let input = scratch.path("in.mid");
+    fs::write(
+        &input,
+        midi_file(&[("Gtr", &[(0, 480, 40), (1920, 2400, 30)])]),
+    )
+    .expect("save");
+    let args = [
+        "from-midi",
+        &input,
+        &scratch.path("out.gp"),
+        "--track",
+        "Gtr:guitar:E2,A2,D3,G3,B3,E4",
+    ];
+    let error = execute(args.iter().map(|arg| arg.to_string()).collect())
+        .err()
+        .expect("fails")
+        .to_string();
+    assert!(error.contains("bar 2"), "{error}");
+}

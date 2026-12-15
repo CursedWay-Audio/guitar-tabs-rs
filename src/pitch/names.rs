@@ -30,6 +30,37 @@ pub fn note_name(midi: i32) -> String {
     format!("{}{}", pitch_class_name(midi), midi.div_euclid(12) - 1)
 }
 
+/// Parses a name such as `G#1`, `Db2` or `C-1` back into a MIDI pitch, the
+/// inverse of [`note_name`]; `None` for anything else.
+///
+/// ```
+/// use guitar_tabs::pitch::names::parse_note_name;
+///
+/// assert_eq!(parse_note_name("G#1"), Some(32));
+/// assert_eq!(parse_note_name("Eb2"), Some(39));
+/// ```
+pub fn parse_note_name(name: &str) -> Option<i32> {
+    let mut chars = name.trim().chars();
+    let class = match chars.next()?.to_ascii_uppercase() {
+        'C' => 0,
+        'D' => 2,
+        'E' => 4,
+        'F' => 5,
+        'G' => 7,
+        'A' => 9,
+        'B' => 11,
+        _ => return None,
+    };
+    let rest = chars.as_str();
+    let (shift, octave) = match rest.chars().next()? {
+        '#' => (1, &rest[1..]),
+        'b' => (-1, &rest[1..]),
+        _ => (0, rest),
+    };
+    let octave: i32 = octave.parse().ok()?;
+    Some((octave + 1) * 12 + class + shift)
+}
+
 /// One label per string, **highest-pitched string first**, as tablature is read.
 ///
 /// `tuning` is lowest string first, as [`crate::model::Track::tuning`] stores it.
