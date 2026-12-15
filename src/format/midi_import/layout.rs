@@ -47,7 +47,8 @@ impl Layout {
                 }
                 meters.next();
             }
-            if bars.len() as u64 >= MAX_BARS {
+            // Only bars that hold music count; the overshoot past `last` is trimmed.
+            if bars.len() as u64 >= MAX_BARS && (start as f64) < last {
                 return Err(Error::LimitExceeded {
                     resource: "MIDI bars",
                     limit: MAX_BARS as usize,

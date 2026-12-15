@@ -58,7 +58,10 @@ pub fn parse_note_name(name: &str) -> Option<i32> {
         _ => (0, rest),
     };
     let octave: i32 = octave.parse().ok()?;
-    Some((octave + 1) * 12 + class + shift)
+    octave
+        .checked_add(1)?
+        .checked_mul(12)?
+        .checked_add(class + shift)
 }
 
 /// One label per string, **highest-pitched string first**, as tablature is read.

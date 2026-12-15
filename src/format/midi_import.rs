@@ -31,6 +31,8 @@ use smf::{RawNote, Smf};
 
 /// Output ticks in a whole note.
 const WHOLE: u64 = 1920;
+/// The grids [`Options::grids`] accepts.
+const GRIDS: [u32; 8] = [4, 8, 12, 16, 24, 32, 48, 64];
 /// The most bars an import builds.
 const MAX_BARS: u64 = 10_000;
 
@@ -73,7 +75,7 @@ pub struct Options {
     /// The written tracks, in order.
     pub tracks: Vec<TrackSpec>,
     /// Allowed grids as divisions of a whole note: `16` for sixteenths, `12`
-    /// for eighth-note triplets. Each must be a multiple of 4 that divides 1920.
+    /// for eighth-note triplets. Each must be 4, 8, 12, 16, 24, 32, 48 or 64.
     pub grids: Vec<u32>,
 }
 
@@ -103,6 +105,16 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
     let steps = grid_steps(&options.grids)?;
     if options.tracks.is_empty() {
         return Err(invalid("no track to import".into()));
+    }
+    for spec in &options.tracks {
+        if spec.instrument != Instrument::Drums
+            && spec.tuning.iter().any(|pitch| !(0..=127).contains(pitch))
+        {
+            return Err(invalid(format!(
+                "track {:?}: tuning {:?} is outside MIDI pitches 0 to 127",
+                spec.name, spec.tuning
+            )));
+        }
     }
     let sources = options
         .tracks
@@ -165,9 +177,10 @@ fn grid_steps(grids: &[u32]) -> Result<Vec<u64>> {
     grids
         .iter()
         .map(|&grid| {
-            if grid == 0 || !grid.is_multiple_of(4) || !WHOLE.is_multiple_of(u64::from(grid)) {
+            // Grids whose step the written rhythms can always fill.
+            if !GRIDS.contains(&grid) {
                 Err(invalid(format!(
-                    "grid {grid} is not a multiple of 4 dividing 1920 (4, 8, 12, 16, 24, 32, 48, 64)"
+                    "grid {grid} is not one of 4, 8, 12, 16, 24, 32, 48, 64"
                 )))
             } else {
                 Ok(WHOLE / u64::from(grid))
@@ -194,7 +207,7 @@ fn resolve<'a>(smf: &'a Smf, spec: &TrackSpec) -> Result<&'a [RawNote]> {
     match found {
         Some(track) => Ok(&track.notes),
         None => Err(invalid(format!(
-            "no MIDI track {:?} for {:?}; the file has: {names}",
+            "no MIDI track {:?} for {:?}; the file has, numbered from 1 (Source::Index is the number minus 1): {names}",
             spec.source, spec.name
         ))),
     }
