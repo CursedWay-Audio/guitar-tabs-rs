@@ -111,3 +111,11 @@ fn an_unknown_chunk_after_the_last_track_ends_the_file() {
     bytes.extend(b"XYZW\0\0\0\x02ab");
     assert_eq!(parse(&bytes).expect("parses").tracks.len(), 1);
 }
+
+#[test]
+fn padding_after_the_last_track_is_ignored() {
+    let mut bytes = smf_bytes(480, &[track_events("Lead", &[(0, 480, 40)])]);
+    bytes[11] = 2;
+    bytes.extend([0, 0, 0]);
+    assert_eq!(parse(&bytes).expect("parses").tracks.len(), 1);
+}

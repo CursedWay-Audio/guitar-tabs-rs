@@ -91,11 +91,11 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Smf> {
     let scale = QUARTER / f64::from(division);
     let mut smf = Smf::default();
     // A header that counts more chunks than the file holds reads what is there.
-    while smf.tracks.len() < usize::from(count) && at < bytes.len() {
+    while smf.tracks.len() < usize::from(count) && bytes.len().saturating_sub(at) >= 8 {
         // Unknown chunks are skipped, as the standard asks.
         loop {
-            // Trailing unknown chunks after the last track end the file.
-            if at >= bytes.len() {
+            // Trailing unknown chunks or padding after the last track end the file.
+            if bytes.len().saturating_sub(at) < 8 {
                 break;
             }
             let kind = slice(bytes, &mut at, 4)?;
