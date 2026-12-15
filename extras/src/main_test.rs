@@ -193,7 +193,10 @@ fn diff_json_bar_entries_are_flat_and_one_based() {
 
 /// A format 1 MIDI file, 480 ticks per quarter: a conductor track, then one
 /// named track per entry holding (start, end, pitch) notes.
-fn midi_file(tracks: &[(&str, &[(u32, u32, u8)])]) -> Vec<u8> {
+/// (start, end, pitch) of each note of a track.
+type Notes<'a> = &'a [(u32, u32, u8)];
+
+fn midi_file(tracks: &[(&str, Notes)]) -> Vec<u8> {
     let chunk = |data: Vec<u8>| {
         let mut out = b"MTrk".to_vec();
         out.extend((data.len() as u32).to_be_bytes());
