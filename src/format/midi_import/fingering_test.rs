@@ -36,3 +36,11 @@ fn an_unplayable_chord_reports_its_index() {
     // Two notes only the low string can reach.
     assert_eq!(finger(&[vec![40], vec![41, 42]], &E_STANDARD), Err(1));
 }
+
+#[test]
+fn a_stretch_beyond_seven_frets_is_not_played() {
+    // Two strings, E2 and C#3: F2 is fret 1 of the low string, so E4 needs
+    // fret 15 of the other (a 14-fret stretch) and G3 fret 6 (5 frets).
+    assert_eq!(finger(&[vec![41, 64]], &[40, 49]), Err(0));
+    assert!(finger(&[vec![41, 55]], &[40, 49]).is_ok());
+}

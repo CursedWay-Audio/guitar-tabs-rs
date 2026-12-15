@@ -3,11 +3,15 @@
 //! Each chord (the notes struck together) gets every playable placement, one
 //! note per string, and a minimum-cost path picks one placement per chord:
 //! moving the hand costs the distance in frets, a higher position costs a
-//! little, and a stretch beyond five frets costs a lot. Open strings need no
+//! little, and a stretch beyond four frets costs a lot; beyond seven it is not
+//! played at all. Open strings need no
 //! hand position, so they are preferred where they fit.
 
 /// The highest fret a placement may use.
 pub(super) const MAX_FRET: i32 = 24;
+
+/// The widest stretch between fretted notes of one chord, in frets.
+const MAX_STRETCH: i32 = 7;
 
 /// Placements kept per chord, cheapest first, so wide chords on many strings
 /// stay fast.
@@ -49,7 +53,14 @@ fn placements(pitches: &[i32], tuning: &[i32]) -> Vec<Candidate> {
         out: &mut Vec<Placement>,
     ) {
         let Some((&pitch, rest)) = pitches.split_first() else {
-            out.push(current.clone());
+            let fretted = current
+                .iter()
+                .map(|(_, fret)| *fret)
+                .filter(|fret| *fret > 0);
+            let span = fretted.clone().max().unwrap_or(0) - fretted.min().unwrap_or(0);
+            if span <= MAX_STRETCH {
+                out.push(current.clone());
+            }
             return;
         };
         for (string, open) in tuning.iter().enumerate() {

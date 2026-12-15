@@ -89,7 +89,8 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Smf> {
     }
     let scale = QUARTER / f64::from(division);
     let mut smf = Smf::default();
-    for _ in 0..count {
+    // A header that counts more chunks than the file holds reads what is there.
+    while smf.tracks.len() < usize::from(count) && at < bytes.len() {
         // Unknown chunks are skipped, as the standard asks.
         loop {
             let kind = slice(bytes, &mut at, 4)?;

@@ -520,9 +520,10 @@ fn track_spec(text: &str) -> CliResult<TrackSpec> {
     }
     let source = match source.map(str::trim) {
         None => Source::Name(name.into()),
-        Some(number) if number.parse::<usize>().is_ok_and(|n| n > 0) => {
-            Source::Index(number.parse::<usize>()? - 1)
-        }
+        Some(number) if number.parse::<usize>().is_ok() => match number.parse::<usize>()? {
+            0 => return Err(format!("track {text:?}: MIDI track numbers start at 1").into()),
+            number => Source::Index(number - 1),
+        },
         Some(source) => Source::Name(source.into()),
     };
     Ok(TrackSpec {

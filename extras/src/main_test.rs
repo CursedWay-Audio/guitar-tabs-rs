@@ -191,11 +191,11 @@ fn diff_json_bar_entries_are_flat_and_one_based() {
     assert_eq!(bar["beats"][0], 1, "beats are one-based too");
 }
 
-/// A format 1 MIDI file, 480 ticks per quarter: a conductor track, then one
-/// named track per entry holding (start, end, pitch) notes.
 /// (start, end, pitch) of each note of a track.
 type Notes<'a> = &'a [(u32, u32, u8)];
 
+/// A format 1 MIDI file, 480 ticks per quarter: a conductor track, then one
+/// named track per entry holding (start, end, pitch) notes.
 fn midi_file(tracks: &[(&str, Notes)]) -> Vec<u8> {
     let chunk = |data: Vec<u8>| {
         let mut out = b"MTrk".to_vec();
@@ -245,6 +245,10 @@ fn track_spec_reads_source_kind_and_tuning() {
     assert_eq!(spec.source, Source::Name("Drums".into()));
     assert_eq!(spec.instrument, Instrument::Drums);
     assert!(track_spec("Bass:bass").is_err(), "a bass needs a tuning");
+    assert!(
+        track_spec("0=Bass:bass:E1").is_err(),
+        "track numbers start at 1"
+    );
     assert!(track_spec("Bass:cello:E1").is_err());
     assert!(track_spec("Bass:bass:E1,X2").is_err());
 }

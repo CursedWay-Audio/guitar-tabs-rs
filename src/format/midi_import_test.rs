@@ -340,3 +340,17 @@ fn grids_must_divide_a_quarter_evenly() {
     };
     assert!(import(&bytes, &options).is_err());
 }
+
+#[test]
+fn a_drum_pitch_outside_general_midi_names_its_bar() {
+    let bytes = smf_bytes(
+        480,
+        &[track_events("Drums", &[(0, 120, 36), (1920, 2040, 27)])],
+    );
+    let options = Options {
+        tracks: vec![spec("Drums", Instrument::Drums, &[])],
+        ..Options::default()
+    };
+    let error = import(&bytes, &options).unwrap_err().to_string();
+    assert!(error.contains("bar 2"), "{error}");
+}

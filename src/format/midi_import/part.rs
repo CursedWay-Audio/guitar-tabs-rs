@@ -173,6 +173,19 @@ impl Part {
             techniques: Vec::new(),
         };
         if spec.instrument == Instrument::Drums {
+            if let Some(chord) = self.chords.iter().find(|chord| {
+                chord
+                    .pitches
+                    .iter()
+                    .any(|pitch| crate::percussion::midi_note(*pitch).is_none())
+            }) {
+                return Err(invalid(format!(
+                    "track {:?}, bar {}: drum pitches {:?} include one outside General MIDI 35 to 81",
+                    spec.name,
+                    layout.bar_of(chord.start) + 1,
+                    chord.pitches
+                )));
+            }
             return Ok(self
                 .chords
                 .iter()

@@ -62,3 +62,10 @@ fn smpte_and_format_2_files_are_refused() {
     assert!(parse(&bytes).is_err());
     assert!(parse(b"MThd").is_err());
 }
+
+#[test]
+fn a_header_counting_too_many_tracks_reads_the_ones_present() {
+    let mut bytes = smf_bytes(480, &[track_events("Lead", &[(0, 480, 40)])]);
+    bytes[11] = 3;
+    assert_eq!(parse(&bytes).expect("parses").tracks.len(), 1);
+}

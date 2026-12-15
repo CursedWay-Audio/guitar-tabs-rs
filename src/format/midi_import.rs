@@ -13,7 +13,8 @@
 //!   its note starts best. Notes are written with the closest rhythms that grid
 //!   allows, tied across barlines, with rests where nothing sounds.
 //! - Notes that start together form one beat; a note still sounding when the
-//!   next beat starts is cut there, so each track is a single voice.
+//!   next beat starts is cut there, so each track is a single voice. A beat
+//!   lasts as long as its longest note.
 //! - Guitar and bass notes get a string and fret each (see `fingering`); a note
 //!   the tuning cannot reach is an error naming the bar.
 //! - Drum notes keep their General MIDI pitch as the articulation.
