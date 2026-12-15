@@ -43,3 +43,17 @@ fn entry_count_is_bounded() {
         }
     ));
 }
+
+#[test]
+fn written_containers_are_byte_deterministic() {
+    let entries = [("VERSION".to_string(), b"7.0".to_vec())];
+    let first = write_payload_with_entries("<GPIF/>", &entries).unwrap();
+    assert_eq!(
+        first,
+        write_payload_with_entries("<GPIF/>", &entries).unwrap()
+    );
+    assert_eq!(
+        write_entries(&entries).unwrap(),
+        write_entries(&entries).unwrap()
+    );
+}
