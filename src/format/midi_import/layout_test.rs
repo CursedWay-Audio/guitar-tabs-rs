@@ -44,3 +44,11 @@ fn a_file_without_tempo_plays_at_120() {
     let layout = Layout::new(&smf(vec![], vec![]), 0.0).expect("lays out");
     assert_eq!(layout.tempo_map(&smf(vec![], vec![]))[0].bpm, 120.0);
 }
+
+#[test]
+fn bars_past_the_last_note_do_not_count_toward_the_limit() {
+    // 9 999 whole-note bars of music: the overshoot bar past the end is allowed.
+    let last = 9_999.0 * 1920.0;
+    assert!(Layout::new(&smf(vec![], vec![]), last).is_ok());
+    assert!(Layout::new(&smf(vec![], vec![]), last + 2.0 * 1920.0).is_err());
+}
