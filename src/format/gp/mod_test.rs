@@ -67,6 +67,45 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
 }
 
 #[test]
+fn a_score_written_from_scratch_has_the_entries_guitar_pro_8_needs() {
+    let mut doc = crate::fixtures::all_note_values();
+    let track = doc.tracks[0].clone();
+    for _ in 1..3 {
+        crate::edits::create_track(&mut doc, track.clone());
+    }
+    assert!(doc.source.is_none());
+
+    let written = container::read_entries(&Gp::write(&doc).unwrap()).unwrap();
+    let names: Vec<_> = written.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "VERSION",
+            "Content/PartConfiguration",
+            "Content/LayoutConfiguration",
+            "Content/score.gpif"
+        ]
+    );
+    assert_eq!(written[0].1, b"7.0");
+    let mut part = 4i32.to_be_bytes().to_vec();
+    part.push(0);
+    part.extend_from_slice(&3i32.to_be_bytes());
+    part.extend_from_slice(&[2, 2, 2]);
+    for _ in 0..3 {
+        part.push(0);
+        part.extend_from_slice(&1i32.to_be_bytes());
+        part.push(2);
+    }
+    part.extend_from_slice(&1i32.to_be_bytes());
+    assert_eq!(written[1].1, part);
+    assert_eq!(
+        written[2].1,
+        [0, 0, 0, 4, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
+    );
+    assert_eq!(Gp::read(&Gp::write(&doc).unwrap()).unwrap().tracks.len(), 3);
+}
+
+#[test]
 fn a_lyric_edit_on_an_imported_score_rewrites_the_container() {
     use crate::model::LyricLine;
     let original = Gp::write(&crate::fixtures::power_chords()).unwrap();

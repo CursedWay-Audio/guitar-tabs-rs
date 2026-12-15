@@ -156,7 +156,8 @@ fn patch_without_master_track_defers_to_a_full_write() {
 }
 
 fn loaded(payload: &str) -> Document {
-    let bytes = super::super::container::write_payload(payload).expect("container");
+    let bytes =
+        super::super::container::write_payload_with_entries(payload, &[]).expect("container");
     Gp::read(&bytes).expect("reads")
 }
 

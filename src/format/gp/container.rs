@@ -206,14 +206,9 @@ pub(crate) fn write_entries(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     Ok(buf)
 }
 
-/// Writes a container with a fixed timestamp so output is byte-deterministic --
-/// the zip writer stamps wall-clock time otherwise, which has broken
-/// reproducibility in this project before.
-pub(crate) fn write_payload(xml: &str) -> Result<Vec<u8>> {
-    write_payload_with_entries(xml, &[])
-}
-
-/// Writes a score payload together with retained unmodelled entries.
+/// Writes a score payload together with retained unmodelled entries, with a
+/// fixed timestamp so output is byte-deterministic -- the zip writer stamps
+/// wall-clock time otherwise, which has broken reproducibility in this project before.
 pub(crate) fn write_payload_with_entries(
     xml: &str,
     entries: &[(String, Vec<u8>)],

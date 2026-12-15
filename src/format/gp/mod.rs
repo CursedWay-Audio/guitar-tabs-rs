@@ -96,8 +96,27 @@ impl WriteFormat for Gp {
             }
             return container::write_payload_with_entries(&generated, &entries);
         }
-        container::write_payload(&generated)
+        container::write_entries(&scratch_entries(&generated, doc.tracks.len())?)
     }
+}
+
+/// Entries for a document with no source container. Guitar Pro 8 refuses an
+/// archive that holds only the score, so this adds the entries it needs, in
+/// the order of the archive it was tested with.
+fn scratch_entries(payload: &str, tracks: usize) -> Result<Vec<(String, Vec<u8>)>> {
+    // One full-score view with no tracks; reconciling it adds one view per track.
+    let seed = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+    let mut layout = vec![0, 0, 0, 4, 0, 0];
+    layout.resize(16, 0xff);
+    Ok(vec![
+        ("VERSION".into(), b"7.0".to_vec()),
+        (
+            "Content/PartConfiguration".into(),
+            reconcile_part_configuration(&seed, tracks)?,
+        ),
+        ("Content/LayoutConfiguration".into(), layout),
+        ("Content/score.gpif".into(), payload.as_bytes().to_vec()),
+    ])
 }
 
 fn entries_for_tracks(
