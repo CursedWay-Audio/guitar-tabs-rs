@@ -3,6 +3,16 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.10.0 - 2026-12-15
+
+### Bug Fixes
+- Preserve note accents and ghost marks in GPIF (#130) (54d0ac2)
+- Report unsupported GPIF techniques (#133) (4c45e14)
+
+
+### Features
+- Tabs from-midi builds a Guitar Pro score from a MIDI transcription (#136) (534694f)
+
 ## v0.9.0 - 2026-12-12
 
 ### Features
