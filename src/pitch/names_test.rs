@@ -44,3 +44,15 @@ fn tuning_name_prefers_the_preset_name() {
     assert_eq!(tuning_name(&[36, 43, 48, 53, 57, 62]), "Drop C");
     assert_eq!(tuning_name(&[36, 43, 48, 53, 57, 63]), "C G C F A D#");
 }
+
+#[test]
+fn parse_note_name_inverts_note_name() {
+    for midi in 0..=127 {
+        assert_eq!(parse_note_name(&note_name(midi)), Some(midi));
+    }
+    assert_eq!(parse_note_name("Bb1"), Some(34));
+    assert_eq!(parse_note_name("g#0"), Some(20));
+    assert_eq!(parse_note_name("H2"), None);
+    assert_eq!(parse_note_name("C#"), None);
+    assert_eq!(parse_note_name(""), None);
+}

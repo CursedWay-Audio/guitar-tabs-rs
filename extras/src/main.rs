@@ -14,7 +14,9 @@ use guitar_tabs::diff::{BarChangeKind, ScoreDiff, TrackChange};
 use guitar_tabs::format::ascii::render_track;
 use guitar_tabs::format::gp::Gp;
 use guitar_tabs::format::midi;
+use guitar_tabs::format::midi_import::{self, Instrument, Options, Source, TrackSpec};
 use guitar_tabs::format::WriteFormat;
+use guitar_tabs::pitch::names::parse_note_name;
 use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
 
@@ -83,7 +85,8 @@ fn run(args: &[String]) -> CliResult<(String, Value)> {
         Some("silence") => silence(rest),
         Some("drop-track") => drop_track(rest),
         Some("midi") => midi_export(rest),
-        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi> ...".into()),
+        Some("from-midi") => from_midi(rest),
+        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|from-midi> ...".into()),
     }
 }
 
@@ -436,6 +439,127 @@ fn midi_export(args: &[String]) -> CliResult<(String, Value)> {
     let value =
         json!({ "command": "midi", "input": args[0], "output": args[1], "bytes": bytes.len() });
     Ok((String::new(), value))
+}
+
+const FROM_MIDI_USAGE: &str = "usage: tabs from-midi <input.mid> <output.gp> --track [SOURCE=]NAME:guitar|bass|drums[:TUNING] ... [--grid 16[,12]] [--markers markers.json]";
+
+fn from_midi(args: &[String]) -> CliResult<(String, Value)> {
+    if args.len() < 2 {
+        return Err(FROM_MIDI_USAGE.into());
+    }
+    let mut options = Options::default();
+    let mut markers = None;
+    let mut index = 2;
+    while index < args.len() {
+        let value = args
+            .get(index + 1)
+            .ok_or_else(|| format!("missing value for {}", args[index]))?;
+        match args[index].as_str() {
+            "--track" => options.tracks.push(track_spec(value)?),
+            "--grid" => {
+                options.grids = value
+                    .split(',')
+                    .map(|grid| grid.trim().parse())
+                    .collect::<Result<_, _>>()?
+            }
+            "--markers" => markers = Some(value),
+            flag => return Err(format!("unknown option {flag}\n{FROM_MIDI_USAGE}").into()),
+        }
+        index += 2;
+    }
+    if options.tracks.is_empty() {
+        return Err(FROM_MIDI_USAGE.into());
+    }
+    refuse_overwrite(&args[1])?;
+    let mut document = midi_import::import(&fs::read(&args[0])?, &options)?;
+    document.title = Path::new(&args[1])
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if let Some(path) = markers {
+        add_markers(&mut document, &fs::read_to_string(path)?)?;
+    }
+    output("from-midi", &args[0], &args[1], &document)
+}
+
+/// Parses `[SOURCE=]NAME:KIND[:TUNING]`. SOURCE is a one-based MIDI track
+/// number or a MIDI track name and defaults to NAME; TUNING is note names,
+/// lowest string first.
+fn track_spec(text: &str) -> CliResult<TrackSpec> {
+    let (source, rest) = text
+        .split_once('=')
+        .map_or((None, text), |(s, r)| (Some(s), r));
+    let fields: Vec<&str> = rest.split(':').map(str::trim).collect();
+    let (name, kind, tuning) = match fields[..] {
+        [name, kind] => (name, kind, None),
+        [name, kind, tuning] => (name, kind, Some(tuning)),
+        _ => return Err(format!("track {text:?}: expected [SOURCE=]NAME:KIND[:TUNING]").into()),
+    };
+    let instrument = match kind {
+        "guitar" => Instrument::Guitar,
+        "bass" => Instrument::Bass,
+        "drums" => Instrument::Drums,
+        _ => return Err(format!("track {text:?}: kind must be guitar, bass or drums").into()),
+    };
+    let tuning = tuning
+        .map(|tuning| {
+            tuning
+                .split(',')
+                .map(|note| {
+                    parse_note_name(note)
+                        .ok_or_else(|| format!("{note:?} is not a note name such as G#1"))
+                })
+                .collect::<Result<Vec<i32>, String>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    if instrument != Instrument::Drums && tuning.is_empty() {
+        return Err(
+            format!("track {text:?}: a {kind} needs a tuning such as E2,A2,D3,G3,B3,E4").into(),
+        );
+    }
+    let source = match source.map(str::trim) {
+        None => Source::Name(name.into()),
+        Some(number) if number.parse::<usize>().is_ok() => match number.parse::<usize>()? {
+            0 => return Err(format!("track {text:?}: MIDI track numbers start at 1").into()),
+            number => Source::Index(number - 1),
+        },
+        Some(source) => Source::Name(source.into()),
+    };
+    Ok(TrackSpec {
+        source,
+        name: name.into(),
+        instrument,
+        tuning,
+    })
+}
+
+/// Writes `[{"bar": 12, "text": "..."}]` (one-based bars) as section markers;
+/// markers on one bar are joined with " / ".
+fn add_markers(document: &mut Document, json: &str) -> CliResult<()> {
+    let markers: Vec<Value> = serde_json::from_str(json)?;
+    let mut by_bar: std::collections::BTreeMap<usize, Vec<String>> = Default::default();
+    for marker in markers {
+        let bar = marker["bar"].as_u64().filter(|bar| *bar > 0);
+        let text = marker["text"].as_str();
+        let (Some(bar), Some(text)) = (bar, text) else {
+            return Err(
+                format!("marker {marker}: expected {{\"bar\": N, \"text\": \"...\"}}").into(),
+            );
+        };
+        by_bar
+            .entry(bar as usize)
+            .or_default()
+            .push(text.to_string());
+    }
+    let bars = document.master_bars.len();
+    for (bar, texts) in by_bar {
+        if bar > bars {
+            return Err(format!("marker bar {bar} is past the last bar ({bars})").into());
+        }
+        edits::set_section(document, bar - 1, Some(texts.join(" / "))).map_err(debug_error)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
