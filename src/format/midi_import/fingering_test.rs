@@ -44,3 +44,12 @@ fn a_stretch_beyond_seven_frets_is_not_played() {
     assert_eq!(finger(&[vec![41, 64]], &[40, 49]), Err(0));
     assert!(finger(&[vec![41, 55]], &[40, 49]).is_ok());
 }
+
+#[test]
+fn a_wide_chord_on_a_long_tuning_finishes() {
+    // Twelve strings a semitone apart and a twelve-note cluster: 12! orderings
+    // without the search budget.
+    let tuning: Vec<i32> = (40..52).collect();
+    let chord: Vec<i32> = (52..64).collect();
+    assert!(finger(&[chord], &tuning).is_ok());
+}

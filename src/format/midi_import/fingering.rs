@@ -13,9 +13,13 @@ pub(super) const MAX_FRET: i32 = 24;
 /// The widest stretch between fretted notes of one chord, in frets.
 const MAX_STRETCH: i32 = 7;
 
-/// Placements kept per chord, cheapest first, so wide chords on many strings
-/// stay fast.
+/// Placements kept per chord, cheapest first.
 const KEPT: usize = 64;
+
+/// Search steps per chord. A wide chord on a long tuning has factorially many
+/// placements; past this budget the search keeps what it has found, which
+/// favours the lower-numbered strings for the first notes.
+const BUDGET: usize = 100_000;
 
 /// One placement: a (string, fret) per chord note, in the chord's note order.
 type Placement = Vec<(u32, i32)>;
@@ -51,16 +55,23 @@ fn placements(pitches: &[i32], tuning: &[i32]) -> Vec<Candidate> {
         used: &mut Vec<u32>,
         current: &mut Placement,
         out: &mut Vec<Placement>,
+        budget: &mut usize,
     ) {
+        if *budget == 0 {
+            return;
+        }
+        *budget -= 1;
+        // A partial placement already wider than a hand can stretch is cut
+        // here, so the budget goes to placements that can be played.
+        let fretted = current
+            .iter()
+            .map(|(_, fret)| *fret)
+            .filter(|fret| *fret > 0);
+        if fretted.clone().max().unwrap_or(0) - fretted.min().unwrap_or(0) > MAX_STRETCH {
+            return;
+        }
         let Some((&pitch, rest)) = pitches.split_first() else {
-            let fretted = current
-                .iter()
-                .map(|(_, fret)| *fret)
-                .filter(|fret| *fret > 0);
-            let span = fretted.clone().max().unwrap_or(0) - fretted.min().unwrap_or(0);
-            if span <= MAX_STRETCH {
-                out.push(current.clone());
-            }
+            out.push(current.clone());
             return;
         };
         for (string, open) in tuning.iter().enumerate() {
@@ -69,14 +80,22 @@ fn placements(pitches: &[i32], tuning: &[i32]) -> Vec<Candidate> {
             if (0..=MAX_FRET).contains(&fret) && !used.contains(&string) {
                 used.push(string);
                 current.push((string, fret));
-                assign(rest, tuning, used, current, out);
+                assign(rest, tuning, used, current, out, budget);
                 current.pop();
                 used.pop();
             }
         }
     }
     let mut out = Vec::new();
-    assign(pitches, tuning, &mut Vec::new(), &mut Vec::new(), &mut out);
+    let mut budget = BUDGET;
+    assign(
+        pitches,
+        tuning,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut out,
+        &mut budget,
+    );
     let mut candidates: Vec<Candidate> = out.into_iter().map(candidate).collect();
     // Stable: equal costs keep the enumeration order, so the result is deterministic.
     candidates.sort_by(|a, b| a.cost.total_cmp(&b.cost));
