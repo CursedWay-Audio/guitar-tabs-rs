@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.10.1 - 2026-12-16
+
+### Bug Fixes
+- Write the entries Guitar Pro 8 needs for scores built from scratch (#140) (dd31f42)
+
 ## v0.10.0 - 2026-12-15
 
 ### Bug Fixes
