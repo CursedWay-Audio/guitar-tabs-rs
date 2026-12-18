@@ -57,14 +57,14 @@ something cannot be tested.
   comment that names the current head:
   `gh pr comment <url> --body "<!-- code-review: done --> head $(git rev-parse HEAD): findings fixed"` (run from the branch's checkout, after the push).
   Only then turn auto-merge on: `gh pr merge --auto --squash`. If a session ends before that, the scheduled
-  `rearm` job (`dependabot-automerge.yml`, `scripts/arm-reviewed.py`) arms a pull request whose owner's marker
+  `rearm` job of the shared library (`dependabot-automerge.yml`) arms a pull request whose owner's marker
   names its current head, or merges it at once when it is already mergeable; a new commit voids the marker.
-  To hold a marked pull request, convert it to a draft (turning auto-merge off is not enough). Then handle the review-bot threads (`gh-pr-threads wait|list|resolve`) and follow
-  `gh pr checks --watch`. Never merge by hand or with `--admin`. Small tasks of one subsystem go into one pull
+  To hold a marked pull request, convert it to a draft (turning auto-merge off is not enough). Then follow
+  `gh pr checks --watch`; the Kilo review bot may comment but does not gate the merge (resolve its threads with `gh-pr-threads`). Never merge by hand or with `--admin`. Small tasks of one subsystem go into one pull
   request (`Closes #A`, `Closes #B`). Dependabot's pull requests get auto-merge from
   `dependabot-automerge.yml`; the same workflow arms a marked pull request as the owner (`RELEASE_TOKEN`).
-- The required check `review bot finished` waits up to 45 minutes for the Kilo review; Dependabot and release
-  pull requests pass at once.
+- The check `code-review` is green only when the author's marker comment names the current head; Dependabot and
+  release pull requests pass at once. The CI workflows come from `ansromanov/ci-workflows@v1`.
 - Commit messages and pull request titles are [Conventional Commits](https://www.conventionalcommits.org)
   (`feat:`, `fix:`, `docs:`, `refactor:`, `ci:`, `chore:`); the changelog and versions come from them.
 - Files stay at or below 800 production lines (`scripts/check-file-size.py`). Split the module; never raise
