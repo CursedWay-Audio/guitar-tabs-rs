@@ -275,4 +275,3 @@ jobs:
           # semver only for the release pull request, where it must run.
           allow-skipped: tests-changed,issue-linked,semver
           allow-skipped-pr: ${{ github.head_ref == 'release/next' && '' || 'semver' }}
-
