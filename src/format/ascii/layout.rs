@@ -391,6 +391,8 @@ fn connect(bars: &mut [BarLayout], line_count: usize) {
                                 Technique::PalmMute
                                 | Technique::Dead
                                 | Technique::Accent
+                                | Technique::HeavyAccent
+                                | Technique::TremoloPicking { .. }
                                 | Technique::Ghost
                                 | Technique::Staccato
                                 | Technique::LetRing

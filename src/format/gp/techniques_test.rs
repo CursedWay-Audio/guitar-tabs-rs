@@ -9,11 +9,11 @@ fn unsupported_gpif_effects_keep_their_kind() {
     .expect("synthetic GPIF fragment parses");
     let note = root.child("Note").expect("note");
     let techniques = super::techniques_of(note);
+    assert!(techniques.contains(&crate::model::Technique::HeavyAccent));
+    assert!(techniques.contains(&crate::model::Technique::TremoloPicking { subdivision: 8 }));
     for effect in [
-        crate::model::UnsupportedTechnique::HeavyAccent,
         crate::model::UnsupportedTechnique::WideVibrato,
         crate::model::UnsupportedTechnique::Trill,
-        crate::model::UnsupportedTechnique::TremoloPicking,
         crate::model::UnsupportedTechnique::WhammyBar,
         crate::model::UnsupportedTechnique::PickStroke,
     ] {

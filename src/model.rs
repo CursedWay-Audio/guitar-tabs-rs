@@ -136,6 +136,13 @@ pub enum Technique {
     Dead,
     /// Played louder than its neighbours.
     Accent,
+    /// Played with a heavy accent.
+    HeavyAccent,
+    /// Repeated picking at the given note-value denominator (8, 16 or 32).
+    TremoloPicking {
+        /// The denominator of the picking subdivision.
+        subdivision: u8,
+    },
     /// Played much quieter than its neighbours.
     Ghost,
     /// Shortened, detached from what follows.

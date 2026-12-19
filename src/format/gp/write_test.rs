@@ -354,3 +354,23 @@ fn accent_bits_round_trip_as_separate_techniques() {
         );
     }
 }
+
+#[test]
+fn heavy_accent_and_tremolo_subdivisions_round_trip() {
+    use crate::model::Technique;
+
+    for subdivision in [8, 16, 32] {
+        let mut doc = crate::fixtures::power_chords();
+        doc.bars[0].voices[0].beats[0].notes[0].techniques.extend([
+            Technique::HeavyAccent,
+            Technique::TremoloPicking { subdivision },
+        ]);
+        let payload = write(&doc);
+        assert!(payload.contains("<Accent>4</Accent>"));
+        assert!(payload.contains(&format!("<Tremolo>1/{subdivision}</Tremolo>")));
+        let restored = parse(&payload).expect("payload parses");
+        let techniques = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+        assert!(techniques.contains(&Technique::HeavyAccent));
+        assert!(techniques.contains(&Technique::TremoloPicking { subdivision }));
+    }
+}

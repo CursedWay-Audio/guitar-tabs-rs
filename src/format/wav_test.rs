@@ -261,3 +261,16 @@ fn channel_nine_is_authoritative_for_percussion() {
         "tuning heuristic applies when midi_channel is None"
     );
 }
+
+#[test]
+fn heavy_accent_increases_rendered_velocity() {
+    let mut document = one_bar_document();
+    document.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .push(crate::model::Technique::HeavyAccent);
+    let events = compile_performance_events(&document).unwrap();
+    assert!(events.events.iter().any(|event| matches!(
+        event.message,
+        PerformanceMessage::NoteOn { velocity: 127, .. }
+    )));
+}

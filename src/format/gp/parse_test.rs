@@ -153,13 +153,13 @@ fn effects_without_model_support_are_retained_for_import_reports() {
         );
     let restored = parse(&payload).expect("GPIF payload with unmodeled effects parses");
     let first = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    assert!(first.contains(&Technique::HeavyAccent));
+    assert!(first.contains(&Technique::TremoloPicking { subdivision: 8 }));
     for effect in [
-        UnsupportedTechnique::HeavyAccent,
         UnsupportedTechnique::WideVibrato,
         UnsupportedTechnique::Trill,
         UnsupportedTechnique::WhammyBar,
         UnsupportedTechnique::PickStroke,
-        UnsupportedTechnique::TremoloPicking,
     ] {
         assert!(
             first.contains(&Technique::Unsupported(effect)),

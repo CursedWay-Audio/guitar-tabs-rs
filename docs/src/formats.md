@@ -43,7 +43,7 @@ Content the model has no place for is not dropped silently.
 `format::legacy::read_with_report` and `format::gpx::Gpx::read_with_report`
 return a list of `Dropped { what, count }` next to the document: chord diagrams,
 beat text, tremolo bar, slap and pop, strokes, grace notes, trills,
-tremolo picking, fade-in, key changes after the first bar, mixer changes inside
+fade-in, key changes after the first bar, mixer changes inside
 bars, sound-engine settings and score credits. A mixer tempo change inside a bar
 takes effect at the start of that bar. Drum notes of a GPX file name a kit
 element and variation by number and the file holds no table for them, so their
@@ -122,7 +122,7 @@ adapters are feature-gated.
 | **not yet** | stylesheets, extended properties, chord diagrams, automations, older container versions |
 
 Effects without a model equivalent are retained as `Technique::Unsupported` so an
-importer can report them. This includes heavy accent, tremolo picking, trill, wide
+importer can report them. This includes trill, wide
 vibrato, whammy bar and pick stroke. Regenerated files do not write these markers;
 an unchanged source file can retain its original GPIF through the in-place patch path.
 
@@ -179,9 +179,10 @@ How the writer meets them:
   and equal to it on drums, where both are C at octave -1. Note properties are
   sorted by name, and `<Vibrato>`, `<Tie origin=".." destination="..">` and
   `<InstrumentArticulation>` come before `<Properties>`. Note articulation
-  children carry staccato (`<Accent>` bit 0), accent (bit 3) and ghost
+  children carry staccato (`<Accent>` bit 0), heavy accent (bit 2), accent (bit 3) and ghost
   (`<AntiAccent>Normal</AntiAccent>`); multiple accent bits combine. Let ring
-  reads as either a note child or a `LetRing` property.
+  reads as either a note child or a `LetRing` property. Tremolo picking is written
+  on the beat as `<Tremolo>1/8</Tremolo>`, with 8, 16 or 32 as the subdivision.
 - **Empty bars** get one voice of rests that fills the bar: a whole rest in 4/4,
   a half rest in 2/4, a dotted value when it fits, otherwise the fewest values.
 

@@ -230,6 +230,8 @@ pub(crate) fn fretted(note: &Note, voice: usize) -> Cell {
             Technique::PalmMute
             | Technique::Dead
             | Technique::Accent
+            | Technique::HeavyAccent
+            | Technique::TremoloPicking { .. }
             | Technique::Staccato
             | Technique::LetRing
             | Technique::TieOrigin
@@ -299,6 +301,8 @@ pub(crate) fn annotations(note: &Note) -> Vec<Annotation> {
                 | HarmonicKind::Feedback => Some(Annotation::Harmonic(kind)),
             },
             Technique::Dead
+            | Technique::HeavyAccent
+            | Technique::TremoloPicking { .. }
             | Technique::Ghost
             | Technique::TieOrigin
             | Technique::TieDestination
