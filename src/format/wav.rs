@@ -189,6 +189,9 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                                 Technique::Accent => {
                                     note_velocity = note_velocity.saturating_add(24).min(127)
                                 }
+                                Technique::HeavyAccent => {
+                                    note_velocity = note_velocity.saturating_add(32).min(127)
+                                }
                                 Technique::Ghost => {
                                     note_velocity = note_velocity.saturating_sub(32).max(1)
                                 }
@@ -205,6 +208,7 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                                 | Technique::Bend { .. }
                                 | Technique::Harmonic { .. }
                                 | Technique::Grace { .. }
+                                | Technique::TremoloPicking { .. }
                                 | Technique::Unsupported(_) => {}
                             }
                         }

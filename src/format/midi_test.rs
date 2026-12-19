@@ -136,6 +136,7 @@ fn writer_maps_techniques_to_velocity_and_merges_ties() {
     assert_eq!(super::dynamic_velocity("mf"), Some(80));
     assert_eq!(super::note_velocity(100, &[Technique::Accent]), 120);
     assert_eq!(super::note_velocity(100, &[Technique::Ghost]), 50);
+    assert_eq!(super::note_velocity(90, &[Technique::HeavyAccent]), 122);
     assert_eq!(
         super::note_velocity(100, &[Technique::PalmMute, Technique::Accent]),
         112

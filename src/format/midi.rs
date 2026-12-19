@@ -292,6 +292,9 @@ fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
     if has(Technique::Accent) {
         velocity += 20;
     }
+    if has(Technique::HeavyAccent) {
+        velocity += 32;
+    }
     if has(Technique::PalmMute) {
         velocity -= 8;
     }
