@@ -300,6 +300,8 @@ fn technique_name(technique: &Technique) -> &'static str {
         Technique::PalmMute => "palm_mute",
         Technique::Dead => "dead",
         Technique::Accent => "accent",
+        Technique::HeavyAccent => "heavy_accent",
+        Technique::TremoloPicking { .. } => "tremolo_picking",
         Technique::Ghost => "ghost",
         Technique::Staccato => "staccato",
         Technique::LetRing => "let_ring",

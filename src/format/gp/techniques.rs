@@ -11,7 +11,7 @@ pub(super) fn techniques_of(note: &Element) -> Vec<Technique> {
             out.push(Technique::Staccato);
         }
         if accent & 0x04 != 0 {
-            out.push(Technique::Unsupported(UnsupportedTechnique::HeavyAccent));
+            out.push(Technique::HeavyAccent);
         }
         if accent & 0x08 != 0 {
             out.push(Technique::Accent);
@@ -64,8 +64,8 @@ pub(super) fn techniques_of(note: &Element) -> Vec<Technique> {
     if note.child("Trill").is_some() || note.has_property("Trill") {
         out.push(Technique::Unsupported(UnsupportedTechnique::Trill));
     }
-    if note.child("Tremolo").is_some() || note.has_property("Tremolo") {
-        out.push(Technique::Unsupported(UnsupportedTechnique::TremoloPicking));
+    if let Some(tremolo) = tremolo_of(note) {
+        out.push(tremolo);
     }
     if note.child("WhammyBar").is_some()
         || note.child("Properties").is_some_and(|properties| {
@@ -130,3 +130,19 @@ pub(super) fn techniques_of(note: &Element) -> Vec<Technique> {
 
 #[path = "techniques_test.rs"]
 mod tests;
+
+/// Read the GPIF picking subdivision. Unknown values remain reportable as unsupported.
+pub(super) fn tremolo_of(element: &Element) -> Option<Technique> {
+    let effect = element
+        .child("Tremolo")
+        .or_else(|| element.property("Tremolo"))?;
+    let subdivision = effect
+        .text
+        .trim()
+        .strip_prefix("1/")
+        .and_then(|value| value.parse::<u8>().ok());
+    Some(match subdivision {
+        Some(subdivision @ (8 | 16 | 32)) => Technique::TremoloPicking { subdivision },
+        _ => Technique::Unsupported(UnsupportedTechnique::TremoloPicking),
+    })
+}

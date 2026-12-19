@@ -463,9 +463,8 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                     if let Some(grace) = grace {
                         note.techniques.push(grace);
                     }
-                    if b.child("Tremolo").is_some() || b.has_property("Tremolo") {
-                        note.techniques
-                            .push(Technique::Unsupported(UnsupportedTechnique::TremoloPicking));
+                    if let Some(tremolo) = techniques::tremolo_of(b) {
+                        note.techniques.push(tremolo);
                     }
                     if b.child("WhammyBar").is_some()
                         || b.child("Properties").is_some_and(|properties| {

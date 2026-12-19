@@ -255,6 +255,8 @@ pub(crate) fn write(doc: &Document) -> String {
                             }
                             // notation-only marks carry no GPIF note property
                             Technique::Accent
+                            | Technique::HeavyAccent
+                            | Technique::TremoloPicking { .. }
                             | Technique::Ghost
                             | Technique::Staccato
                             | Technique::Vibrato => String::new(),
@@ -287,7 +289,8 @@ pub(crate) fn write(doc: &Document) -> String {
                         .map(|a| format!("<InstrumentArticulation>{a}</InstrumentArticulation>"))
                         .unwrap_or_default();
                     let accent = (n.techniques.contains(&Technique::Staccato) as u8)
-                        | ((n.techniques.contains(&Technique::Accent) as u8) << 3);
+                        | ((n.techniques.contains(&Technique::Accent) as u8) << 3)
+                        | ((n.techniques.contains(&Technique::HeavyAccent) as u8) << 2);
                     let accent = if accent == 0 {
                         String::new()
                     } else {
@@ -328,13 +331,23 @@ pub(crate) fn write(doc: &Document) -> String {
                         format!("<GraceNotes>{when}</GraceNotes>")
                     })
                     .unwrap_or_default();
+                let tremolo = beat
+                    .notes
+                    .iter()
+                    .flat_map(|note| &note.techniques)
+                    .find_map(|technique| match technique {
+                        Technique::TremoloPicking { subdivision } => Some(*subdivision),
+                        _ => None,
+                    })
+                    .map(|subdivision| format!("<Tremolo>1/{subdivision}</Tremolo>"))
+                    .unwrap_or_default();
                 let nrefs = if note_ids.is_empty() {
                     String::new()
                 } else {
                     format!("<Notes>{}</Notes>", note_ids.join(" "))
                 };
                 beats.push_str(&format!(
-                    "<Beat id=\"{bid}\">{dyn_}{grace}<Rhythm ref=\"{r}\"/>{nrefs}"
+                    "<Beat id=\"{bid}\">{dyn_}{grace}{tremolo}<Rhythm ref=\"{r}\"/>{nrefs}"
                 ));
                 if let Some(verses) = beat_lyrics.get(&(bar.id, voice_index, beat_index)) {
                     beats.push_str("<Lyrics>");
