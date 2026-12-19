@@ -269,7 +269,7 @@ fn heavy_accent_increases_rendered_velocity() {
         .techniques
         .push(crate::model::Technique::HeavyAccent);
     let events = compile_performance_events(&document).unwrap();
-    assert!(events.iter().any(|event| matches!(
+    assert!(events.events.iter().any(|event| matches!(
         event.message,
         PerformanceMessage::NoteOn { velocity: 127, .. }
     )));
