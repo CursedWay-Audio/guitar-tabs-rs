@@ -380,10 +380,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 let is_end = r.attr("end") == Some("true");
                 is_end.then(|| r.attr("count").and_then(|c| c.parse().ok()).unwrap_or(2))
             }),
-            alternate_ending: m
-                .child("Alternative")
-                .and_then(|a| a.attr("mask").and_then(|v| v.parse().ok()))
-                .unwrap_or(0),
+            alternate_ending: alternate_endings_of(m),
             direction: m.child_text("Direction").map(str::to_string),
         });
     }
@@ -578,6 +575,23 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         }
     }
     Ok(doc)
+}
+
+/// The alternate-ending passes of a master bar as a mask (pass 1 is bit zero). Guitar Pro 7 and 8
+/// write `<AlternateEndings>1 2</AlternateEndings>`, pass numbers separated by spaces; the older
+/// `<Alternative mask="3"/>` spelling this crate used to write is read too.
+fn alternate_endings_of(master: &Element) -> u32 {
+    if let Some(text) = master.child_text("AlternateEndings") {
+        return text
+            .split_whitespace()
+            .filter_map(|pass| pass.parse::<u32>().ok())
+            .filter(|pass| (1..=32).contains(pass))
+            .fold(0, |mask, pass| mask | (1 << (pass - 1)));
+    }
+    master
+        .child("Alternative")
+        .and_then(|a| a.attr("mask").and_then(|v| v.parse().ok()))
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

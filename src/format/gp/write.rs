@@ -455,7 +455,14 @@ pub(crate) fn write(doc: &Document) -> String {
                 let count = m.repeat_end.map(|n| format!(" count=\"{n}\"")).unwrap_or_default();
                 format!("<Repeat{start}{end}{count}/>")
             } else { String::new() };
-            let alternative = if m.alternate_ending != 0 { format!("<Alternative mask=\"{}\"/>", m.alternate_ending) } else { String::new() };
+            let alternative = if m.alternate_ending != 0 { format!(
+                    "<AlternateEndings>{}</AlternateEndings>",
+                    (1..=32u32)
+                        .filter(|pass| m.alternate_ending & (1 << (pass - 1)) != 0)
+                        .map(|pass| pass.to_string())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ) } else { String::new() };
             let direction = m.direction.as_deref().map(|d| format!("<Direction>{}</Direction>", cdata(d))).unwrap_or_default();
             let refs: Vec<String> = m.bar_ids.iter().map(|i| i.to_string()).collect();
             format!(

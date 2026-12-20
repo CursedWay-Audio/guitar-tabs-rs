@@ -519,4 +519,40 @@ fn a_written_harmonic_carries_the_enable_property() {
         .techniques
         .iter()
         .any(|t| matches!(t, Technique::Harmonic { .. })));
+
+/// Guitar Pro 7 and 8 name the alternate endings of a bar `<AlternateEndings>1 2</AlternateEndings>`.
+/// The reader looked for another element, so every volta of a real file was lost on import.
+#[test]
+fn alternate_endings_are_read_and_written_as_real_files_spell_them() {
+    let mut document = crate::fixtures::repeated_frets();
+    document.master_bars[0].alternate_ending = 0b101;
+    let payload = super::super::write::write(&document);
+    assert!(
+        payload.contains("<AlternateEndings>1 3</AlternateEndings>"),
+        "passes 1 and 3 are written as numbers"
+    );
+    assert_eq!(
+        parse(&payload).expect("parses").master_bars[0].alternate_ending,
+        0b101
+    );
+
+    let real = payload.replacen(
+        "<AlternateEndings>1 3</AlternateEndings>",
+        "<AlternateEndings>2</AlternateEndings>",
+        1,
+    );
+    assert_eq!(
+        parse(&real).expect("parses").master_bars[0].alternate_ending,
+        0b10
+    );
+
+    let old = payload.replacen(
+        "<AlternateEndings>1 3</AlternateEndings>",
+        "<Alternative mask=\"3\"/>",
+        1,
+    );
+    assert_eq!(
+        parse(&old).expect("parses").master_bars[0].alternate_ending,
+        3
+    );
 }
