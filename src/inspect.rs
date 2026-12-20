@@ -187,6 +187,24 @@ pub fn rhythm_duration(rhythm: Rhythm) -> Fraction {
     Fraction::new(n, d)
 }
 
+/// True when the beat is a grace beat: any of its notes carries [`crate::model::Technique::Grace`].
+pub fn is_grace_beat(beat: &crate::model::Beat) -> bool {
+    beat.notes.iter().any(|n| {
+        n.techniques
+            .iter()
+            .any(|t| matches!(t, crate::model::Technique::Grace { .. }))
+    })
+}
+
+/// Time a beat takes from its bar: zero for a grace beat, its rhythm otherwise.
+pub fn beat_bar_time(beat: &crate::model::Beat) -> Fraction {
+    if is_grace_beat(beat) {
+        Fraction::new(0, 1)
+    } else {
+        rhythm_duration(beat.rhythm)
+    }
+}
+
 /// Rhythmic feel inferred from explicit beat tuplets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BarFeel {
@@ -247,11 +265,7 @@ pub fn beat_positions(
         .enumerate()
         .map(|(i, beat)| {
             let onset = next;
-            let grace = beat.notes.iter().any(|n| {
-                n.techniques
-                    .iter()
-                    .any(|t| matches!(t, crate::model::Technique::Grace { .. }))
-            });
+            let grace = is_grace_beat(beat);
             // A grace beat takes no time from the bar: it is placed a thirty-second before the
             // beat it decorates, whether it is played before or on that beat.
             let (onset, duration) = if grace {
@@ -559,7 +573,7 @@ pub fn bar_integrity(doc: &Document) -> Vec<BarIntegrity> {
             let capacity = bar_capacity(master.time);
             for (voice_index, voice) in bar.voices.iter().enumerate() {
                 let duration = voice.beats.iter().fold(Fraction::new(0, 1), |sum, beat| {
-                    sum.plus(rhythm_duration(beat.rhythm))
+                    sum.plus(beat_bar_time(beat))
                 });
                 if duration != capacity {
                     result.push(BarIntegrity {

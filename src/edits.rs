@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::inspect::{bar_capacity, bar_integrity, rhythm_duration, Fraction};
+use crate::inspect::{bar_capacity, bar_integrity, beat_bar_time, Fraction};
 use crate::model::{Bar, Beat, Document, Note, Rhythm, Track, TrackLyrics, Voice};
 
 /// Error returned when an edit would leave an over-full voice or has invalid indices.
@@ -653,17 +653,17 @@ pub fn clamp_voice(
         .ok_or_else(|| EditError::InvalidRange("voice index".into()))?;
     let mut total = Fraction::new(0, 1);
     for beat in &target.beats {
-        total = total.plus(rhythm_duration(beat.rhythm));
+        total = total.plus(beat_bar_time(beat));
     }
     while total > capacity {
         let beat = target
             .beats
             .pop()
             .ok_or_else(|| EditError::InvalidRange("empty voice".into()))?;
+        let taken = beat_bar_time(&beat);
         total = Fraction::new(
-            total.numerator * beat.rhythm.as_fraction().1
-                - beat.rhythm.as_fraction().0 * total.denominator,
-            total.denominator * beat.rhythm.as_fraction().1,
+            total.numerator * taken.denominator - taken.numerator * total.denominator,
+            total.denominator * taken.denominator,
         );
     }
     check(doc, &before)

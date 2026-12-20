@@ -24,3 +24,16 @@ fn a_grace_beat_takes_no_time_from_the_bar() {
         assert_eq!(after[1].onset.plus(thirty_second), before[1].onset);
     }
 }
+
+#[test]
+fn a_grace_beat_does_not_break_bar_integrity() {
+    let mut doc = crate::fixtures::power_chords();
+    let before = bar_integrity(&doc);
+    let beats = &mut doc.bars[0].voices[0].beats;
+    let mut grace = beats[1].clone();
+    for note in &mut grace.notes {
+        note.techniques.push(Technique::Grace { on_beat: false });
+    }
+    beats.insert(1, grace);
+    assert_eq!(bar_integrity(&doc), before);
+}
