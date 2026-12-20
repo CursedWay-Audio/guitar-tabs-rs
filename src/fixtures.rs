@@ -100,6 +100,7 @@ fn beat(ids: &mut Ids, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
         rhythm,
         notes,
         dynamic: None,
+        pick_stroke: None,
     }
 }
 

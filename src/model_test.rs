@@ -128,3 +128,23 @@ fn an_index_on_a_track_without_a_kit_is_its_general_midi_key() {
     assert_eq!(track.drum_key(&drum_note(None, Some(128))), None);
     assert_eq!(track.drum_key(&drum_note(None, None)), None);
 }
+
+#[test]
+fn a_beat_without_a_pick_stroke_keeps_its_json_and_one_with_it_round_trips() {
+    let beat = crate::fixtures::power_chords().bars[0].voices[0].beats[0].clone();
+    assert_eq!(beat.pick_stroke, None);
+    let json = serde_json::to_string(&beat).unwrap();
+    assert!(
+        !json.contains("pick_stroke"),
+        "no stroke, no key, so older JSON stays byte-identical: {json}"
+    );
+    assert_eq!(serde_json::from_str::<Beat>(&json).unwrap(), beat);
+    for stroke in [PickStroke::Down, PickStroke::Up] {
+        let marked = Beat {
+            pick_stroke: Some(stroke),
+            ..beat.clone()
+        };
+        let json = serde_json::to_string(&marked).unwrap();
+        assert_eq!(serde_json::from_str::<Beat>(&json).unwrap(), marked);
+    }
+}

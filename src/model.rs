@@ -210,7 +210,9 @@ pub enum UnsupportedTechnique {
     WideVibrato,
     /// GPIF whammy-bar effect.
     WhammyBar,
-    /// GPIF pick-stroke direction.
+    /// A GPIF pick stroke the reader could not place: one on a note, or one
+    /// whose direction is neither `Down` nor `Up`. A beat's stroke is
+    /// [`Beat::pick_stroke`].
     PickStroke,
 }
 
@@ -243,6 +245,18 @@ pub struct Beat {
     pub notes: Vec<Note>,
     /// Written dynamic, such as `MF`.
     pub dynamic: Option<String>,
+    /// Picking direction marked on the beat, when the score marks one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pick_stroke: Option<PickStroke>,
+}
+
+/// Picking direction of a beat: a downstroke or an upstroke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+pub enum PickStroke {
+    /// Downstroke, towards the floor.
+    Down,
+    /// Upstroke, towards the ceiling.
+    Up,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]

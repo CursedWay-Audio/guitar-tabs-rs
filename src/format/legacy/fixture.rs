@@ -87,6 +87,9 @@ pub struct Beat {
     pub tempo: Option<i32>,
     /// Vibrato on every note of the beat.
     pub vibrato: bool,
+    /// Pick-stroke direction byte as GP4 and GP5 store it: 0 none, 1 up,
+    /// 2 down. Guitar Pro 3 has no pick stroke, so it is not written there.
+    pub pick_stroke: i8,
 }
 
 /// One track of the score.
@@ -455,7 +458,8 @@ fn write_note(o: &mut Out, f: Format, n: &Note) {
 }
 
 fn write_beat(o: &mut Out, f: Format, b: &Beat, strings: usize) {
-    let effects = b.vibrato;
+    let pick_stroke = f.major() >= 4 && b.pick_stroke != 0;
+    let effects = b.vibrato || pick_stroke;
     let flags = u8::from(b.dotted)
         | if b.text.is_some() { 0x04 } else { 0 }
         | if effects { 0x08 } else { 0 }
@@ -474,9 +478,12 @@ fn write_beat(o: &mut Out, f: Format, b: &Beat, strings: usize) {
         o.int_byte_string(text);
     }
     if effects {
-        o.u8(0x01);
+        o.u8(u8::from(b.vibrato));
         if f.major() >= 4 {
-            o.u8(0);
+            o.u8(if pick_stroke { 0x02 } else { 0 });
+        }
+        if pick_stroke {
+            o.i8(b.pick_stroke);
         }
     }
     if let Some(tempo) = b.tempo {

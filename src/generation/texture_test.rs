@@ -25,6 +25,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
                 rhythm: Rhythm::new(NoteValue::Quarter),
                 notes: beat_notes,
                 dynamic: None,
+                pick_stroke: None,
             }
         })
         .collect();

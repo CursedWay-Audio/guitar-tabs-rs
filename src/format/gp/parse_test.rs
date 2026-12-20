@@ -408,3 +408,45 @@ fn note_let_ring_child_is_read_from_gpif() {
         .techniques
         .contains(&Technique::LetRing));
 }
+
+#[test]
+fn a_beat_pick_stroke_is_read_from_its_property() {
+    let document = crate::fixtures::repeated_frets();
+    let payload = super::super::write::write(&document)
+        .replacen(
+            "</Beat>",
+            "<Properties><Property name=\"PickStroke\"><Direction>Down</Direction></Property></Properties></Beat>",
+            1,
+        )
+        .replacen(
+            "</Beat><Beat",
+            "<Properties><Property name=\"PickStroke\"><Direction>Up</Direction></Property></Properties></Beat><Beat",
+            2,
+        );
+    let restored = parse(&payload).unwrap();
+    let beats = &restored.bars[0].voices[0].beats;
+    assert_eq!(beats[0].pick_stroke, Some(PickStroke::Down));
+    assert_eq!(beats[1].pick_stroke, Some(PickStroke::Up));
+    assert_eq!(beats[2].pick_stroke, None);
+    assert!(
+        beats[0].notes[0]
+            .techniques
+            .iter()
+            .all(|t| !matches!(t, Technique::Unsupported(UnsupportedTechnique::PickStroke))),
+        "a modelled stroke is no longer an unsupported effect"
+    );
+}
+
+#[test]
+fn a_beat_pick_stroke_in_an_unknown_spelling_is_still_reported() {
+    let payload = super::super::write::write(&crate::fixtures::repeated_frets()).replacen(
+        "</Beat>",
+        "<Properties><Property name=\"PickStroke\"><Direction>Sideways</Direction></Property></Properties></Beat>",
+        1,
+    );
+    let beat = &parse(&payload).unwrap().bars[0].voices[0].beats[0];
+    assert_eq!(beat.pick_stroke, None);
+    assert!(beat.notes[0]
+        .techniques
+        .contains(&Technique::Unsupported(UnsupportedTechnique::PickStroke)));
+}

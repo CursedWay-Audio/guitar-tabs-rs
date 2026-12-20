@@ -365,6 +365,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                                     }]
                                 },
                                 dynamic: None,
+                                pick_stroke: None,
                             };
                             next_id += 1;
                             if current_chord {

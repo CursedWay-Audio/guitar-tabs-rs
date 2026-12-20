@@ -344,8 +344,19 @@ pub(crate) fn write(doc: &Document) -> String {
                 } else {
                     format!("<Notes>{}</Notes>", note_ids.join(" "))
                 };
+                // Guitar Pro keeps a beat's properties after its notes.
+                let properties = beat
+                    .pick_stroke
+                    .map(|stroke| {
+                        let direction = match stroke {
+                            PickStroke::Down => "Down",
+                            PickStroke::Up => "Up",
+                        };
+                        format!("<Properties><Property name=\"PickStroke\"><Direction>{direction}</Direction></Property></Properties>")
+                    })
+                    .unwrap_or_default();
                 beats.push_str(&format!(
-                    "<Beat id=\"{bid}\">{dyn_}{grace}{tremolo}<Rhythm ref=\"{r}\"/>{nrefs}"
+                    "<Beat id=\"{bid}\">{dyn_}{grace}{tremolo}<Rhythm ref=\"{r}\"/>{nrefs}{properties}"
                 ));
                 if let Some(verses) = beat_lyrics.get(&(bar.id, voice_index, beat_index)) {
                     beats.push_str("<Lyrics>");
@@ -520,11 +531,18 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
     {
         return None;
     }
-    // The capo lives outside the notes, so a changed capo needs regeneration.
-    let source_capos = super::parse::parse(source)
-        .ok()
-        .map(|d| d.tracks.iter().map(|t| t.capo).collect::<Vec<_>>());
-    if source_capos != Some(doc.tracks.iter().map(|t| t.capo.max(0)).collect()) {
+    // The capo and the pick strokes live outside the notes, so a change to
+    // either needs regeneration.
+    let source_doc = super::parse::parse(source).ok()?;
+    if !source_doc
+        .tracks
+        .iter()
+        .map(|t| t.capo)
+        .eq(doc.tracks.iter().map(|t| t.capo.max(0)))
+    {
+        return None;
+    }
+    if !pick_strokes(&source_doc).eq(pick_strokes(doc)) {
         return None;
     }
     let ids = source
@@ -569,6 +587,15 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
         output.replace_range(start..end, &region);
     }
     Some(output)
+}
+
+/// Every beat's pick stroke, in document order.
+fn pick_strokes(doc: &Document) -> impl Iterator<Item = Option<PickStroke>> + '_ {
+    doc.bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .map(|beat| beat.pick_stroke)
 }
 
 #[cfg(test)]

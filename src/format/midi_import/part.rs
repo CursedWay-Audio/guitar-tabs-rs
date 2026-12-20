@@ -330,6 +330,7 @@ impl Part {
                 rhythm,
                 notes,
                 dynamic: None,
+                pick_stroke: None,
             });
         }
         Ok(())

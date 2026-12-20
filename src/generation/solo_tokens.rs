@@ -457,6 +457,7 @@ fn finger_bars(
                 rhythm: event.rhythm,
                 notes,
                 dynamic: None,
+                pick_stroke: None,
             });
         }
         generated.push((
