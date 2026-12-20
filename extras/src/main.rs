@@ -86,7 +86,8 @@ fn run(args: &[String]) -> CliResult<(String, Value)> {
         Some("drop-track") => drop_track(rest),
         Some("midi") => midi_export(rest),
         Some("from-midi") => from_midi(rest),
-        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|from-midi> ...".into()),
+        Some("tempo-map") => tempo_map(rest),
+        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|from-midi|tempo-map> ...".into()),
     }
 }
 
@@ -439,6 +440,60 @@ fn midi_export(args: &[String]) -> CliResult<(String, Value)> {
     let value =
         json!({ "command": "midi", "input": args[0], "output": args[1], "bytes": bytes.len() });
     Ok((String::new(), value))
+}
+
+/// The tempo the MIDI export writes when a score has no tempo map.
+const DEFAULT_BPM: f64 = 120.0;
+
+/// Tempo and meter markers in playback order, shaped as the `markers` argument
+/// of reaper-mcp-rs `set_tempo_map`: one marker at the first bar and at every
+/// bar where the tempo or the time signature changes, placed in quarter notes
+/// from the start like the bars of `tabs midi`. `time_seconds` treats a gradual
+/// (`linear`) change as a step at its bar, as the MIDI export and
+/// `set_tempo_map` do.
+fn tempo_map(args: &[String]) -> CliResult<(String, Value)> {
+    if args.len() != 1 {
+        return Err("usage: tabs tempo-map <file.gp>".into());
+    }
+    let document = score(&args[0])?;
+    let (mut quarters, mut seconds) = (0.0, 0.0);
+    let mut previous: Option<(f64, (u32, u32))> = None;
+    let (mut markers, mut lines) = (Vec::new(), Vec::new());
+    for index in guitar_tabs::inspect::playback_order(&document) {
+        let master = &document.master_bars[index];
+        let bpm = document.tempo_at(index).unwrap_or(DEFAULT_BPM);
+        if previous != Some((bpm, master.time)) {
+            let linear = document
+                .tempo_map
+                .iter()
+                .any(|change| change.at_bar == index && change.linear);
+            let (numerator, denominator) = master.time;
+            markers.push(json!({
+                "bar": index + 1,
+                "quarter_notes": quarters,
+                "time_seconds": seconds,
+                "bpm": bpm,
+                "numerator": numerator,
+                "denominator": denominator,
+                "linear": linear,
+            }));
+            let gradual = if linear { " (gradual)" } else { "" };
+            lines.push(format!(
+                "bar {}: {bpm} BPM{gradual}, {numerator}/{denominator}, quarter note {quarters}, {seconds:.3} s",
+                index + 1
+            ));
+            previous = Some((bpm, master.time));
+        }
+        let length = f64::from(master.time.0) * 4.0 / f64::from(master.time.1.max(1));
+        quarters += length;
+        seconds += length * 60.0 / bpm;
+    }
+    if document.tempo_map.is_empty() {
+        lines.push(format!(
+            "(the score has no tempo; {DEFAULT_BPM} BPM assumed, as in the MIDI export)"
+        ));
+    }
+    Ok((lines.join("\n"), json!({ "markers": markers })))
 }
 
 const FROM_MIDI_USAGE: &str = "usage: tabs from-midi <input.mid> <output.gp> --track [SOURCE=]NAME:guitar|bass|drums[:TUNING] ... [--grid 16[,12]] [--markers markers.json]";

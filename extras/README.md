@@ -10,6 +10,7 @@ cargo run --manifest-path extras/Cargo.toml -- transpose song.gp transposed.gp 2
 cargo run --manifest-path extras/Cargo.toml -- slice song.gp excerpt.gp 4 8
 cargo run --manifest-path extras/Cargo.toml -- midi song.gp song.mid
 cargo run --manifest-path extras/Cargo.toml -- from-midi take.mid take.gp --track "Guitar:guitar:E2,A2,D3,G3,B3,E4"
+cargo run --manifest-path extras/Cargo.toml -- tempo-map song.gp --json
 ```
 
 `from-midi` builds a score from a MIDI transcription, one `--track` per output
@@ -19,6 +20,33 @@ lowest string first (`G#1,D#2,G#2,C#3,F#3,A#3,D#4`) and is required for guitar
 and bass. `--grid 16` (default) quantizes to sixteenths, `--grid 16,12` also
 allows eighth-note triplets. `--markers file.json` (`[{"bar": 12, "text": "..."}]`)
 writes section markers. A note the tuning cannot reach fails with its bar number.
+
+`tempo-map` lists the tempo and time-signature changes for a DAW: one marker at
+the first bar and at every bar where the tempo or the meter changes, in playback
+order (repeats unrolled, as `midi` writes them), with its position in quarter
+notes and in seconds. A score without a tempo gets 120 BPM, as in the MIDI
+export. With `--json` the document is the argument object of
+[reaper-mcp-rs](https://github.com/CursedWay-Audio/reaper-mcp-rs) `set_tempo_map`
+as it stands, so the tempo map of a REAPER project matches the exported MIDI:
+
+```sh
+$ tabs tempo-map song.gp
+bar 1: 120 BPM, 4/4, quarter note 0, 0.000 s
+bar 2: 120 BPM, 3/4, quarter note 4, 2.000 s
+bar 3: 90 BPM (gradual), 6/8, quarter note 7, 3.500 s
+bar 4: 90 BPM, 7/8, quarter note 10, 5.500 s
+bar 5: 150 BPM, 5/4, quarter note 13.5, 7.833 s
+bar 6: 150 BPM, 12/8, quarter note 18.5, 9.833 s
+$ tabs tempo-map song.gp --json | jq -c '.markers[2]'
+{"bar":3,"bpm":90.0,"denominator":8,"linear":true,"numerator":6,"quarter_notes":7.0,"time_seconds":3.5}
+```
+
+`bar` is the one-based score bar the marker starts (a repeated bar appears again
+at its later position). `linear` is true where the score reaches the tempo
+gradually (Guitar Pro's linear tempo change); `time_seconds` counts such a
+change as a step at its bar, as the MIDI export and `set_tempo_map` do.
+`set_tempo_map` reads `quarter_notes`, `bpm`, `numerator` and `denominator` and
+ignores the other fields.
 
 ## Machine-readable output
 
@@ -33,6 +61,7 @@ one-based. Errors go to stderr as `{"error": "..."}` with exit status 2.
 | `diff` | `left` and `right` (`file`, `tracks`, `bars`, `notes`); `title`, `artist`, `bar_count`; `tracks[]` (`kind`: added, removed, renamed, retuned); `sections[]`, `meters[]`, `tempo[]` (`bar`, `from`, `to`); `bars[]` (`track`, `bar`, `kind`: added, removed, changed, with `beats`, `notes_added`, `notes_removed`); `changed[]` (`track`, `bar`) |
 | commands that write a score (including `from-midi`) | `command`, `input`, `output`, `tracks`, `bars`, `notes` of the written file |
 | `midi` | `command`, `input`, `output`, `bytes` |
+| `tempo-map` | `markers[]` (`bar`, `quarter_notes`, `time_seconds`, `bpm`, `numerator`, `denominator`, `linear`) |
 
 ```sh
 tabs info song.gp --json | jq '.sections'

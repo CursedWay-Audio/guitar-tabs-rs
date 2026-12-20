@@ -66,6 +66,12 @@ sound. Lyric syllables are UTF-8 lyric meta events (`FF 05`) at the beat onset
 on their own track, including during repeats. The reader skips lyric and tempo
 events and leaves `tempo_map` empty.
 
+`tabs tempo-map song.gp --json` lists the same tempo and time-signature changes,
+in the same playback order, as markers in quarter notes and seconds that
+reaper-mcp-rs `set_tempo_map` takes directly, so a DAW project can get the tempo
+map before the MIDI file goes in (see the
+[`tabs` README](https://github.com/CursedWay-Audio/guitar-tabs-rs/blob/main/extras/README.md)).
+
 ## MIDI import for transcriptions
 
 `format::midi_import::import` builds a tablature score from a MIDI file with one
