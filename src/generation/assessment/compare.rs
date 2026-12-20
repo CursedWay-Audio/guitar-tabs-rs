@@ -322,6 +322,16 @@ fn technique_name(technique: &Technique) -> &'static str {
             crate::model::UnsupportedTechnique::WideVibrato => "wide_vibrato",
             crate::model::UnsupportedTechnique::WhammyBar => "whammy_bar",
             crate::model::UnsupportedTechnique::PickStroke => "pick_stroke",
+            crate::model::UnsupportedTechnique::Brush => "brush",
+            crate::model::UnsupportedTechnique::Arpeggio => "arpeggio",
+            crate::model::UnsupportedTechnique::Slap => "slap",
+            crate::model::UnsupportedTechnique::Pop => "pop",
+            crate::model::UnsupportedTechnique::LeftHandTap => "left_hand_tap",
+            crate::model::UnsupportedTechnique::BendTiming => "bend_timing",
+            crate::model::UnsupportedTechnique::Legato => "legato",
+            crate::model::UnsupportedTechnique::Hairpin => "hairpin",
+            crate::model::UnsupportedTechnique::Fade => "fade",
+            crate::model::UnsupportedTechnique::FreeText => "free_text",
         },
     }
 }

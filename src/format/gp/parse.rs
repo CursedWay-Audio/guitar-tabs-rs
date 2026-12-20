@@ -467,20 +467,8 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                     if let Some(tremolo) = techniques::tremolo_of(b) {
                         note.techniques.push(tremolo);
                     }
-                    if b.child("WhammyBar").is_some()
-                        || b.child("Properties").is_some_and(|properties| {
-                            properties.children_named("Property").any(|property| {
-                                property
-                                    .attr("name")
-                                    .is_some_and(|name| name.starts_with("WhammyBar"))
-                            })
-                        })
-                        || b.children
-                            .iter()
-                            .any(|effect| effect.name.starts_with("WhammyBar"))
-                    {
-                        note.techniques
-                            .push(Technique::Unsupported(UnsupportedTechnique::WhammyBar));
+                    for effect in techniques::beat_effects_of(b) {
+                        note.techniques.push(Technique::Unsupported(effect));
                     }
                     if pick_stroke.is_none()
                         && (b.child("PickStroke").is_some() || b.has_property("PickStroke"))
