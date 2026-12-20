@@ -34,3 +34,18 @@ fn imports_and_reexports_lyrics_at_the_original_note() {
     assert_eq!(exported.matches("<lyric ").count(), 1);
     assert!(exported.contains("<lyric number=\"2\"><text>sea &amp; sky</text></lyric>"));
 }
+
+#[test]
+fn hostile_alter_and_octave_values_do_not_overflow() {
+    for (alter, octave) in [
+        ("2147483647", "4"),
+        ("2147483647", "2147483647"),
+        ("-2147483648", "-2147483648"),
+    ] {
+        let xml = one_part("Lead").replace(
+            "<note><rest/><duration>1920</duration></note>",
+            &format!("<note><pitch><step>B</step><alter>{alter}</alter><octave>{octave}</octave></pitch><duration>480</duration></note>"),
+        );
+        let _ = read(xml.as_bytes());
+    }
+}

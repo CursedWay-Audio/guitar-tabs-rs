@@ -291,7 +291,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                         "alter" => {
                             if let Some(note) = current_note.as_mut() {
                                 if let Some(midi) = note.midi.as_mut() {
-                                    *midi += value.parse::<i32>().unwrap_or(0);
+                                    *midi = midi.saturating_add(value.parse::<i32>().unwrap_or(0));
                                 }
                             }
                         }
