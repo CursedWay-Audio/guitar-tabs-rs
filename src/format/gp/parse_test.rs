@@ -555,6 +555,8 @@ fn alternate_endings_are_read_and_written_as_real_files_spell_them() {
     assert_eq!(
         parse(&old).expect("parses").master_bars[0].alternate_ending,
         3
+    );
+}
 
 /// A master bar lists one bar per staff, not per track. A track with two staves (a piano) shifted
 /// every later track onto the wrong staff and its second staff was never read, with nothing to
