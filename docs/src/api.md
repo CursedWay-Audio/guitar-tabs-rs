@@ -378,7 +378,9 @@ feature-disabled roles individually.
 Named tuning presets are also always available through `generation` and
 `pitch`; their open-string lists follow the document model's lowest-string-first
 convention. Callers can resolve names case-insensitively, reverse-resolve an
-exact pitch list, or pass a preset name directly to either retune operation.
+exact pitch list, or pass a preset name directly to either retune operation. Both
+retune operations keep the track's capo and count frets from it, so
+`open + capo + fret` is the sounding pitch before and after.
 
 `generation::search_arrangements` samples distinct plans from caller-selected
 motifs with a repeatable seed, composes each plan, and ranks the results using

@@ -182,3 +182,30 @@ fn reads_gp6_lyrics_via_the_shared_gpif_model() {
     assert_eq!(doc.lyric_lines(0)[0].text, "sky");
     assert_eq!(doc.lyrics_by_beat(0)[&(0, 0, 0)], ["sky"]);
 }
+
+#[test]
+fn a_gp6_capo_is_kept_on_the_track_and_counted_in_the_pitch() {
+    let score = GP6_SCORE.replace(
+        "</Pitches></Property>",
+        "</Pitches></Property><Property name=\"CapoFret\"><Fret>2</Fret></Property>",
+    );
+    let doc = Gpx::read(&bcfs(&[("score.gpif", score.as_bytes())])).unwrap();
+    assert_eq!(doc.tracks[0].capo, 2);
+    let note = &doc.bars[0].voices[0].beats[0].notes[0];
+    assert_eq!(
+        (note.string, note.fret),
+        (Some(1), Some(3)),
+        "the fret counts from the capo"
+    );
+    assert_eq!(
+        note.midi,
+        Some(50),
+        "open A string plus the capo plus three frets"
+    );
+    let back = <gp::Gp as ReadFormat>::read(&crate::save(&doc).unwrap()).unwrap();
+    assert_eq!(
+        back.tracks[0].capo, 2,
+        "the capo survives conversion to .gp"
+    );
+    assert_eq!(back.bars[0].voices[0].beats[0].notes[0].midi, Some(50));
+}
