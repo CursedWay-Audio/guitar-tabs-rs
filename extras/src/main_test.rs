@@ -321,3 +321,122 @@ fn from_midi_names_the_bar_of_an_unplayable_note() {
         .to_string();
     assert!(error.contains("bar 2"), "{error}");
 }
+
+/// Meters 4/4, 3/4, 6/8, 7/8, 5/4, 12/8 with 120 BPM, a gradual 90 at bar 3 and
+/// 150 at bar 5.
+fn tempo_and_meters() -> guitar_tabs::Document {
+    use guitar_tabs::model::TempoChange;
+    let mut document = fixtures::meters_and_sections();
+    document.tempo_map = vec![
+        TempoChange {
+            at_bar: 0,
+            bpm: 120.0,
+            linear: false,
+        },
+        TempoChange {
+            at_bar: 2,
+            bpm: 90.0,
+            linear: true,
+        },
+        TempoChange {
+            at_bar: 4,
+            bpm: 150.0,
+            linear: false,
+        },
+    ];
+    document
+}
+
+fn close(value: &Value, expected: f64) {
+    let actual = value.as_f64().expect("a number");
+    assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+}
+
+#[test]
+fn tempo_map_json_is_set_tempo_map_markers_in_quarter_notes_and_seconds() {
+    let scratch = Scratch::new("tempo-map");
+    let song = scratch.score("song.gp", &tempo_and_meters());
+    let report = json(&["tempo-map", &song]);
+    let markers = report["markers"].as_array().expect("markers");
+    // (bar, quarter notes, seconds, bpm, numerator, denominator, linear)
+    let expected = [
+        (1, 0.0, 0.0, 120.0, 4, 4, false),
+        (2, 4.0, 2.0, 120.0, 3, 4, false),
+        (3, 7.0, 3.5, 90.0, 6, 8, true),
+        (4, 10.0, 5.5, 90.0, 7, 8, false),
+        (5, 13.5, 5.5 + 3.5 * 60.0 / 90.0, 150.0, 5, 4, false),
+        (6, 18.5, 5.5 + 3.5 * 60.0 / 90.0 + 2.0, 150.0, 12, 8, false),
+    ];
+    assert_eq!(markers.len(), expected.len(), "{report}");
+    for (marker, (bar, quarters, seconds, bpm, numerator, denominator, linear)) in
+        markers.iter().zip(expected)
+    {
+        assert_eq!(marker["bar"], bar, "{marker}");
+        close(&marker["quarter_notes"], quarters);
+        close(&marker["time_seconds"], seconds);
+        close(&marker["bpm"], bpm);
+        assert_eq!(marker["numerator"], numerator, "{marker}");
+        assert_eq!(marker["denominator"], denominator, "{marker}");
+        assert_eq!(marker["linear"], linear, "{marker}");
+    }
+    assert_eq!(
+        report
+            .as_object()
+            .map(|object| object.keys().collect::<Vec<_>>()),
+        Some(vec![&"markers".to_string()]),
+        "the document is set_tempo_map's argument object as it stands"
+    );
+}
+
+#[test]
+fn tempo_map_follows_the_playback_order_and_skips_bars_without_a_change() {
+    let mut document = fixtures::tempo_changes();
+    // Bars 1-3 play twice: 105 BPM, 72 at bar 3, back to 105, 72 again, then 160 at bar 5.
+    document.master_bars[0].repeat_start = true;
+    document.master_bars[2].repeat_end = Some(2);
+    let scratch = Scratch::new("tempo-map-repeat");
+    let song = scratch.score("song.gp", &document);
+    let markers = json(&["tempo-map", &song])["markers"].clone();
+    let bars: Vec<_> = markers
+        .as_array()
+        .expect("markers")
+        .iter()
+        .map(|marker| (marker["bar"].clone(), marker["quarter_notes"].clone()))
+        .collect();
+    assert_eq!(
+        bars,
+        [(1, 0.0), (3, 8.0), (1, 12.0), (3, 20.0), (5, 28.0)]
+            .map(|(bar, quarters)| (json!(bar), json!(quarters)))
+    );
+}
+
+#[test]
+fn tempo_map_assumes_120_bpm_like_the_midi_export_when_the_score_has_none() {
+    let scratch = Scratch::new("tempo-map-none");
+    let song = scratch.score("song.gp", &fixtures::power_chords());
+    let report = json(&["tempo-map", &song]);
+    assert_eq!(report["markers"].as_array().map(Vec::len), Some(1));
+    close(&report["markers"][0]["bpm"], 120.0);
+    let text = execute(vec!["tempo-map".into(), song]).expect("text");
+    assert!(
+        text.render().contains("120 BPM assumed"),
+        "{}",
+        text.render()
+    );
+}
+
+#[test]
+fn tempo_map_text_lists_one_line_per_marker() {
+    let scratch = Scratch::new("tempo-map-text");
+    let song = scratch.score("song.gp", &tempo_and_meters());
+    let text = execute(vec!["tempo-map".into(), song])
+        .expect("text")
+        .render();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 6, "{text}");
+    assert_eq!(lines[0], "bar 1: 120 BPM, 4/4, quarter note 0, 0.000 s");
+    assert_eq!(
+        lines[2],
+        "bar 3: 90 BPM (gradual), 6/8, quarter note 7, 3.500 s"
+    );
+}
