@@ -15,3 +15,8 @@ Release and then the crate on [crates.io](https://crates.io/crates/guitar-tabs).
 version or writes release notes by hand. An agent dispatches the workflow only when a release is due
 (a security fix, a broken released version, a fix someone is waiting for, a deployment that needs the
 version) and says why; only the owner merges the release pull request.
+
+If a merged change broke the public API without a breaking marker, the release pull request's
+`version matches the API change` check fails. Record the break with a follow-up breaking commit
+(`!` in the type or a `BREAKING CHANGE:` footer) and dispatch `release-pr.yml` again; do not edit
+the version or notes in the release branch, because the next run rewrites them from the commits.
