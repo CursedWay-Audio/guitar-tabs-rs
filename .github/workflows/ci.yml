@@ -249,6 +249,15 @@ jobs:
           fi
           cargo semver-checks --all-features --baseline-rev "$base"
 
+  source-provenance:
+    name: no port of copyleft source
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: ansromanov/ci-workflows/source-provenance@d3da2f2cf86a39d101430328e4c9c56af7afe101 # v1.2.0
+
   secrets:
     name: no secrets in the history
     runs-on: ubuntu-latest
@@ -265,7 +274,7 @@ jobs:
   ok:
     name: CI passed
     if: always()
-    needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, deny, features, semver, secrets]
+    needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, source-provenance, deny, features, semver, secrets]
     runs-on: ubuntu-latest
     steps:
       - uses: ansromanov/ci-workflows/check-needs@b73c2da14f45d9f8aa6fb18c5ef54699f60da262 # v1.0.1
@@ -273,5 +282,5 @@ jobs:
           needs: ${{ toJSON(needs) }}
           # tests-changed and issue-linked run only for pull requests;
           # semver only for the release pull request, where it must run.
-          allow-skipped: tests-changed,issue-linked,semver
+          allow-skipped: tests-changed,issue-linked,source-provenance,semver
           allow-skipped-pr: ${{ github.head_ref == 'release/next' && '' || 'semver' }}
