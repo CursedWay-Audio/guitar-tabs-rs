@@ -318,3 +318,40 @@ fn cymbal_coverage_reads_a_file_kit_through_its_mapping() {
     doc.tracks[0].percussion_articulations = mappings;
     assert_eq!(ratio(&doc, Metric::CymbalCoverage), expected);
 }
+
+/// The drum fixture as a file kit would leave it if only the bass drum were in
+/// the kit table: kicks name slot 70, every other hit names an index the kit
+/// does not map, and no note carries a pitch.
+fn kit_with_unmapped_indexes() -> Document {
+    let mut doc = crate::fixtures::drum_patterns();
+    doc.tracks[0].percussion_articulations = crate::percussion::articulation(70, 36)
+        .into_iter()
+        .collect();
+    for note in doc
+        .bars
+        .iter_mut()
+        .flat_map(|bar| &mut bar.voices)
+        .flat_map(|voice| &mut voice.beats)
+        .flat_map(|beat| &mut beat.notes)
+    {
+        if note.midi == Some(36) {
+            note.articulation = Some(70);
+        }
+        note.midi = None;
+    }
+    doc
+}
+
+#[test]
+fn an_index_the_track_kit_does_not_map_is_not_counted_as_a_drum() {
+    let doc = kit_with_unmapped_indexes();
+    // Only the mapped kicks are known drums; the toms, hi-hats and ride name unmapped slots.
+    let (toms, notes) = ratio(&doc, Metric::TomShare);
+    assert_eq!(toms, 0, "no tom is known");
+    assert!(notes > 0, "the kicks still count");
+    assert_eq!(
+        ratio(&doc, Metric::CymbalCoverage).0,
+        0,
+        "no cymbal is known"
+    );
+}

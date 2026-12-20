@@ -171,8 +171,39 @@ fn a_pitch_the_kit_does_not_play_gets_no_articulation() {
     let track = &crate::fixtures::drum_patterns().tracks[0];
     // GM 84 is outside the template kit; index 3 plays another drum there.
     assert_eq!(kit_slot(84), None);
-    assert_eq!(drum_articulation(track, Some(3), Some(84)), None);
-    assert_eq!(drum_articulation(track, None, Some(84)), None);
+    assert_eq!(drum_articulation(track, &hit(Some(3), Some(84))), None);
+    assert_eq!(drum_articulation(track, &hit(None, Some(84))), None);
+}
+
+fn hit(articulation: Option<i32>, midi: Option<i32>) -> crate::model::Note {
+    crate::model::Note {
+        id: 0,
+        midi,
+        string: None,
+        fret: None,
+        articulation,
+        techniques: Vec::new(),
+    }
+}
+
+#[test]
+fn an_index_the_source_kit_does_not_map_is_not_read_as_a_pitch() {
+    let mut track = crate::fixtures::drum_patterns().tracks[0].clone();
+    track.percussion_articulations = crate::percussion::articulation(70, 36)
+        .into_iter()
+        .collect();
+    // 38 is a slot of the source kit, not the General MIDI snare.
+    assert_eq!(drum_articulation(&track, &hit(Some(38), None)), None);
+    assert_eq!(
+        drum_articulation(&track, &hit(Some(70), None)),
+        kit_slot(36)
+    );
+    // Without a source kit, an index is its General MIDI key.
+    let generated = crate::fixtures::drum_patterns().tracks[0].clone();
+    assert_eq!(
+        drum_articulation(&generated, &hit(Some(38), None)),
+        kit_slot(38)
+    );
 }
 
 #[test]

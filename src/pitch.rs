@@ -112,10 +112,6 @@ where
     Ok(())
 }
 
-fn is_percussion(doc: &Document, track: usize) -> bool {
-    doc.tracks[track].tuning.is_empty() || doc.tracks[track].tuning.iter().all(|pitch| *pitch == 0)
-}
-
 fn transpose_selected(
     doc: &mut Document,
     track: Option<usize>,
@@ -128,9 +124,10 @@ fn transpose_selected(
         .iter()
         .map(|track| track.tuning.clone())
         .collect::<Vec<_>>();
-    let percussion = tunings
+    let percussion = doc
+        .tracks
         .iter()
-        .map(|tuning| tuning.is_empty() || tuning.iter().all(|pitch| *pitch == 0))
+        .map(crate::model::Track::is_percussion)
         .collect::<Vec<_>>();
     each_note_mut(doc, track, start, end, |track_index, bar_index, note| {
         if percussion[track_index] {
@@ -161,7 +158,7 @@ fn validate_playability(
         let voice = packed / 1_000_000;
         let beat = packed % 1_000_000;
         for note in &doc.bars[bar].voices[voice].beats[beat].notes {
-            if is_percussion(doc, track_index) {
+            if doc.tracks[track_index].is_percussion() {
                 continue;
             }
             if let (Some(string), Some(fret)) = (note.string, note.fret) {
@@ -275,7 +272,7 @@ pub fn retune_preserve_pitch<'a>(
     if track >= doc.tracks.len() {
         return Err(PitchError::InvalidSelection("track index".into()));
     }
-    if is_percussion(doc, track) {
+    if doc.tracks[track].is_percussion() {
         return Ok(());
     }
     each_note_mut(doc, Some(track), 0, end, |_, bar, note| {
@@ -320,7 +317,7 @@ pub fn retune_preserve_fingering<'a>(
     if track >= doc.tracks.len() {
         return Err(PitchError::InvalidSelection("track index".into()));
     }
-    if is_percussion(doc, track) {
+    if doc.tracks[track].is_percussion() {
         return Ok(());
     }
     each_note_mut(doc, Some(track), 0, end, |_, _, note| {

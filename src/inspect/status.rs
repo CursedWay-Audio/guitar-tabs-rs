@@ -86,7 +86,7 @@ pub fn song_status(doc: &Document) -> SongStatus {
             .tracks
             .iter()
             .enumerate()
-            .find_map(|(index, track)| (!track.tuning.is_empty()).then_some(index)),
+            .find_map(|(index, track)| (!track.is_percussion()).then_some(index)),
         generator_metadata: doc
             .tracks
             .iter()
@@ -97,8 +97,8 @@ pub fn song_status(doc: &Document) -> SongStatus {
 
 /// Reports capabilities implied by the model contents.
 pub fn capability_report(doc: &Document) -> CapabilityReport {
-    let pitched_tracks = doc.tracks.iter().any(|track| !track.tuning.is_empty());
-    let percussion_tracks = doc.tracks.iter().any(|track| track.tuning.is_empty());
+    let pitched_tracks = doc.tracks.iter().any(|track| !track.is_percussion());
+    let percussion_tracks = doc.tracks.iter().any(|track| track.is_percussion());
     let fretboard_editing = doc
         .bars
         .iter()

@@ -155,7 +155,7 @@ pub(crate) fn write(doc: &Document) -> String {
     for bar in &doc.bars {
         // A file may reference more bars per master bar than it has tracks.
         let track = track_of_bar.get(&bar.id).and_then(|t| doc.tracks.get(*t));
-        let percussion_track = track.filter(|t| super::instrument::is_percussion(t));
+        let percussion_track = track.filter(|t| t.is_percussion());
         let mut voice_ids = Vec::new();
         for (voice_index, voice) in bar.voices.iter().enumerate() {
             let mut beat_ids = Vec::new();
@@ -280,9 +280,7 @@ pub(crate) fn write(doc: &Document) -> String {
                         ""
                     };
                     let articulation = match percussion_track {
-                        Some(track) => {
-                            super::instrument::drum_articulation(track, n.articulation, n.midi)
-                        }
+                        Some(track) => super::instrument::drum_articulation(track, n),
                         None => n.articulation,
                     };
                     let art = articulation
@@ -471,7 +469,7 @@ pub(crate) fn write(doc: &Document) -> String {
     };
 
     let tracks: String = doc.tracks.iter().enumerate().map(|(index, t)| {
-        let pitched_index = doc.tracks[..index].iter().filter(|o| !super::instrument::is_percussion(o)).count();
+        let pitched_index = doc.tracks[..index].iter().filter(|o| !o.is_percussion()).count();
         let generator_metadata = t.generator_metadata.as_ref().and_then(|metadata| {
             serde_json::to_string(metadata).ok().map(|json| {
                 format!("<Properties><Property name=\"GeneratorMetadata\"><Text>{}</Text></Property></Properties>", esc(&json))

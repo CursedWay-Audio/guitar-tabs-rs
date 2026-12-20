@@ -113,3 +113,44 @@ fn invalid_or_non_percussion_tracks_return_clear_errors() {
         Err(DrumFeelError::NotPercussionTrack { track_index: 0 })
     );
 }
+
+/// The drum fixture as Guitar Pro reads it: every hit names a kit slot
+/// (200 + its pitch), the track maps the slots to pitches, no note has a pitch.
+fn through_a_file_kit(mut doc: crate::model::Document) -> crate::model::Document {
+    let mut mappings = Vec::new();
+    for note in doc
+        .bars
+        .iter_mut()
+        .flat_map(|bar| &mut bar.voices)
+        .flat_map(|voice| &mut voice.beats)
+        .flat_map(|beat| &mut beat.notes)
+    {
+        let midi = note.midi.expect("fixture drum notes carry their pitch");
+        note.articulation = Some(200 + midi);
+        note.midi = None;
+        if !mappings
+            .iter()
+            .any(|m: &crate::percussion::PercussionArticulation| m.raw_id == 200 + midi)
+        {
+            mappings.extend(crate::percussion::articulation(200 + midi, midi));
+        }
+    }
+    doc.tracks[0].percussion_articulations = mappings;
+    doc
+}
+
+#[test]
+fn a_file_kit_is_read_through_its_mapping() {
+    let document = fixtures::drum_patterns();
+    let expected = profile_existing_drums(&document, 0).expect("profiles");
+    let profile = profile_existing_drums(&through_a_file_kit(document), 0).expect("profiles");
+    assert_eq!(profile.kick_density_per_bar, expected.kick_density_per_bar);
+    assert_eq!(
+        profile.snare_density_per_bar,
+        expected.snare_density_per_bar
+    );
+    assert_eq!(
+        profile.cymbal_density_per_bar,
+        expected.cymbal_density_per_bar
+    );
+}

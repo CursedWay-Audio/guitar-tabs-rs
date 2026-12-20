@@ -70,3 +70,38 @@ fn assess_drums_fast_combined_document() {
     assert_eq!(result.bar_range, (0, doc.master_bars.len() - 1));
     assert!(!result.sections.is_empty());
 }
+
+/// The drum fixture as Guitar Pro reads it: every hit names a kit slot
+/// (200 + its pitch), the track maps the slots to pitches, no note has a pitch.
+fn through_a_file_kit(mut doc: crate::model::Document) -> crate::model::Document {
+    let mut mappings = Vec::new();
+    for note in doc
+        .bars
+        .iter_mut()
+        .flat_map(|bar| &mut bar.voices)
+        .flat_map(|voice| &mut voice.beats)
+        .flat_map(|beat| &mut beat.notes)
+    {
+        let midi = note.midi.expect("fixture drum notes carry their pitch");
+        note.articulation = Some(200 + midi);
+        note.midi = None;
+        if !mappings
+            .iter()
+            .any(|m: &crate::percussion::PercussionArticulation| m.raw_id == 200 + midi)
+        {
+            mappings.extend(crate::percussion::articulation(200 + midi, midi));
+        }
+    }
+    doc.tracks[0].percussion_articulations = mappings;
+    doc
+}
+
+#[test]
+fn drum_hits_are_read_through_a_file_kit() {
+    let document = fixtures::drum_patterns();
+    let last = document.master_bars.len() - 1;
+    let expected = extract_hits_for_range(&document, 0, 0, last, 16);
+    assert!(!expected.is_empty());
+    let hits = extract_hits_for_range(&through_a_file_kit(document), 0, 0, last, 16);
+    assert_eq!(hits, expected);
+}

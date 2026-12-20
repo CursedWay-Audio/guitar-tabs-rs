@@ -428,7 +428,7 @@ pub fn classify_track(doc: &Document, track_index: usize) -> Option<(TrackKind, 
         }
     }
     let name = track.name.to_ascii_lowercase();
-    let kind = if track.tuning.is_empty() || track.tuning.iter().all(|pitch| *pitch == 0) {
+    let kind = if track.is_percussion() {
         TrackKind::Percussion
     } else if sounding == 0 {
         TrackKind::Empty
@@ -503,11 +503,7 @@ pub fn statistics(doc: &Document) -> ScoreStatistics {
             let Some(bar) = bar_for(doc, bar_index, track_index) else {
                 continue;
             };
-            let percussion = doc.tracks[track_index].tuning.is_empty()
-                || doc.tracks[track_index]
-                    .tuning
-                    .iter()
-                    .all(|pitch| *pitch == 0);
+            let percussion = doc.tracks[track_index].is_percussion();
             result.voices += bar.voices.len();
             for voice in &bar.voices {
                 for beat in &voice.beats {

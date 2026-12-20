@@ -266,7 +266,7 @@ fn validate_track(document: &Document, track: usize) -> Result<(), HybridError> 
     let Some(track_data) = document.tracks.get(track) else {
         return Err(HybridError::InvalidTrack(track));
     };
-    if track_data.tuning.is_empty() || track_data.tuning.iter().all(|pitch| *pitch == 0) {
+    if track_data.is_percussion() {
         return Err(HybridError::InvalidTrack(track));
     }
     Ok(())

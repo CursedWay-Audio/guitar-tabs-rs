@@ -147,10 +147,9 @@ pub fn profile_existing_drums(
             .flat_map(|voice| &voice.beats)
             .flat_map(|beat| &beat.notes)
         {
-            let mapped = note
-                .articulation
-                .and_then(lookup)
-                .or_else(|| note.midi.and_then(lookup));
+            let mapped = document.tracks[track_index]
+                .drum_key(note)
+                .and_then(|key| lookup(i32::from(key)));
             let Some((midi, role)) = mapped else {
                 continue;
             };

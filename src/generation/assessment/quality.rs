@@ -200,16 +200,11 @@ fn percussion_balance(doc: &Document, percussion: &[usize]) -> PercussionBalance
             for voice in &bar.voices {
                 for beat in &voice.beats {
                     for note in &beat.notes {
-                        let Some(articulation) = note.articulation else {
+                        if note.articulation.is_none() {
                             continue;
-                        };
-                        // A kit read from a file maps its slots to pitches.
-                        let pitch = doc.tracks[*track_index]
-                            .percussion_articulations
-                            .iter()
-                            .find(|mapping| mapping.raw_id == articulation)
-                            .map_or(articulation, |mapping| i32::from(mapping.midi));
-                        let Some((_, role)) = lookup(pitch) else {
+                        }
+                        let pitch = doc.tracks[*track_index].drum_key(note).map(i32::from);
+                        let Some((_, role)) = pitch.and_then(lookup) else {
                             continue;
                         };
                         bar_notes += 1;

@@ -200,7 +200,7 @@ fn select<'a>(
         track: index,
         tracks: doc.tracks.len(),
     })?;
-    if track.tuning.is_empty() || track.tuning.iter().all(|pitch| *pitch == 0) {
+    if track.is_percussion() {
         return Err(CompareError::Percussion { side, track: index });
     }
     Ok(track)

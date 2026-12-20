@@ -443,14 +443,6 @@ fn bar_for(doc: &Document, bar_index: usize, track_index: usize) -> Option<&Bar>
     doc.bars.iter().find(|bar| bar.id == id as u32)
 }
 
-fn is_percussion(doc: &Document, track_index: usize) -> bool {
-    doc.tracks[track_index].tuning.is_empty()
-        || doc.tracks[track_index]
-            .tuning
-            .iter()
-            .all(|pitch| *pitch == 0)
-}
-
 fn has_technique(note: &Note, wanted: fn(&Technique) -> bool) -> bool {
     note.techniques.iter().any(wanted)
 }
@@ -506,7 +498,10 @@ fn single_track_bar_onsets(doc: &Document, track_index: usize, bar_index: usize)
 
 /// Extracts onsets from one pitched source track for one master bar.
 pub fn extract_bar_onsets(doc: &Document, track: usize, bar: usize) -> Vec<RiffOnset> {
-    if track >= doc.tracks.len() || bar >= doc.master_bars.len() || is_percussion(doc, track) {
+    if track >= doc.tracks.len()
+        || bar >= doc.master_bars.len()
+        || doc.tracks[track].is_percussion()
+    {
         return Vec::new();
     }
     single_track_bar_onsets(doc, track, bar)

@@ -163,10 +163,9 @@ fn extract_hits_for_range(
                     continue;
                 };
                 for note in &beat.notes {
-                    let mapped = note
-                        .articulation
-                        .and_then(lookup)
-                        .or_else(|| note.midi.and_then(lookup));
+                    let mapped = doc.tracks[track]
+                        .drum_key(note)
+                        .and_then(|key| lookup(i32::from(key)));
                     let Some((midi, _)) = mapped else {
                         continue;
                     };

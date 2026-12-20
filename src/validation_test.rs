@@ -49,3 +49,12 @@ fn a_drum_file_read_back_encodes() {
     let document = crate::format::gp::parse_payload(&payload).expect("payload parses");
     crate::serialization::encode(&document).expect("a drum file read back encodes");
 }
+
+#[test]
+fn drum_lines_on_a_six_zero_track_are_not_strings() {
+    let mut score = fixtures::drum_patterns();
+    score.tracks[0].tuning = vec![0; 6];
+    // A drum-tab line past the sixth: no string of a tuning, so nothing to check.
+    score.bars[0].voices[0].beats[0].notes[0].string = Some(9);
+    assert!(validate(&score).is_empty(), "{:?}", validate(&score));
+}

@@ -7,7 +7,7 @@
 //! the bass drum at the bottom -- and labelled with the instrument's name, at
 //! most [`MAX_DRUM_LABEL`] characters wide.
 
-use crate::model::{Document, Note, Track};
+use crate::model::{Document, Track};
 use crate::percussion::{self, DrumRole};
 
 /// One horizontal line of a tablature staff.
@@ -15,7 +15,7 @@ use crate::percussion::{self, DrumRole};
 pub enum Line {
     /// A string of a fretted instrument.
     String {
-        /// String number, 0-based from the lowest string, as on [`Note::string`].
+        /// String number, 0-based from the lowest string, as on [`Note::string`](crate::model::Note::string).
         string: u32,
         /// Open-string MIDI pitch.
         open_pitch: i32,
@@ -28,32 +28,6 @@ pub enum Line {
         /// Broad kit role, when the key is a standard percussion sound.
         role: Option<DrumRole>,
     },
-}
-
-/// Whether a track is a percussion staff: no tuning, or an all-zero one.
-pub(crate) fn is_percussion(track: &Track) -> bool {
-    track.tuning.is_empty() || track.tuning.iter().all(|pitch| *pitch == 0)
-}
-
-/// Resolved percussion key of a hit, the same way playback resolves it: the
-/// track's articulation mapping, then the note's own pitch, then the raw
-/// articulation when it is itself a standard percussion key.
-pub(crate) fn drum_key(track: &Track, note: &Note) -> Option<u8> {
-    let midi = note
-        .articulation
-        .and_then(|raw| {
-            track
-                .percussion_articulations
-                .iter()
-                .find(|mapping| mapping.raw_id == raw)
-                .map(|mapping| i32::from(mapping.midi))
-        })
-        .or(note.midi)
-        .or_else(|| {
-            note.articulation
-                .filter(|raw| percussion::midi_note(*raw).is_some())
-        })?;
-    u8::try_from(midi).ok().filter(|key| *key <= 127)
 }
 
 /// Widest drum lane label. Wide enough for "Tambourine" and "Side Stick",
@@ -153,7 +127,7 @@ pub(crate) fn track_lines(
     track_index: usize,
     track: &Track,
 ) -> Vec<(Line, String)> {
-    if !is_percussion(track) {
+    if !track.is_percussion() {
         let labels = crate::pitch::string_labels(&track.tuning);
         return track
             .tuning
@@ -184,7 +158,7 @@ pub(crate) fn track_lines(
             .flat_map(|voice| voice.beats.iter())
             .flat_map(|beat| beat.notes.iter())
         {
-            let key = drum_key(track, note);
+            let key = track.drum_key(note);
             if !keys.contains(&key) {
                 keys.push(key);
             }

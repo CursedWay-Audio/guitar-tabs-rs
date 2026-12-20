@@ -19,3 +19,13 @@ fn renders_aligned_lyrics_only_in_the_selected_bars() {
     assert_eq!(lyrics.len(), rows[1].len());
     assert!(!render_track(&doc, 0, 0, 0).unwrap().contains("ly|"));
 }
+
+#[test]
+fn a_six_zero_tuning_renders_as_a_drum_line() {
+    let mut doc = crate::fixtures::drum_patterns();
+    doc.tracks[0].tuning = vec![0; 6];
+    let text = render_track(&doc, 0, 0, 0).expect("renders");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2, "{text}");
+    assert!(lines[1].starts_with("dr|"), "{text}");
+}

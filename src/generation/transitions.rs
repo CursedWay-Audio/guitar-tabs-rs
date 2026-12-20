@@ -142,8 +142,7 @@ pub fn apply_transitions(
                 "entry transition bar count must be positive".into(),
             ));
         }
-        if rule.kind == TransitionKind::DrumFill && !doc.tracks[rule.track_index].tuning.is_empty()
-        {
+        if rule.kind == TransitionKind::DrumFill && !doc.tracks[rule.track_index].is_percussion() {
             return Err(ArrangementError::InvalidInput(
                 "drum-fill rules require a percussion track".into(),
             ));
@@ -245,6 +244,7 @@ pub fn apply_transitions(
                     .flat_map(|beat| &beat.notes)
                     .find_map(|note| note.midi)
                     .unwrap_or(48);
+                let percussion = edited.tracks[rule.track_index].is_percussion();
                 let tuning = &edited.tracks[rule.track_index].tuning;
                 for (offset, beat) in voice.beats.iter_mut().enumerate().skip(tail) {
                     if !beat.notes.is_empty() {
@@ -261,6 +261,7 @@ pub fn apply_transitions(
                     let position = tuning
                         .iter()
                         .enumerate()
+                        .filter(|_| !percussion)
                         .filter_map(|(string, open)| {
                             let fret = midi - *open;
                             (0..=24).contains(&fret).then_some((string, fret))
@@ -268,14 +269,14 @@ pub fn apply_transitions(
                         .min_by_key(|(_, fret)| *fret);
                     let (string, fret) = match position {
                         Some((string, fret)) => (u32::try_from(string).unwrap_or(0), fret),
-                        None if tuning.is_empty() => (0, midi),
+                        None if percussion => (0, midi),
                         None => continue,
                     };
                     beat.notes.push(Note {
                         id: next_note_id,
                         midi: Some(midi),
-                        string: (!tuning.is_empty()).then_some(string),
-                        fret: (!tuning.is_empty()).then_some(fret),
+                        string: (!percussion).then_some(string),
+                        fret: (!percussion).then_some(fret),
                         articulation: None,
                         techniques: Vec::new(),
                     });

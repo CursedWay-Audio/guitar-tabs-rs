@@ -170,3 +170,24 @@ fn central_key_uses_circular_pitch_distance_and_mode() {
     ];
     assert_eq!(central_key(&sources), b_minor.key);
 }
+
+#[test]
+fn a_six_zero_drum_track_is_not_the_fretted_track_to_adapt() {
+    let spec = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
+    let mut document = write_riff(&spec).unwrap();
+    let drums = crate::edits::clone_track(&mut document, 0).unwrap();
+    document.tracks[drums].tuning = vec![0; 6];
+    crate::edits::reorder_track(&mut document, drums, 0).unwrap();
+    let source = RiffSource {
+        label: "drums first".into(),
+        document,
+        energy: 50,
+    };
+    let target_key = source.document.key.unwrap_or(KeySignature {
+        tonic: 0,
+        minor: false,
+    });
+    let meter = source.document.master_bars[0].time;
+    let result = adapt_slot_source(&source, 0, target_key, meter, 120.0);
+    assert!(result.is_ok(), "{result:?}");
+}

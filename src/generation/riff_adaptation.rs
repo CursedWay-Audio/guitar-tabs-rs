@@ -364,7 +364,7 @@ fn validate_selection(
     let Some(source_track) = document.tracks.get(track) else {
         return Err(RiffAdaptationError::InvalidTrack(track));
     };
-    if source_track.tuning.is_empty() || source_track.tuning.iter().all(|pitch| *pitch == 0) {
+    if source_track.is_percussion() {
         return Err(RiffAdaptationError::InvalidTrack(track));
     }
     Ok(())

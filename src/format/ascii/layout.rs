@@ -204,8 +204,8 @@ fn scaled_width(unit: usize, duration: Fraction, reference: Fraction, max_ratio:
 
 /// Line a note belongs on, if it can be placed.
 fn line_of(lines: &[Line], track: &Track, note: &crate::model::Note) -> Option<usize> {
-    if lines::is_percussion(track) {
-        let key = lines::drum_key(track, note);
+    if track.is_percussion() {
+        let key = track.drum_key(note);
         return lines
             .iter()
             .position(|line| matches!(line, Line::Drum { midi, .. } if *midi == key));
@@ -456,7 +456,7 @@ pub fn layout_track(
     Ok(TrackLayout {
         track,
         name: track_data.name.clone(),
-        percussion: lines::is_percussion(track_data),
+        percussion: track_data.is_percussion(),
         lines,
         labels,
         bars,

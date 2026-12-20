@@ -95,7 +95,7 @@ fn render_lines(doc: &Document, track: usize, start: usize, end: usize) -> Resul
     // Highest-pitched string on the top line, as written tablature is read.
     // String numbers are 0-based from the *lowest* string, so the display order
     // is their reverse -- ordering by string number puts the tab upside down.
-    let strings = if track_data.tuning.is_empty() {
+    let strings = if track_data.is_percussion() {
         vec![None]
     } else {
         (0..track_data.tuning.len() as u32)

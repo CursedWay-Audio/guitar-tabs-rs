@@ -274,3 +274,52 @@ fn heavy_accent_increases_rendered_velocity() {
         PerformanceMessage::NoteOn { velocity: 127, .. }
     )));
 }
+
+/// The drum fixture as a file kit would leave it if only the bass drum were in
+/// the kit table: kicks name slot 70, every other hit names an index the kit
+/// does not map, and no note carries a pitch.
+fn kit_with_unmapped_indexes() -> Document {
+    let mut doc = crate::fixtures::drum_patterns();
+    doc.tracks[0].percussion_articulations = crate::percussion::articulation(70, 36)
+        .into_iter()
+        .collect();
+    for note in doc
+        .bars
+        .iter_mut()
+        .flat_map(|bar| &mut bar.voices)
+        .flat_map(|voice| &mut voice.beats)
+        .flat_map(|beat| &mut beat.notes)
+    {
+        if note.midi == Some(36) {
+            note.articulation = Some(70);
+        }
+        note.midi = None;
+    }
+    doc
+}
+
+fn kick_count() -> usize {
+    crate::fixtures::drum_patterns()
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .flat_map(|beat| &beat.notes)
+        .filter(|note| note.midi == Some(36))
+        .count()
+}
+
+#[test]
+fn an_index_the_track_kit_does_not_map_renders_no_drum() {
+    let performance = compile_performance_events(&kit_with_unmapped_indexes()).unwrap();
+    let keys: Vec<u8> = performance
+        .events
+        .iter()
+        .filter_map(|event| match event.message {
+            PerformanceMessage::NoteOn { note, .. } => Some(note),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(keys.len(), kick_count(), "{keys:?}");
+    assert!(keys.iter().all(|key| *key == 36), "{keys:?}");
+}

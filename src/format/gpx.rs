@@ -187,7 +187,7 @@ fn unknown_drums(doc: &Document) -> usize {
     doc.tracks
         .iter()
         .enumerate()
-        .filter(|(_, t)| t.tuning.is_empty())
+        .filter(|(_, t)| t.is_percussion())
         .flat_map(|(t, _)| {
             doc.master_bars
                 .iter()
