@@ -553,6 +553,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         bars: bar_values,
         tempo_map: Vec::new(),
         key: None,
+        extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,
     })

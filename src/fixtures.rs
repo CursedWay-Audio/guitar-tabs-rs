@@ -155,6 +155,7 @@ fn assemble(
         bars,
         tempo_map: vec![],
         key: None,
+        extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,
     }

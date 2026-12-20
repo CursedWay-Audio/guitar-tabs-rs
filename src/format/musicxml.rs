@@ -450,6 +450,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             .filter(|(_, lyrics)| !lyrics.beats.is_empty())
             .map(|(track, lyrics)| (track as u32, lyrics))
             .collect(),
+        extra_staves: Default::default(),
         source: None,
     })
 }
