@@ -94,3 +94,29 @@ fn a_capo_is_kept_on_the_model_track() {
         assert_eq!(doc.tracks[0].capo, 2, "{format:?}");
     }
 }
+
+#[test]
+fn a_pick_stroke_is_read_from_gp4_and_gp5_beat_effects() {
+    let stroked = |pick_stroke| Beat {
+        pick_stroke,
+        ..quarter(1, 0)
+    };
+    let song = Song::guitar(vec![vec![stroked(2), stroked(1), quarter(1, 0)]]);
+    for format in [Format::Gp4, Format::Gp5v00, Format::Gp5v10] {
+        let (doc, dropped) = read_with_report(&write(&song, format)).unwrap();
+        let strokes: Vec<_> = doc.bars[0].voices[0]
+            .beats
+            .iter()
+            .map(|b| b.pick_stroke)
+            .collect();
+        assert_eq!(
+            strokes,
+            [Some(PickStroke::Down), Some(PickStroke::Up), None],
+            "{format:?}: 2 is down, 1 is up"
+        );
+        assert!(
+            dropped.iter().all(|d| d.what != "pick strokes"),
+            "{format:?}: {dropped:?}"
+        );
+    }
+}

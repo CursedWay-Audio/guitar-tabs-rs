@@ -35,14 +35,14 @@ The readers do not write. To keep a score, convert it:
 
 | | GP3 / GP4 / GP5 | GPX |
 | --- | --- | --- |
-| read | tracks, tunings, capo (kept as `Track::capo`; frets count from it and the pitch includes it), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key, tempo and tempo changes, rhythm (dots, tuplets of 3, 5, 6, 7 and 9 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers | everything the `.gp` reader reads, the capo (`CapoFret`) included; the pitch is the open string plus the capo plus the fret |
+| read | tracks, tunings (capo added to the pitch), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key, tempo and tempo changes, rhythm (dots, tuplets of 3, 5, 6, 7 and 9 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers, pick-stroke direction (GP4 and GP5) as `Beat::pick_stroke` | everything the `.gp` reader reads; the pitch is the open string plus the fret |
 | techniques | palm mute, dead, ghost, accent, staccato, let-ring, vibrato, tapping, hammer-on/pull-off, slide, bend, harmonics, ties | as `.gp` |
 | text | Windows-1252, or Windows-1251 when the text is plainly Cyrillic: the files name no code page | UTF-8 |
 
 Content the model has no place for is not dropped silently.
 `format::legacy::read_with_report` and `format::gpx::Gpx::read_with_report`
 return a list of `Dropped { what, count }` next to the document: chord diagrams,
-beat text, tremolo bar, slap and pop, strokes, grace notes, trills,
+beat text, tremolo bar, slap and pop, strokes (brush strokes; a pick stroke is read), grace notes, trills,
 fade-in, key changes after the first bar, mixer changes inside
 bars, sound-engine settings and score credits. A mixer tempo change inside a bar
 takes effect at the start of that bar. Drum notes of a GPX file name a kit
@@ -122,14 +122,16 @@ adapters are feature-gated.
 | | |
 | --- | --- |
 | container | zip read and write, deterministic (fixed timestamp) |
-| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, notes, techniques, track and beat lyrics |
+| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, beat pick strokes (`PickStroke` property, `Down` or `Up`), notes, techniques, track and beat lyrics |
 | techniques | palm mute, dead, tapped, hammer-on/pull-off, let-ring, vibrato, slide (with flags), bend (with values), harmonics (with type and fret) |
 | write | the above, in the shapes the originating application emits; regenerated tracks follow [Guitar Pro compatibility](#guitar-pro-compatibility) |
 | **not yet** | stylesheets, extended properties, chord diagrams, automations, older container versions |
 
 Effects without a model equivalent are retained as `Technique::Unsupported` so an
 importer can report them. This includes trill, wide
-vibrato, whammy bar and pick stroke. Regenerated files do not write these markers;
+vibrato, whammy bar, and a pick stroke on a note or with a direction other than
+`Down` or `Up` (a beat's `Down` or `Up` stroke is `Beat::pick_stroke`, written back as
+the beat's `PickStroke` property). Regenerated files do not write these markers;
 an unchanged source file can retain its original GPIF through the in-place patch path.
 
 Unknown GP container entries and unmodelled GPIF content are retained where the
@@ -191,6 +193,12 @@ How the writer meets them:
   (`<AntiAccent>Normal</AntiAccent>`); multiple accent bits combine. Let ring
   reads as either a note child or a `LetRing` property. Tremolo picking is written
   on the beat as `<Tremolo>1/8</Tremolo>`, with 8, 16 or 32 as the subdivision.
+- **Pick strokes.** `Beat::pick_stroke` is written as the beat's
+  `<Properties><Property name="PickStroke"><Direction>Down</Direction></Property></Properties>`
+  (or `Up`) after `<Notes>`; a beat without one has no `<Properties>`. A pick
+  stroke set or changed after reading makes the writer regenerate rather than
+  patch the source. This spelling has not yet been checked by opening a
+  regenerated file in Guitar Pro.
 - **Empty bars** get one voice of rests that fills the bar: a whole rest in 4/4,
   a half rest in 2/4, a dotted value when it fits, otherwise the fewest values.
 

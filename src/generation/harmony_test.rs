@@ -62,6 +62,7 @@ fn clamp_source_beats_floors_fast_subdivisions_above_tempo_threshold() {
             techniques: Vec::new(),
         }],
         dynamic: None,
+        pick_stroke: None,
     };
     let beats = vec![fast_beat.clone(), fast_beat];
     assert_eq!(clamp_source_beats(&beats, 70.0).len(), 2);
@@ -93,12 +94,14 @@ fn clamp_source_beats_absorbs_trailing_short_rests_into_preceding_note() {
             techniques: Vec::new(),
         }],
         dynamic: None,
+        pick_stroke: None,
     };
     let thirty_second_rest = Beat {
         id: 0,
         rhythm: Rhythm::new(NoteValue::ThirtySecond),
         notes: Vec::new(),
         dynamic: None,
+        pick_stroke: None,
     };
     let beats = vec![dotted_sixteenth, thirty_second_rest];
     let clamped = clamp_source_beats(&beats, 120.0);
@@ -130,36 +133,42 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
             rhythm: Rhythm::new(NoteValue::Quarter),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         Beat {
             id: 0,
             rhythm: Rhythm::new(NoteValue::Eighth),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         Beat {
             id: 0,
             rhythm: Rhythm::new(NoteValue::ThirtySecond),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         Beat {
             id: 0,
             rhythm: Rhythm::new(NoteValue::ThirtySecond),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         Beat {
             id: 0,
             rhythm: Rhythm::new(NoteValue::Sixteenth),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         Beat {
             id: 0,
             rhythm: Rhythm::new(NoteValue::Half),
             notes: vec![note],
             dynamic: None,
+            pick_stroke: None,
         },
     ];
 

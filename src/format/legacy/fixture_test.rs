@@ -25,3 +25,14 @@ fn the_lyrics_fixture_encodes_the_binary_layout() {
         .windows(15)
         .any(|window| window == b"\x02\0\0\0\x03\0\0\0\x03\0\0\0sky"));
 }
+
+#[test]
+fn a_pick_stroke_is_written_after_the_second_beat_effect_flags() {
+    let mut beat = quarter(1, 0);
+    beat.pick_stroke = 2;
+    let bytes = write(&Song::guitar(vec![vec![beat]]), Format::Gp4);
+    // beat flags 0x08 (effects), quarter, then effect flags 0 and 0x02, then the direction
+    assert!(bytes
+        .windows(5)
+        .any(|w| w == [0x08, 0x00, 0x00, 0x02, 0x02]));
+}

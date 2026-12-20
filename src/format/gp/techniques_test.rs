@@ -34,3 +34,28 @@ fn slight_vibrato_stays_a_supported_technique() {
         [crate::model::Technique::Vibrato]
     );
 }
+
+#[test]
+fn a_beat_pick_stroke_is_read_from_its_direction() {
+    let beat = |body: &str| {
+        crate::format::gp::parse_xml(&format!("<GPIF><Beat>{body}</Beat></GPIF>"))
+            .expect("synthetic GPIF fragment parses")
+    };
+    let property = |direction: &str| {
+        format!(
+            "<Properties><Property name=\"PickStroke\"><Direction>{direction}</Direction></Property></Properties>"
+        )
+    };
+    let read = |root: &crate::format::gp::Element| {
+        super::pick_stroke_of(root.child("Beat").expect("beat"))
+    };
+    use crate::model::PickStroke;
+    assert_eq!(read(&beat(&property("Down"))), Some(PickStroke::Down));
+    assert_eq!(read(&beat(&property("Up"))), Some(PickStroke::Up));
+    assert_eq!(
+        read(&beat("<PickStroke>Up</PickStroke>")),
+        Some(PickStroke::Up)
+    );
+    assert_eq!(read(&beat(&property("Sideways"))), None);
+    assert_eq!(read(&beat("")), None);
+}

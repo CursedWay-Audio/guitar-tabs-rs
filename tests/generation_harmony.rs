@@ -152,36 +152,42 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Quarter),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Eighth),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Sixteenth),
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Half),
             notes: vec![note],
             dynamic: None,
+            pick_stroke: None,
         },
     ];
 

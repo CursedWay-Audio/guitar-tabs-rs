@@ -40,6 +40,7 @@ struct BeatFx {
     vibrato: bool,
     tapping: bool,
     harmonic: Option<HarmonicKind>,
+    pick_stroke: Option<PickStroke>,
 }
 
 struct Reader<'a, 'b> {
@@ -192,6 +193,7 @@ impl Reader<'_, '_> {
             rhythm,
             notes,
             dynamic: dynamic_name(ts.dynamic),
+            pick_stroke: fx.pick_stroke,
         }))
     }
 
@@ -292,8 +294,13 @@ impl Reader<'_, '_> {
             self.lost.add("strokes");
         }
         if flags2 & 0x02 != 0 {
-            self.c.skip(1)?;
-            self.lost.add("pick strokes");
+            // The direction byte: 1 is an upstroke, 2 a downstroke.
+            match self.c.i8()? {
+                1 => fx.pick_stroke = Some(PickStroke::Up),
+                2 => fx.pick_stroke = Some(PickStroke::Down),
+                0 => {}
+                _ => self.lost.add("pick strokes"),
+            }
         }
         Ok(())
     }

@@ -101,6 +101,7 @@ fn swung_and_unsupported_feel_are_distinguishable() {
             },
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         })
         .collect();
     assert_eq!(inspect::detect_bar_feel(&doc, 0, 0, 0), BarFeel::Swung);
@@ -115,6 +116,7 @@ fn swung_and_unsupported_feel_are_distinguishable() {
             },
             notes: vec![note.clone()],
             dynamic: None,
+            pick_stroke: None,
         })
         .collect();
     assert_eq!(inspect::detect_bar_feel(&doc, 0, 0, 0), BarFeel::Triplet);

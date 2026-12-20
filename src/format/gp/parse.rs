@@ -447,6 +447,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             Some("BeforeBeat") => Some(Technique::Grace { on_beat: false }),
             _ => None,
         };
+        let pick_stroke = techniques::pick_stroke_of(b);
         Some(Beat {
             id: id as u32,
             rhythm: rhythm_ix
@@ -481,7 +482,9 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                         note.techniques
                             .push(Technique::Unsupported(UnsupportedTechnique::WhammyBar));
                     }
-                    if b.child("PickStroke").is_some() || b.has_property("PickStroke") {
+                    if pick_stroke.is_none()
+                        && (b.child("PickStroke").is_some() || b.has_property("PickStroke"))
+                    {
                         note.techniques
                             .push(Technique::Unsupported(UnsupportedTechnique::PickStroke));
                     }
@@ -489,6 +492,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 })
                 .collect(),
             dynamic: b.child_text("Dynamic").map(str::to_string),
+            pick_stroke,
         })
     };
     let build_voice = |id: i32| -> Option<Voice> {

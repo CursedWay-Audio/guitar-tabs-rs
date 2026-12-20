@@ -93,6 +93,7 @@ fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
         rhythm: rhythm_from_ticks(ticks, division)?,
         notes: Vec::new(),
         dynamic: None,
+        pick_stroke: None,
     };
     *id = id.saturating_add(1);
     Ok(beat)
@@ -496,6 +497,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                 rhythm,
                 notes: events.remove(&tick).unwrap_or_default(),
                 dynamic: None,
+                pick_stroke: None,
             });
             beat_id = beat_id.saturating_add(1);
             cursor = next_tick;

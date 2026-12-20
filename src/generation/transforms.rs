@@ -318,6 +318,7 @@ fn refill_voice(
             rhythm: Rhythm::new(value),
             notes,
             dynamic,
+            pick_stroke: None,
         });
         ids.0 = ids.0.saturating_add(1);
         at = at.plus(value_length(value));

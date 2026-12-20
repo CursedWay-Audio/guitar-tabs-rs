@@ -1,5 +1,5 @@
 use super::super::dom::Element;
-use crate::model::{HarmonicKind, Technique, UnsupportedTechnique};
+use crate::model::{HarmonicKind, PickStroke, Technique, UnsupportedTechnique};
 
 pub(super) fn techniques_of(note: &Element) -> Vec<Technique> {
     let mut out = Vec::new();
@@ -145,4 +145,19 @@ pub(super) fn tremolo_of(element: &Element) -> Option<Technique> {
         Some(subdivision @ (8 | 16 | 32)) => Technique::TremoloPicking { subdivision },
         _ => Technique::Unsupported(UnsupportedTechnique::TremoloPicking),
     })
+}
+
+/// The pick stroke of a GPIF `<Beat>`: `<Property name="PickStroke">` with a
+/// `<Direction>` of `Down` or `Up`. Any other spelling is not a stroke the
+/// model knows, so the caller reports it instead.
+pub(super) fn pick_stroke_of(beat: &Element) -> Option<PickStroke> {
+    let direction = beat
+        .property("PickStroke")
+        .and_then(|property| property.child_text("Direction"))
+        .or_else(|| beat.child_text("PickStroke"))?;
+    match direction.trim() {
+        "Down" => Some(PickStroke::Down),
+        "Up" => Some(PickStroke::Up),
+        _ => None,
+    }
 }

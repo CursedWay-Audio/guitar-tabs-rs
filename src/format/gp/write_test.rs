@@ -374,3 +374,32 @@ fn heavy_accent_and_tremolo_subdivisions_round_trip() {
         assert!(techniques.contains(&Technique::TremoloPicking { subdivision }));
     }
 }
+
+#[test]
+fn beat_pick_strokes_are_written_and_read_back() {
+    let mut doc = crate::fixtures::power_chords();
+    let beats = &mut doc.bars[0].voices[0].beats;
+    beats[0].pick_stroke = Some(PickStroke::Down);
+    beats[1].pick_stroke = Some(PickStroke::Up);
+    let payload = write(&doc);
+    assert!(payload.contains(
+        "<Properties><Property name=\"PickStroke\"><Direction>Down</Direction></Property></Properties></Beat>"
+    ));
+    assert!(payload.contains("<Direction>Up</Direction>"));
+    let back = parse(&payload).unwrap();
+    let strokes: Vec<_> = back.bars[0].voices[0]
+        .beats
+        .iter()
+        .map(|b| b.pick_stroke)
+        .collect();
+    assert_eq!(
+        strokes[..3],
+        [Some(PickStroke::Down), Some(PickStroke::Up), None]
+    );
+}
+
+#[test]
+fn a_beat_without_a_pick_stroke_writes_no_beat_properties() {
+    let payload = write(&crate::fixtures::power_chords());
+    assert!(!payload.contains("PickStroke"));
+}

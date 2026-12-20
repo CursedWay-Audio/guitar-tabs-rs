@@ -221,6 +221,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
                     rhythm: *rhythm,
                     notes: note.into_iter().collect(),
                     dynamic: None,
+                    pick_stroke: None,
                 });
                 event_index += 1;
             }

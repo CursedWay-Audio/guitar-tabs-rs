@@ -37,6 +37,7 @@ fn add_empty_drum_track(doc: &mut Document) -> usize {
                         rhythm: Rhythm::new(NoteValue::Sixteenth),
                         notes: Vec::new(),
                         dynamic: None,
+                        pick_stroke: None,
                     })
                     .collect(),
             }],

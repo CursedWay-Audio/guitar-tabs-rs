@@ -51,6 +51,7 @@ fn one_bar_document() -> Document {
                 Vec::new()
             },
             dynamic: if index == 0 { Some("F".into()) } else { None },
+            pick_stroke: None,
         })
         .collect();
     Document {
