@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::inspect::{bar_capacity, bar_integrity, rhythm_duration, Fraction};
+use crate::inspect::{bar_capacity, bar_integrity, beat_bar_time, Fraction};
 use crate::model::Document;
 
 use super::arrangement_support::{
@@ -384,7 +384,7 @@ pub fn compose_song(
                 fit_bar_to_capacity(&mut copied, destination_capacity);
                 for (voice_index, voice) in copied.voices.iter().enumerate() {
                     let duration = voice.beats.iter().fold(Fraction::new(0, 1), |sum, beat| {
-                        sum.plus(rhythm_duration(beat.rhythm))
+                        sum.plus(beat_bar_time(beat))
                     });
                     if duration > destination_capacity {
                         return Err(ArrangementError::OverfullBar {

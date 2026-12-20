@@ -39,7 +39,7 @@ use std::ops::Range;
 use super::cell::{self, Annotation, Cell, Connector};
 use super::lines::{self, Line};
 use crate::error::{Error, Result};
-use crate::inspect::{bar_capacity, rhythm_duration, Fraction};
+use crate::inspect::{bar_capacity, beat_bar_time, Fraction};
 use crate::model::{Bar, Beat, Document, Rhythm, Technique, TempoChange, Track};
 
 /// How [`layout_track`] spaces beats.
@@ -234,7 +234,7 @@ fn layout_bar(ctx: &BarContext<'_>, index: usize, unplaced: &mut usize) -> Optio
             let mut onset = Fraction::new(0, 1);
             for beat in &voice.beats {
                 events.push((onset, voice_index, beat));
-                onset = onset.plus(rhythm_duration(beat.rhythm));
+                onset = onset.plus(beat_bar_time(beat));
             }
             end = end.max(onset);
         }

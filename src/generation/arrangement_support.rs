@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::inspect::{rhythm_duration, Fraction};
+use crate::inspect::{beat_bar_time, Fraction};
 use crate::model::{Bar, Document, Note, NoteValue, Rhythm, Technique};
 
 use super::arrangement::{ArrangementError, MotifFingerprint};
@@ -254,7 +254,7 @@ pub(super) fn decompose_fraction_into_rhythms(mut fraction: Fraction) -> Vec<Rhy
 pub(super) fn fit_bar_to_capacity(bar: &mut Bar, capacity: Fraction) {
     for voice in &mut bar.voices {
         let total_duration = voice.beats.iter().fold(Fraction::new(0, 1), |sum, beat| {
-            sum.plus(rhythm_duration(beat.rhythm))
+            sum.plus(beat_bar_time(beat))
         });
         if total_duration <= capacity {
             continue;
@@ -265,7 +265,7 @@ pub(super) fn fit_bar_to_capacity(bar: &mut Bar, capacity: Fraction) {
             if accumulated >= capacity {
                 break;
             }
-            let beat_dur = rhythm_duration(beat.rhythm);
+            let beat_dur = beat_bar_time(beat);
             if accumulated.plus(beat_dur) <= capacity {
                 accumulated = accumulated.plus(beat_dur);
                 new_beats.push(beat.clone());
