@@ -15,11 +15,22 @@ jobs:
     if: "startsWith(github.event.head_commit.message, 'chore(release): v')"
     runs-on: ubuntu-latest
     steps:
+      # A missing or rejected RELEASE_TOKEN (#107) skips the tag with a warning instead of failing.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check RELEASE_TOKEN
+        id: token
+        run: scripts/check-release-token.sh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN }}
       - name: Tag the release commit
+        if: steps.token.outputs.ok == 'true'
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
