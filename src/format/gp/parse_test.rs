@@ -519,6 +519,7 @@ fn a_written_harmonic_carries_the_enable_property() {
         .techniques
         .iter()
         .any(|t| matches!(t, Technique::Harmonic { .. })));
+}
 
 /// Guitar Pro 7 and 8 name the alternate endings of a bar `<AlternateEndings>1 2</AlternateEndings>`.
 /// The reader looked for another element, so every volta of a real file was lost on import.
