@@ -466,7 +466,7 @@ pub(crate) fn write(doc: &Document) -> String {
             let direction = m.direction.as_deref().map(|d| format!("<Direction>{}</Direction>", cdata(d))).unwrap_or_default();
             let refs: Vec<String> = m.bar_ids.iter().map(|i| i.to_string()).collect();
             format!(
-                "<MasterBar>{}<Time>{}/{}</Time>{sec}{db}{repeat}{alternative}{direction}<Bars>{}</Bars></MasterBar>",
+                "<MasterBar>{}<Time>{}/{}</Time>{sec}{repeat}{alternative}{db}{direction}<Bars>{}</Bars></MasterBar>",
                 super::key::xml(doc.key),
                 m.time.0,
                 m.time.1,
