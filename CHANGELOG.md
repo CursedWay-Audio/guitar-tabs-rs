@@ -3,6 +3,16 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.11.0 - 2026-12-20
+
+### Breaking Changes
+- Record a missed API break with a breaking follow-up commit (#164) (9f88476)
+
+
+### Bug Fixes
+- Preserve heavy accents and tremolo picking (#160) (95caf9b)
+- Saturate <alter> so a huge value cannot overflow (#161) (44f5cec)
+
 ## v0.10.1 - 2026-12-16
 
 ### Bug Fixes
