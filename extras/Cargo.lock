@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "guitar-tabs"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "quick-xml",
  "serde",
