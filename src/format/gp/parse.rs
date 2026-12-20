@@ -385,6 +385,42 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         });
     }
 
+    // A master bar lists one bar per staff, and a track may own several staves (a piano has
+    // two). Keep the first staff of each track, which is what `bar_ids` means, and count the
+    // others so a caller can report them.
+    let staves: Vec<usize> = root
+        .child("Tracks")
+        .into_iter()
+        .flat_map(|t| t.children_named("Track"))
+        .map(|t| {
+            t.children_named("Staves")
+                .flat_map(|s| s.children_named("Staff"))
+                .count()
+                .max(1)
+        })
+        .collect();
+    if staves.len() == doc.tracks.len() && staves.iter().any(|&count| count > 1) {
+        let firsts: Vec<usize> = staves
+            .iter()
+            .scan(0, |offset, &count| {
+                let first = *offset;
+                *offset += count;
+                Some(first)
+            })
+            .collect();
+        for master in &mut doc.master_bars {
+            master.bar_ids = firsts
+                .iter()
+                .filter_map(|&first| master.bar_ids.get(first).copied())
+                .collect();
+        }
+        for (track, &count) in doc.tracks.iter().zip(&staves) {
+            if count > 1 {
+                doc.extra_staves.insert(track.id, (count - 1) as u32);
+            }
+        }
+    }
+
     let rhythms = rhythm_table(&root);
 
     doc.key = root

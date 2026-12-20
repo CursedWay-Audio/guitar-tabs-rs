@@ -94,6 +94,7 @@ fn one_bar_document() -> Document {
             linear: false,
         }],
         key: None,
+        extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,
     }

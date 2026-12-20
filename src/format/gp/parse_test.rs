@@ -557,3 +557,29 @@ fn alternate_endings_are_read_and_written_as_real_files_spell_them() {
         3
     );
 }
+
+/// A master bar lists one bar per staff, not per track. A track with two staves (a piano) shifted
+/// every later track onto the wrong staff and its second staff was never read, with nothing to
+/// say so.
+#[test]
+fn a_track_with_two_staves_keeps_its_first_and_counts_the_other() {
+    let document = crate::fixtures::repeated_frets();
+    let plain = parse(&super::super::write::write(&document)).expect("parses");
+    let payload = super::super::write::write(&document)
+        .replacen("</Staff></Staves>", "</Staff><Staff></Staff></Staves>", 1)
+        .replace("</Bars></MasterBar>", " 9999</Bars></MasterBar>");
+    let restored = parse(&payload).expect("parses");
+    assert_eq!(restored.extra_staves(0), 1);
+    assert_eq!(plain.extra_staves(0), 0);
+    let ids = |doc: &Document| {
+        doc.master_bars
+            .iter()
+            .map(|m| m.bar_ids.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ids(&restored),
+        ids(&plain),
+        "the first staff's bar stays the track's bar"
+    );
+}

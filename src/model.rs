@@ -491,6 +491,9 @@ pub struct Document {
     pub tempo_map: Vec<TempoChange>,
     /// Initial key signature, when present in the source.
     pub key: Option<KeySignature>,
+    // Staves beyond the first of a track, by track id: the model keeps one staff per track.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) extra_staves: BTreeMap<u32, u32>,
     // Track IDs keep lyrics attached through track reordering.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) lyrics: BTreeMap<u32, TrackLyrics>,
@@ -511,6 +514,17 @@ pub(crate) struct SourceState {
 }
 
 impl Document {
+    /// How many staves of the track at this index the reader left out. A Guitar Pro track may
+    /// have several (a piano has two); the model holds the first, so a caller that wants to
+    /// tell the user about the rest asks here. Zero for a one-staff track or an unknown index.
+    pub fn extra_staves(&self, track: usize) -> u32 {
+        self.tracks
+            .get(track)
+            .and_then(|part| self.extra_staves.get(&part.id))
+            .copied()
+            .unwrap_or(0)
+    }
+
     /// Returns the original lyric lines for a track index, in verse order.
     pub fn lyric_lines(&self, track: usize) -> &[LyricLine] {
         self.tracks
