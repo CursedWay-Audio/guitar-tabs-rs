@@ -247,6 +247,9 @@ pub fn map_pitch_class(pitch_class: i32, from: KeySignature, to: KeySignature) -
 }
 /// Retunes a track while preserving sounding pitches and string assignments.
 ///
+/// The track's [`capo`](crate::model::Track::capo) stays, and the new frets count
+/// from it: `open + capo + fret` is the kept pitch.
+///
 /// # Errors
 ///
 /// Returns [`PitchError::UnknownTuningPreset`] if a named target is not a preset,
@@ -275,10 +278,12 @@ pub fn retune_preserve_pitch<'a>(
     if doc.tracks[track].is_percussion() {
         return Ok(());
     }
+    // Frets count from the capo, which stays where it is.
+    let capo = doc.tracks[track].capo;
     each_note_mut(doc, Some(track), 0, end, |_, bar, note| {
         if let (Some(string), Some(midi)) = (note.string, note.midi) {
             if let Some(open) = crate::model::open_pitch(&tuning, string) {
-                note.fret = Some(midi - open);
+                note.fret = Some(midi - open - capo);
             } else {
                 note.fret = Some(-1);
             }
@@ -291,6 +296,9 @@ pub fn retune_preserve_pitch<'a>(
     })
 }
 /// Retunes a track while preserving the written string and fret fingering.
+///
+/// The track's [`capo`](crate::model::Track::capo) stays, so the new pitch is
+/// `open + capo + fret`.
 ///
 /// # Errors
 ///
@@ -320,6 +328,7 @@ pub fn retune_preserve_fingering<'a>(
     if doc.tracks[track].is_percussion() {
         return Ok(());
     }
+    let capo = doc.tracks[track].capo;
     each_note_mut(doc, Some(track), 0, end, |_, _, note| {
         // The fingering is what is preserved, so only the sounding pitch moves.
         // The old tuning is not consulted: it was, through a lookup that
@@ -327,7 +336,7 @@ pub fn retune_preserve_fingering<'a>(
         // which is why this function appeared to be a no-op.
         if let (Some(string), Some(fret)) = (note.string, note.fret) {
             if let Some(open) = crate::model::open_pitch(&tuning, string) {
-                note.midi = Some(open + fret);
+                note.midi = Some(open + capo + fret);
             }
         }
     })

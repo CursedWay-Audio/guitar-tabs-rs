@@ -142,7 +142,7 @@ fn extract(image: &[u8], wanted: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// Notes of Guitar Pro 6 carry a string and a fret but no pitch; the pitch is
-/// the open string plus the fret.
+/// the open string plus the track's capo plus the fret.
 fn fill_pitches(doc: &mut Document) {
     let index: std::collections::HashMap<u32, usize> = doc
         .bars
@@ -168,7 +168,9 @@ fn fill_pitches(doc: &mut Document) {
                 .flat_map(|b| &mut b.notes)
             {
                 if let (None, Some(string), Some(fret)) = (note.midi, note.string, note.fret) {
-                    note.midi = crate::model::sounding_pitch(&track.tuning, string, fret);
+                    // The fret counts from the capo.
+                    note.midi = crate::model::sounding_pitch(&track.tuning, string, fret)
+                        .map(|pitch| pitch + track.capo);
                 }
             }
         }
