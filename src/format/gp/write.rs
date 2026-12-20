@@ -249,6 +249,9 @@ pub(crate) fn write(doc: &Document) -> String {
                                 if let Some(v) = fret {
                                     props.push(format!("<Property name=\"HarmonicFret\"><HFret>{:.6}</HFret></Property>", f64::from(*v)));
                                 }
+                                props.push(
+                                    "<Property name=\"Harmonic\"><Enable/></Property>".to_string(),
+                                );
                                 format!(
                                     "<Property name=\"HarmonicType\"><HType>{k}</HType></Property>"
                                 )

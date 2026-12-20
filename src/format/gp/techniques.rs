@@ -78,6 +78,16 @@ pub(super) fn techniques_of(note: &Element) -> Vec<Technique> {
     {
         out.push(Technique::Unsupported(UnsupportedTechnique::WhammyBar));
     }
+    if note.has_property("LeftHandTapped") {
+        out.push(Technique::Unsupported(UnsupportedTechnique::LeftHandTap));
+    }
+    if note.has_property("BendOriginOffset")
+        || note.has_property("BendMiddleOffset1")
+        || note.has_property("BendMiddleOffset2")
+        || note.has_property("BendDestinationOffset")
+    {
+        out.push(Technique::Unsupported(UnsupportedTechnique::BendTiming));
+    }
     if note.child("PickStroke").is_some() || note.has_property("PickStroke") {
         out.push(Technique::Unsupported(UnsupportedTechnique::PickStroke));
     }
@@ -124,6 +134,42 @@ pub(super) fn techniques_of(note: &Element) -> Vec<Technique> {
             .and_then(|e| e.text.trim().parse::<f64>().ok())
             .map(|v| v.round() as i32);
         out.push(Technique::Harmonic { kind, fret });
+    }
+    out
+}
+
+/// Effects a beat carries as the files spell them (a `Whammy` element with attributes, `Brush`,
+/// `Slapped`, `Popped` and `VibratoWTremBar` properties, `Arpeggio`, `Legato`, `Hairpin`,
+/// `Fadding` and `FreeText` elements), which the model does not hold. The reader reports each
+/// so a caller can name it instead of losing it silently.
+pub(super) fn beat_effects_of(beat: &Element) -> Vec<UnsupportedTechnique> {
+    let mut out = Vec::new();
+    let named = |name: &str| beat.child(name).is_some() || beat.has_property(name);
+    if named("Whammy")
+        || named("WhammyBar")
+        || beat
+            .children
+            .iter()
+            .any(|e| e.name.starts_with("WhammyBar"))
+    {
+        out.push(UnsupportedTechnique::WhammyBar);
+    }
+    if named("VibratoWTremBar") {
+        out.push(UnsupportedTechnique::WideVibrato);
+    }
+    for (name, effect) in [
+        ("Brush", UnsupportedTechnique::Brush),
+        ("Arpeggio", UnsupportedTechnique::Arpeggio),
+        ("Slapped", UnsupportedTechnique::Slap),
+        ("Popped", UnsupportedTechnique::Pop),
+        ("Legato", UnsupportedTechnique::Legato),
+        ("Hairpin", UnsupportedTechnique::Hairpin),
+        ("Fadding", UnsupportedTechnique::Fade),
+        ("FreeText", UnsupportedTechnique::FreeText),
+    ] {
+        if named(name) {
+            out.push(effect);
+        }
     }
     out
 }

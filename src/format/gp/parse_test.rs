@@ -450,3 +450,73 @@ fn a_beat_pick_stroke_in_an_unknown_spelling_is_still_reported() {
         .techniques
         .contains(&Technique::Unsupported(UnsupportedTechnique::PickStroke)));
 }
+
+/// The spellings real Guitar Pro 7 and 8 files use for effects the model does not hold: a
+/// `Whammy` element with attributes, beat properties and note properties. Reading none of them
+/// made an import report nothing while the effect was gone from the export.
+#[test]
+fn effects_spelled_as_real_files_spell_them_are_reported() {
+    let document = crate::fixtures::repeated_frets();
+    let payload = super::super::write::write(&document)
+        .replacen(
+            "</Beat>",
+            "<Whammy originValue=\"0.000000\" middleValue=\"-100.000000\" destinationValue=\"0.000000\" \
+             originOffset=\"0.000000\" middleOffset1=\"25.000000\" middleOffset2=\"25.000000\" \
+             destinationOffset=\"50.000000\" /><Arpeggio>Up</Arpeggio><Legato>Normal</Legato>\
+             <Hairpin>Crescendo</Hairpin><Fadding>FadeOut</Fadding><FreeText><![CDATA[v/octaver]]></FreeText>\
+             <Properties><Property name=\"Brush\"><Direction>Down</Direction></Property>\
+             <Property name=\"Slapped\"><Enable /></Property><Property name=\"Popped\"><Enable /></Property>\
+             <Property name=\"VibratoWTremBar\"><Strength>Slight</Strength></Property></Properties></Beat>",
+            1,
+        )
+        .replacen(
+            "</Properties></Note>",
+            "<Property name=\"LeftHandTapped\"><Enable /></Property>\
+             <Property name=\"BendOriginOffset\"><Float>0.000000</Float></Property></Properties></Note>",
+            1,
+        );
+    let restored = parse(&payload).expect("GPIF payload with real effect spellings parses");
+    let first = &restored.bars[0].voices[0].beats[0].notes[0].techniques;
+    for effect in [
+        UnsupportedTechnique::WhammyBar,
+        UnsupportedTechnique::Arpeggio,
+        UnsupportedTechnique::Legato,
+        UnsupportedTechnique::Hairpin,
+        UnsupportedTechnique::Fade,
+        UnsupportedTechnique::FreeText,
+        UnsupportedTechnique::Brush,
+        UnsupportedTechnique::Slap,
+        UnsupportedTechnique::Pop,
+        UnsupportedTechnique::WideVibrato,
+        UnsupportedTechnique::LeftHandTap,
+        UnsupportedTechnique::BendTiming,
+    ] {
+        assert!(
+            first.contains(&Technique::Unsupported(effect)),
+            "missing {effect:?}: {first:?}"
+        );
+    }
+}
+
+/// A harmonic is written with the `Harmonic` enable flag that Guitar Pro files carry next to the
+/// type and the node fret.
+#[test]
+fn a_written_harmonic_carries_the_enable_property() {
+    let mut document = crate::fixtures::repeated_frets();
+    document.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .push(Technique::Harmonic {
+            kind: crate::model::HarmonicKind::Natural,
+            fret: Some(12),
+        });
+    let payload = super::super::write::write(&document);
+    assert!(
+        payload.contains("<Property name=\"Harmonic\"><Enable/></Property>"),
+        "no Harmonic enable in the payload"
+    );
+    let restored = parse(&payload).expect("parses");
+    assert!(restored.bars[0].voices[0].beats[0].notes[0]
+        .techniques
+        .iter()
+        .any(|t| matches!(t, Technique::Harmonic { .. })));
+}

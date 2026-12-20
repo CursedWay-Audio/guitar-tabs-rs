@@ -214,6 +214,26 @@ pub enum UnsupportedTechnique {
     /// whose direction is neither `Down` nor `Up`. A beat's stroke is
     /// [`Beat::pick_stroke`].
     PickStroke,
+    /// GPIF beat brush (a strum across the strings, `Brush` property).
+    Brush,
+    /// GPIF beat arpeggio (`Arpeggio` beat effect).
+    Arpeggio,
+    /// GPIF slap (`Slapped` beat property).
+    Slap,
+    /// GPIF pop (`Popped` beat property).
+    Pop,
+    /// GPIF left-hand tap (`LeftHandTapped` note property).
+    LeftHandTap,
+    /// GPIF bend whose point offsets (`Bend*Offset` properties) the model does not hold.
+    BendTiming,
+    /// GPIF `<Legato>` beat effect.
+    Legato,
+    /// GPIF `<Hairpin>` (crescendo or decrescendo) beat effect.
+    Hairpin,
+    /// GPIF `<Fadding>` (fade in or out) beat effect.
+    Fade,
+    /// GPIF `<FreeText>` beat annotation.
+    FreeText,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
