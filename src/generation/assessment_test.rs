@@ -200,3 +200,18 @@ fn compare_is_reachable_from_the_assessment_module() {
     assert_eq!(comparison.technique_distance, 0.0);
     assert_eq!(comparison.register_overlap, 1.0);
 }
+
+#[test]
+fn drum_notes_on_a_six_zero_track_are_not_fretboard_positions() {
+    let mut drums = fixtures::drum_patterns();
+    drums.tracks[0].tuning = vec![0; 6];
+    let report = assess(&drums);
+    assert!(
+        !report.diagnostics.iter().any(|diagnostic| diagnostic
+            .code
+            .starts_with("unplayable_position")
+            || diagnostic.code == "playability_position"),
+        "{:?}",
+        report.diagnostics
+    );
+}

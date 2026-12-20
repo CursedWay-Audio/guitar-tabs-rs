@@ -171,11 +171,13 @@ How the writer meets them:
 - **Drum notes.** `<InstrumentArticulation>` indexes the kit's articulations in
   file order across all elements, not General MIDI keys. The template kit has
   Guitar Pro's 95 articulations. The writer maps each drum note to the first
-  articulation that plays its pitch (the note's MIDI pitch, or the pitch its index
-  plays in the track's source kit); an index that already plays that pitch is
-  kept. A pitch the kit does not play (outside General MIDI 35 to 81) gets no
-  articulation, since any index would sound another drum. On read, `Track::percussion_articulations` maps each index back to a pitch,
-  so resolve a drum note through it before treating an index as a MIDI key.
+  articulation that plays its pitch (`Track::drum_key`: the pitch its index
+  plays in the track's source kit, or the note's MIDI pitch); an index that
+  already plays that pitch is kept. A pitch the kit does not play (outside
+  General MIDI 35 to 81), or an index the source kit does not map, gets no
+  articulation, since any index would sound another drum. On read,
+  `Track::percussion_articulations` maps each index back to a pitch, so resolve
+  a drum note with `Track::drum_key` before treating an index as a MIDI key.
   A drum staff's tuning is written as six zero pitches and read back as empty.
 - **Zoom.** A regenerated score opens at 150% (`<ScoreZoom>1.5</ScoreZoom>`).
   `restyle` changes it; a patched file keeps the zoom of its source.

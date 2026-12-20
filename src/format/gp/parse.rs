@@ -554,7 +554,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         }
     }
     for (track_index, track) in doc.tracks.iter_mut().enumerate() {
-        if !track.tuning.is_empty() && track.tuning.iter().any(|pitch| *pitch != 0) {
+        if !track.is_percussion() {
             continue;
         }
         for master in &doc.master_bars {

@@ -253,7 +253,7 @@ pub fn generate_full_song(
             let mut second_guitar =
                 super::second_guitar::SecondGuitarConfig::contextual(source, seed);
             if let Some(track) = document.tracks.get(source) {
-                if !track.tuning.is_empty() {
+                if !track.is_percussion() {
                     second_guitar.tuning = track.tuning.clone();
                 }
             }

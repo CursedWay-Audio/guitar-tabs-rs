@@ -85,7 +85,7 @@ pub fn evaluate(doc: &Document) -> EvaluationReport {
             .tracks
             .iter()
             .enumerate()
-            .filter(|(_, track)| !track.tuning.is_empty())
+            .filter(|(_, track)| !track.is_percussion())
             .map(|(index, _)| evaluate_track(doc, index))
             .collect(),
         pitch_classes,

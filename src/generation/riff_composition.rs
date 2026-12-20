@@ -466,7 +466,7 @@ fn adapt_slot_source(
     let track = document
         .tracks
         .iter()
-        .position(|track| !track.tuning.is_empty())
+        .position(|track| !track.is_percussion())
         .ok_or_else(|| {
             RiffCompositionError::InvalidInput(format!(
                 "source {} has no fretted track for exact adaptation",

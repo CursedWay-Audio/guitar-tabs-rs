@@ -156,21 +156,11 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                     let velocity = voice_velocities[velocity_slot];
                     for note in &beat.notes {
                         let midi = if channel == 9 {
-                            note.articulation
-                                .and_then(|raw| {
-                                    document
-                                        .tracks
-                                        .get(track_index)?
-                                        .percussion_articulations
-                                        .iter()
-                                        .find(|mapping| mapping.raw_id == raw)
-                                        .map(|mapping| i32::from(mapping.midi))
-                                })
-                                .or(note.midi)
-                                .or_else(|| {
-                                    note.articulation
-                                        .filter(|raw| crate::percussion::midi_note(*raw).is_some())
-                                })
+                            document
+                                .tracks
+                                .get(track_index)
+                                .and_then(|track| track.drum_key(note))
+                                .map(i32::from)
                         } else {
                             note.midi
                         };
@@ -427,7 +417,7 @@ fn track_channels(document: &Document, tracks: &[usize]) -> Result<Vec<u8>> {
             .ok_or_else(|| Error::Malformed("track index is outside the document".into()))?;
         let percussion = match track.midi_channel {
             Some(channel) => channel == 9,
-            None => track.tuning.is_empty() || track.tuning.iter().all(|pitch| *pitch == 0),
+            None => track.is_percussion(),
         };
         channels[track_index] = Some(if percussion {
             9

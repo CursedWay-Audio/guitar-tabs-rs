@@ -136,7 +136,7 @@ pub(super) fn interval_weight(interval: i32) -> u8 {
 }
 
 pub(super) fn is_percussion(doc: &Document, track_index: usize) -> bool {
-    doc.tracks.get(track_index).is_some_and(|track| {
-        track.tuning.is_empty() || track.tuning.iter().all(|pitch| *pitch == 0)
-    })
+    doc.tracks
+        .get(track_index)
+        .is_some_and(crate::model::Track::is_percussion)
 }

@@ -119,9 +119,20 @@ pub(super) fn apply_section_settings(
 
 pub(super) fn apply_climax_texture(doc: &mut Document, start: usize, end: usize) {
     for track_index in 0..doc.tracks.len() {
-        if !doc.tracks[track_index].tuning.is_empty() {
+        if !doc.tracks[track_index].is_percussion() {
             continue;
         }
+        let track = doc.tracks[track_index].clone();
+        // The closed hi-hat as this track writes it: its kit slot, or its key without a kit.
+        let hat = if track.percussion_articulations.is_empty() {
+            Some(42)
+        } else {
+            track
+                .percussion_articulations
+                .iter()
+                .find(|mapping| mapping.midi == 42)
+                .map(|mapping| mapping.raw_id)
+        };
         for bar_index in start..end.min(doc.master_bars.len()) {
             let Some(id) = doc.master_bars[bar_index].bar_ids.get(track_index).copied() else {
                 continue;
@@ -132,10 +143,10 @@ pub(super) fn apply_climax_texture(doc: &mut Document, start: usize, end: usize)
                     let mut snare = 0usize;
                     for beat in &mut voice.beats {
                         for note in &mut beat.notes {
-                            if note.articulation == Some(38) {
+                            if track.drum_key(note) == Some(38) {
                                 snare += 1;
                                 if snare.is_multiple_of(2) {
-                                    note.articulation = Some(42);
+                                    note.articulation = hat;
                                     note.midi = Some(42);
                                 }
                             }
@@ -271,3 +282,7 @@ pub fn apply_seeded_variation(
     doc.source = None;
     Ok(semitones)
 }
+
+#[cfg(test)]
+#[path = "sections_test.rs"]
+mod tests;

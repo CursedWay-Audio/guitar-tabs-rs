@@ -144,7 +144,10 @@ alternate endings, and track-local percussion articulation mappings. GPIF and
 MusicXML adapters map their respective representations into those fields;
 playback-oriented inspection and MIDI export use repeat order when it is
 present, and percussion inspection/export resolves raw track-local IDs through
-their observed MIDI pitches and broad kit roles.
+their observed MIDI pitches and broad kit roles. One rule says what a drum track
+is (`Track::is_percussion`: an empty or all-zero tuning) and one resolver says
+which drum a hit plays (`Track::drum_key`), so the GP writer, the renderers,
+MIDI and WAV export and the assessments agree.
 
 `inspect` may expose general key/mode determination and descriptive score
 statistics. It reports evidence about an existing document; it does not choose

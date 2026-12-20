@@ -94,6 +94,18 @@ fn drum_fill_writes_articulated_hits_into_empty_tail_beats() {
 }
 
 #[test]
+fn drum_fill_accepts_a_drum_track_with_six_zero_strings() {
+    let mut doc = fixtures::repeated_frets();
+    doc.master_bars[1].section = Some("Chorus".into());
+    let track = add_empty_drum_track(&mut doc);
+    doc.tracks[track].tuning = vec![0; 6];
+    let before = doc.note_count();
+    let rules = [TransitionRule::new(TransitionKind::DrumFill, track)];
+    assert_eq!(apply_transitions(&mut doc, &rules).map(|t| t.len()), Ok(1));
+    assert_eq!(doc.note_count(), before + 4);
+}
+
+#[test]
 fn slide_and_cutoff_preserve_pitches_and_add_the_requested_articulations() {
     let mut doc = fixtures::repeated_frets();
     doc.master_bars[1].section = Some("Chorus".into());

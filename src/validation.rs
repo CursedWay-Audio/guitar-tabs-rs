@@ -74,8 +74,8 @@ pub fn validate(document: &Document) -> Vec<Issue> {
             for (voice_index, voice) in bar.voices.iter().enumerate() {
                 for (beat_index, beat) in voice.beats.iter().enumerate() {
                     for (note_index, note) in beat.notes.iter().enumerate() {
-                        // A drum track has no tuning; its notes' strings are drum-tab lines.
-                        if let Some(string) = note.string.filter(|_| !track.tuning.is_empty()) {
+                        // A drum track's strings are drum-tab lines, not strings of a tuning.
+                        if let Some(string) = note.string.filter(|_| !track.is_percussion()) {
                             let in_range = usize::try_from(string)
                                 .ok()
                                 .is_some_and(|s| s < track.tuning.len());

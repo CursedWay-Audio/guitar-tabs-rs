@@ -50,7 +50,7 @@ fn a_mapped_articulation_resolves_through_the_track_table() {
         midi: 38,
         role: DrumRole::Snare,
     }];
-    let note = Note {
+    let note = crate::model::Note {
         id: 1,
         midi: None,
         string: None,
@@ -59,7 +59,34 @@ fn a_mapped_articulation_resolves_through_the_track_table() {
         techniques: vec![],
     };
     // Raw id 3 is not a percussion key itself; only the table names it.
-    assert_eq!(drum_key(&track, &note), Some(38));
+    assert_eq!(track.drum_key(&note), Some(38));
+}
+
+#[test]
+fn an_index_the_track_kit_does_not_map_gets_no_drum_lane() {
+    let mut doc = fixtures::drum_patterns();
+    doc.tracks[0].percussion_articulations = vec![crate::percussion::PercussionArticulation {
+        raw_id: 70,
+        midi: 36,
+        role: DrumRole::Kick,
+    }];
+    for note in doc
+        .bars
+        .iter_mut()
+        .flat_map(|bar| &mut bar.voices)
+        .flat_map(|voice| &mut voice.beats)
+        .flat_map(|beat| &mut beat.notes)
+    {
+        note.midi = None;
+    }
+    // Index 42 is a slot of this kit, not the General MIDI closed hi-hat.
+    let lanes = track_lines(&doc, 0, &doc.tracks[0]);
+    assert!(
+        !lanes
+            .iter()
+            .any(|(line, _)| matches!(line, Line::Drum { midi: Some(42), .. })),
+        "{lanes:?}"
+    );
 }
 
 #[test]

@@ -63,11 +63,6 @@ const DRUMS: Template = Template {
 const CHANNELS: [i32; 7] = [0, 2, 4, 6, 10, 12, 14];
 const PERCUSSION_CHANNEL: i32 = 9;
 
-/// Whether a track is a percussion staff: no tuning, or an all-zero one.
-pub(super) fn is_percussion(track: &Track) -> bool {
-    track.tuning.is_empty() || track.tuning.iter().all(|pitch| *pitch == 0)
-}
-
 /// Whether a pitched track is a bass: a bass program, or at most five strings
 /// starting at or below B1.
 fn is_bass(track: &Track) -> bool {
@@ -76,7 +71,7 @@ fn is_bass(track: &Track) -> bool {
 }
 
 fn template(track: &Track) -> &'static Template {
-    if is_percussion(track) {
+    if track.is_percussion() {
         &DRUMS
     } else if is_bass(track) {
         &BASS
@@ -112,25 +107,13 @@ pub(super) fn kit_slot(midi: i32) -> Option<i32> {
 /// The template kit articulation a drum note is written with.
 ///
 /// The note's own index is kept when it already plays the same pitch in the
-/// template kit (a file written from this template); otherwise the note's
-/// pitch, or the pitch its index plays in the track's source kit, picks the
-/// first template articulation for that pitch. A pitch the template kit does
-/// not play gets no articulation: any index would sound another drum.
-pub(super) fn drum_articulation(
-    track: &Track,
-    articulation: Option<i32>,
-    midi: Option<i32>,
-) -> Option<i32> {
-    let source_midi = articulation.and_then(|index| {
-        track
-            .percussion_articulations
-            .iter()
-            .find(|a| a.raw_id == index)
-            .map(|a| i32::from(a.midi))
-    });
-    let Some(pitch) = midi.or(source_midi).or(articulation) else {
-        return articulation;
-    };
+/// template kit (a file written from this template); otherwise the pitch that
+/// [`Track::drum_key`] resolves picks the first template articulation for that
+/// pitch. A pitch the template kit does not play, or a drum the document does
+/// not identify, gets no articulation: any index would sound another drum.
+pub(super) fn drum_articulation(track: &Track, note: &crate::model::Note) -> Option<i32> {
+    let articulation = note.articulation;
+    let pitch = i32::from(track.drum_key(note)?);
     let keeps_index = articulation
         .and_then(|index| usize::try_from(index).ok())
         .is_some_and(|index| kit().get(index) == Some(&pitch));
@@ -151,7 +134,7 @@ pub(super) fn track_xml(
     lyrics: &str,
 ) -> String {
     let template = template(track);
-    let percussion = is_percussion(track);
+    let percussion = track.is_percussion();
     let primary = track.midi_channel.unwrap_or(if percussion {
         PERCUSSION_CHANNEL
     } else {

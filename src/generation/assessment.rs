@@ -467,7 +467,7 @@ pub fn assess(doc: &Document) -> AssessmentReport {
                         });
                     }
                     for note in &beat.notes {
-                        if !doc.tracks[track_index].tuning.is_empty() {
+                        if !doc.tracks[track_index].is_percussion() {
                             positioned_total += 1;
                             let valid = match (note.string, note.fret, note.midi) {
                                 (Some(string), Some(fret), Some(midi)) if fret >= 0 => {

@@ -95,7 +95,7 @@ fn extract_track(doc: &Document, track_index: usize, start: usize, end: usize) -
         .tracks
         .get(track_index)
         .ok_or_else(|| invalid(format!("track index {track_index} outside document")))?;
-    let percussion = track.tuning.is_empty();
+    let percussion = track.is_percussion();
     let bars = (start..=end)
         .map(|index| {
             let master = doc
@@ -184,7 +184,7 @@ fn empty_track(track: &Track) -> TabTrack {
             .rev()
             .map(|pitch| pitch_name(*pitch))
             .collect(),
-        percussion: track.tuning.is_empty(),
+        percussion: track.is_percussion(),
         bars: Vec::new(),
     }
 }
@@ -235,3 +235,7 @@ fn pitch_name(pitch: i32) -> String {
 fn invalid(message: impl Into<String>) -> Error {
     Error::Malformed(message.into())
 }
+
+#[cfg(test)]
+#[path = "tab_test.rs"]
+mod tests;
