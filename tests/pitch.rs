@@ -99,3 +99,15 @@ fn pitch_operations_skip_percussion_frets() {
     pitch::retune_preserve_fingering(&mut fingering_kept, 0, &[40, 45, 50, 55, 59, 64]).unwrap();
     assert_eq!(pitches(&fingering_kept), before);
 }
+
+#[cfg(feature = "gp")]
+#[test]
+fn restring_updates_track_tuning_and_string_count_in_gp_output() {
+    use guitar_tabs::format::gp;
+    let mut doc = fixtures::power_chords();
+    let b_standard_7 = [35, 40, 45, 50, 55, 59, 64];
+    pitch::restring(&mut doc, 0, &b_standard_7, pitch::RestringMode::Transpose).unwrap();
+    let back = gp::parse_payload(&gp::write_payload(&doc)).unwrap();
+    assert_eq!(back.tracks[0].tuning, b_standard_7);
+    assert_eq!(pitches(&back), pitches(&doc));
+}
