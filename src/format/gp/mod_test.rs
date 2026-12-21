@@ -189,3 +189,22 @@ fn a_note_edit_keeps_diagrams_the_model_does_not_hold() {
         doc.bars[0].voices[0].beats[0].chord_diagram
     );
 }
+
+#[test]
+fn read_with_report_surfaces_dropped_automations() {
+    let doc = crate::fixtures::all_note_values();
+    let payload = write::write(&doc).replace(
+        "</GPIF>",
+        "<MasterTrack><Automations><Automation><Type>Volume</Type><Bar>0</Bar><Value>1</Value>\
+         </Automation></Automations></MasterTrack></GPIF>",
+    );
+    let bytes = container::write_payload_with_entries(&payload, &[]).unwrap();
+    let (_, dropped) = Gp::read_with_report(&bytes).unwrap();
+    assert_eq!(
+        dropped,
+        [crate::format::Dropped {
+            what: "automations",
+            count: 1
+        }]
+    );
+}

@@ -193,6 +193,10 @@ item's chord analysis (key note, bass note, degrees). A diagram set or changed
 after reading makes the writer regenerate rather than patch. The legacy GP3 to
 GP5 readers still report chord diagrams as dropped.
 
+`format::gp::Gp::read_with_report` reports what a `.gp` file holds that the model
+does not: `automations` (every one except tempo changes and the bar-zero sound
+choice) and `stylesheets` (container entries).
+
 ## Guitar Pro compatibility
 
 Two write paths exist. An edit that keeps every note (a transposition, a refret)

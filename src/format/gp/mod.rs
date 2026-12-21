@@ -8,6 +8,7 @@
 mod chords;
 mod container;
 mod dom;
+mod dropped;
 mod instrument;
 mod key;
 mod note_value;
@@ -21,7 +22,7 @@ pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_
 pub use restyle::{opening_tempo, restyle, Restyle, VolumeDb};
 
 use crate::error::{Error, Result};
-use crate::format::{ReadFormat, WriteFormat};
+use crate::format::{Dropped, ReadFormat, WriteFormat};
 use crate::model::{Document, SourceState};
 
 /// The `.gp` container format, versions 7 and 8.
@@ -41,8 +42,28 @@ impl Gp {
         container_limits: ContainerLimits,
         xml_limits: XmlLimits,
     ) -> Result<Document> {
+        Self::read_with_limits_and_report(bytes, container_limits, xml_limits).map(|(doc, _)| doc)
+    }
+
+    /// Reads a GP7/8 container and reports the content the document cannot keep:
+    /// automations other than tempo (and the bar-zero sound choice) and stylesheets.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`ReadFormat::read`].
+    pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
+        Self::read_with_limits_and_report(bytes, DEFAULT_CONTAINER_LIMITS, DEFAULT_XML_LIMITS)
+    }
+
+    fn read_with_limits_and_report(
+        bytes: &[u8],
+        container_limits: ContainerLimits,
+        xml_limits: XmlLimits,
+    ) -> Result<(Document, Vec<Dropped>)> {
         let (payload, entries) = container::read_source_with_limits(bytes, container_limits)?;
         let mut doc = parse::parse_with_limits(&payload, xml_limits)?;
+        let names: Vec<String> = entries.iter().map(|(name, _)| name.clone()).collect();
+        let dropped = dropped::dropped(&parse_xml_with_limits(&payload, xml_limits)?, &names);
         doc.source = Some(SourceState {
             container: bytes.to_vec(),
             baseline: write::write(&doc),
@@ -50,7 +71,7 @@ impl Gp {
             entries,
             lyrics: doc.lyrics.clone(),
         });
-        Ok(doc)
+        Ok((doc, dropped))
     }
 }
 
