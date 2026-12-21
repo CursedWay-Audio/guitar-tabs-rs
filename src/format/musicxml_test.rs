@@ -115,3 +115,35 @@ fn grace_time_steal_uses_adjacent_measure_at_barline() {
     assert!(xml.contains("<grace steal-time-following=\"12.50\"/>"));
     assert!(xml.contains("<grace steal-time-previous=\"12.50\"/>"));
 }
+
+#[test]
+fn grace_time_steal_skips_missing_bars_when_searching_across_barline() {
+    let mut doc = crate::fixtures::power_chords();
+    let first_master = doc.master_bars[0].clone();
+    let first_bar_id = first_master.bar_ids[0] as u32;
+    let first_bar = doc
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == first_bar_id)
+        .unwrap();
+    first_bar.voices[0].beats.last_mut().unwrap().notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    let mut following_bar = first_bar.clone();
+    following_bar.id = 1000;
+    following_bar.voices[0].id = 1000;
+    doc.bars.push(following_bar);
+    doc.master_bars.truncate(1);
+    doc.master_bars.push(crate::model::MasterBar {
+        index: 1,
+        bar_ids: vec![-1],
+        ..first_master.clone()
+    });
+    doc.master_bars.push(crate::model::MasterBar {
+        index: 2,
+        bar_ids: vec![1000],
+        ..first_master
+    });
+
+    assert!(write(&doc).contains("<grace steal-time-following=\"12.50\"/>"));
+}

@@ -48,40 +48,44 @@ fn adjacent_rhythm(
             .get(voice_index)
     };
     if following {
-        if let Some(beat) = voice_at(bar_index)?
-            .beats
-            .iter()
-            .skip(beat_index + 1)
-            .find(|beat| !crate::inspect::is_grace_beat(beat))
-        {
+        if let Some(beat) = voice_at(bar_index).and_then(|voice| {
+            voice
+                .beats
+                .iter()
+                .skip(beat_index + 1)
+                .find(|beat| !crate::inspect::is_grace_beat(beat))
+        }) {
             return Some(beat.rhythm);
         }
         for index in bar_index + 1..doc.master_bars.len() {
-            if let Some(beat) = voice_at(index)?
-                .beats
-                .iter()
-                .find(|beat| !crate::inspect::is_grace_beat(beat))
-            {
+            if let Some(beat) = voice_at(index).and_then(|voice| {
+                voice
+                    .beats
+                    .iter()
+                    .find(|beat| !crate::inspect::is_grace_beat(beat))
+            }) {
                 return Some(beat.rhythm);
             }
         }
     } else {
-        if let Some(beat) = voice_at(bar_index)?
-            .beats
-            .iter()
-            .take(beat_index)
-            .rev()
-            .find(|beat| !crate::inspect::is_grace_beat(beat))
-        {
+        if let Some(beat) = voice_at(bar_index).and_then(|voice| {
+            voice
+                .beats
+                .iter()
+                .take(beat_index)
+                .rev()
+                .find(|beat| !crate::inspect::is_grace_beat(beat))
+        }) {
             return Some(beat.rhythm);
         }
         for index in (0..bar_index).rev() {
-            if let Some(beat) = voice_at(index)?
-                .beats
-                .iter()
-                .rev()
-                .find(|beat| !crate::inspect::is_grace_beat(beat))
-            {
+            if let Some(beat) = voice_at(index).and_then(|voice| {
+                voice
+                    .beats
+                    .iter()
+                    .rev()
+                    .find(|beat| !crate::inspect::is_grace_beat(beat))
+            }) {
                 return Some(beat.rhythm);
             }
         }

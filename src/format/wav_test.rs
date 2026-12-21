@@ -197,6 +197,90 @@ fn consecutive_before_beat_graces_take_time_in_sequence_from_previous_note() {
 }
 
 #[test]
+fn false_grace_after_rest_does_not_shorten_an_older_note() {
+    let mut document = one_bar_document();
+    let beats = &mut document.bars[0].voices[0].beats;
+    beats[1].notes.clear();
+    beats[2].notes = beats[0].notes.clone();
+    beats[2].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+
+    let performance = compile_performance_events(&document).unwrap();
+    assert!(performance.events.iter().any(|event| {
+        event.sample == 22_050 && event.message == PerformanceMessage::NoteOff { note: 60 }
+    }));
+    assert!(!performance.events.iter().any(|event| {
+        event.message
+            == PerformanceMessage::NoteOn {
+                note: 60,
+                velocity: 96,
+            }
+            && event.sample > 22_050
+    }));
+}
+
+#[test]
+fn tiny_previous_note_duration_bounds_before_grace_steal() {
+    let mut document = one_bar_document();
+    let beats = &mut document.bars[0].voices[0].beats;
+    beats[1].rhythm = Rhythm::new(NoteValue::SixtyFourth);
+    beats[1].notes = beats[0].notes.clone();
+    beats[2].notes = beats[0].notes.clone();
+    beats[2].notes[0].midi = Some(62);
+    beats[2].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+
+    let performance = compile_performance_events(&document).unwrap();
+    let note_on = 22_050;
+    assert!(performance.events.iter().any(|event| {
+        event.sample == note_on && event.message == PerformanceMessage::NoteOff { note: 60 }
+    }));
+    assert!(performance.events.iter().any(|event| {
+        event.sample == note_on
+            && event.message
+                == PerformanceMessage::NoteOn {
+                    note: 62,
+                    velocity: 96,
+                }
+    }));
+    assert!(performance.events.iter().any(|event| {
+        event.sample == 23_428 && event.message == PerformanceMessage::NoteOff { note: 62 }
+    }));
+}
+
+#[test]
+fn on_beat_grace_does_not_borrow_from_pitchless_following_beats() {
+    let mut document = one_bar_document();
+    let beats = &mut document.bars[0].voices[0].beats;
+    beats[1].notes = beats[0].notes.clone();
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[2..].iter_mut().for_each(|beat| {
+        beat.notes = vec![Note {
+            id: 99,
+            midi: None,
+            string: Some(0),
+            fret: Some(20),
+            articulation: None,
+            techniques: Vec::new(),
+        }];
+    });
+
+    let performance = compile_performance_events(&document).unwrap();
+    assert!(!performance.events.iter().any(|event| {
+        event.message
+            == PerformanceMessage::NoteOn {
+                note: 60,
+                velocity: 96,
+            }
+            && event.sample > 0
+    }));
+}
+
+#[test]
 fn grace_at_next_bar_start_steals_from_previous_bar_note() {
     let mut document = one_bar_document();
     let first_bar = &mut document.bars[0];

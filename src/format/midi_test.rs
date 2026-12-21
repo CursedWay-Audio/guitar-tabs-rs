@@ -176,7 +176,7 @@ fn consecutive_before_beat_graces_shorten_previous_note_in_sequence() {
         .push(Technique::Grace { on_beat: false });
 
     let events = written_note_events(&write(&source));
-    assert!(events.contains(&(360, false, previous_pitch)));
+    assert!(events.contains(&(360, false, previous_pitch)), "{events:?}");
     assert!(events.contains(&(360, true, first_pitch)));
     assert!(events.contains(&(420, true, second_pitch)));
     assert!(events.contains(&(420, false, first_pitch)));
@@ -247,6 +247,61 @@ fn on_beat_grace_at_bar_end_shifts_next_bars_first_note() {
     });
 
     assert!(written_note_events(&write(&source)).contains(&(1980, true, 62)));
+}
+
+#[test]
+fn on_beat_grace_does_not_borrow_from_pitchless_following_beats() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    let grace_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    for beat in &mut beats[2..] {
+        for note in &mut beat.notes {
+            note.midi = None;
+        }
+    }
+
+    assert!(!written_note_events(&write(&source))
+        .iter()
+        .any(|(tick, is_on, pitch)| *tick >= 480 && *is_on && *pitch == grace_pitch));
+}
+
+#[test]
+fn tiny_previous_note_keeps_note_off_after_note_on_when_stolen_from() {
+    let mut source = crate::fixtures::power_chords();
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].rhythm = Rhythm::new(NoteValue::SixtyFourth);
+    beats[0].notes.clear();
+    beats[2].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    let previous_pitch = beats[1].notes[0].midi.unwrap() as u8;
+
+    let events = written_note_events(&write(&source));
+    let on = events
+        .iter()
+        .find(|(tick, is_on, pitch)| *is_on && *pitch == previous_pitch && *tick == 480)
+        .unwrap()
+        .0;
+    let off = events
+        .iter()
+        .filter(|(_, is_on, pitch)| !*is_on && *pitch == previous_pitch)
+        .map(|(tick, _, _)| *tick)
+        .min()
+        .unwrap();
+    let grace_on = events
+        .iter()
+        .find(|(tick, is_on, pitch)| *is_on && *pitch == previous_pitch && *tick > on)
+        .unwrap()
+        .0;
+    assert!(off >= on);
+    assert!(
+        grace_on >= on,
+        "grace overlaps before the short note starts"
+    );
 }
 
 #[test]

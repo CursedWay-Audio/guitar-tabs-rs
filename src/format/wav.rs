@@ -78,6 +78,19 @@ struct VoiceGraceTiming {
     before_grace_events: Vec<(usize, usize)>,
 }
 
+fn has_exportable_note(document: &Document, track_index: usize, beat: &crate::model::Beat) -> bool {
+    let Some(track) = document.tracks.get(track_index) else {
+        return false;
+    };
+    beat.notes.iter().any(|note| {
+        if track.is_percussion() {
+            track.drum_key(note).is_some()
+        } else {
+            note.midi.is_some_and(|pitch| (0..=127).contains(&pitch))
+        }
+    })
+}
+
 /// Compiles tracks, tempo changes, note values, dynamics, and repeats to events.
 ///
 /// Missing bars and pitchless notes are rests. Unsupported dynamics, invalid
@@ -173,10 +186,11 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                         && voice.beats[beat_index + 1..]
                             .iter()
                             .all(inspect::is_grace_beat);
-                    let following_main = voice.beats[beat_index + 1..]
-                        .iter()
-                        .any(|beat| !inspect::is_grace_beat(beat) && !beat.notes.is_empty())
-                        || playback.iter().skip(playback_index + 1).any(|&future_bar| {
+                    let following_main =
+                        voice.beats[beat_index + 1..].iter().any(|beat| {
+                            !inspect::is_grace_beat(beat)
+                                && has_exportable_note(document, track_index, beat)
+                        }) || playback.iter().skip(playback_index + 1).any(|&future_bar| {
                             let Some(future_master) = document.master_bars.get(future_bar) else {
                                 return false;
                             };
@@ -192,13 +206,43 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                                 .and_then(|bar| bar.voices.get(voice_index))
                                 .is_some_and(|voice| {
                                     voice.beats.iter().any(|beat| {
-                                        !inspect::is_grace_beat(beat) && !beat.notes.is_empty()
+                                        !inspect::is_grace_beat(beat)
+                                            && has_exportable_note(document, track_index, beat)
                                     })
                                 })
                         });
+                    let baseline_sample = seconds_to_samples(
+                        bar_start + whole_notes_to_seconds(onset_whole_notes, tempo),
+                    )?;
+                    let prior_grace_frames = timing
+                        .before_grace_events
+                        .iter()
+                        .map(|&(on, _)| events[on].sample)
+                        .min()
+                        .zip(
+                            timing
+                                .before_grace_events
+                                .iter()
+                                .map(|&(_, off)| events[off].sample)
+                                .max(),
+                        )
+                        .map_or(0, |(first_on, last_off)| last_off.saturating_sub(first_on));
+                    let before_frames = if grace && !grace_on_beat {
+                        let expected_end = baseline_sample.saturating_sub(prior_grace_frames);
+                        timing
+                            .previous_note_events
+                            .iter()
+                            .filter(|&&(_, off)| events[off].sample == expected_end)
+                            .map(|&(on, off)| events[off].sample.saturating_sub(events[on].sample))
+                            .min()
+                            .unwrap_or(0)
+                            .min(timing.before_step)
+                    } else {
+                        0
+                    };
                     let emit_grace = !grace
                         || (grace_on_beat && following_main)
-                        || (!grace_on_beat && !timing.previous_note_events.is_empty());
+                        || (!grace_on_beat && before_frames > 0);
                     let onset = if grace && grace_on_beat {
                         if trailing_on_beat_grace {
                             meter_duration + timing.on_beat
@@ -206,7 +250,7 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                             onset_whole_notes + timing.on_beat
                         }
                     } else if grace {
-                        onset_whole_notes - 1.0 / 32.0
+                        onset_whole_notes
                     } else if timing.on_beat > 0.0 {
                         onset_whole_notes + timing.on_beat
                     } else {
@@ -217,31 +261,20 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                     } else {
                         (beat_duration - timing.on_beat).max(0.0)
                     };
-                    let before_frames = if grace && !grace_on_beat {
-                        if timing.before_step == 0 {
-                            seconds_to_samples(whole_notes_to_seconds(1.0 / 32.0, tempo))?
-                        } else {
-                            timing.before_step
-                        }
-                    } else {
-                        0
-                    };
-                    let baseline_sample = seconds_to_samples(
-                        bar_start + whole_notes_to_seconds(onset_whole_notes, tempo),
-                    )?;
                     if grace && !grace_on_beat {
-                        for &(on, off) in &timing.previous_note_events {
-                            let available = events[off].sample.saturating_sub(events[on].sample);
-                            events[off].sample = events[off]
-                                .sample
-                                .saturating_sub(before_frames.min(available));
+                        let expected_end = baseline_sample.saturating_sub(prior_grace_frames);
+                        for &(_, off) in &timing.previous_note_events {
+                            if events[off].sample == expected_end {
+                                events[off].sample =
+                                    events[off].sample.saturating_sub(before_frames);
+                            }
                         }
                         for &(on, off) in &timing.before_grace_events {
                             events[on].sample = events[on].sample.saturating_sub(before_frames);
                             events[off].sample = events[off].sample.saturating_sub(before_frames);
                         }
                     }
-                    if !grace && !beat.notes.is_empty() {
+                    if !grace {
                         timing.previous_note_events.clear();
                     }
                     let onset_seconds = bar_start + whole_notes_to_seconds(onset, tempo);
