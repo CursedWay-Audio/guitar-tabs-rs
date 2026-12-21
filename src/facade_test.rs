@@ -18,3 +18,23 @@ fn export_midi_rejects_a_meter_with_a_zero_denominator() {
     document.master_bars[0].time.1 = 0;
     assert!(matches!(export_midi(&document), Err(Error::Malformed(_))));
 }
+
+#[cfg(feature = "midi")]
+#[test]
+fn export_midi_with_writes_drums_through_the_callers_percussion_map() {
+    let document = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 8)].into(),
+        roles: Default::default(),
+    };
+    assert_eq!(
+        export_midi_with(&document, None).expect("exports"),
+        export_midi(&document).expect("exports")
+    );
+    let mapped = export_midi_with(&document, Some(&map)).expect("exports");
+    assert_ne!(mapped, export_midi(&document).expect("exports"));
+    assert_eq!(
+        mapped,
+        crate::format::midi::write_with(&document, Some(&map))
+    );
+}

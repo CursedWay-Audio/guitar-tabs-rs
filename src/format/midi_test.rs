@@ -447,7 +447,7 @@ fn read_varint(bytes: &[u8]) -> (u32, usize) {
 
 #[test]
 fn writer_maps_techniques_to_velocity_and_merges_ties() {
-    assert_eq!(super::dynamic_velocity("mf"), Some(80));
+    assert_eq!(velocity::dynamic_velocity("mf"), Some(80));
     assert_eq!(super::note_velocity(100, &[Technique::Accent]), 120);
     assert_eq!(super::note_velocity(100, &[Technique::Ghost]), 50);
     assert_eq!(super::note_velocity(90, &[Technique::HeavyAccent]), 122);
@@ -486,43 +486,6 @@ fn writer_sounds_every_voice_of_a_bar() {
     source.bars[0].voices.push(extra);
     let both = write(&source).iter().filter(|b| **b == 0x90).count();
     assert!(both > single);
-}
-
-#[test]
-fn velocity_does_not_depend_on_the_order_of_techniques() {
-    assert_eq!(
-        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
-        super::note_velocity(100, &[Technique::Accent, Technique::Ghost]),
-    );
-    assert_eq!(
-        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
-        70
-    );
-}
-
-#[test]
-fn a_dynamic_in_one_voice_applies_to_all_voices_only_from_its_position() {
-    let mut source = crate::fixtures::power_chords();
-    let mut bar = source.bars[0].clone();
-    for voice in &mut bar.voices {
-        for beat in &mut voice.beats {
-            beat.dynamic = None;
-        }
-    }
-    bar.voices[0].beats[1].dynamic = Some("pp".into());
-    let second = bar.voices[0].clone();
-    bar.voices.push(second);
-    bar.voices[1].beats[1].dynamic = None;
-
-    let marks = super::bar_dynamics(&bar, 1000);
-    let at = super::ticks(bar.voices[0].beats[0].rhythm);
-    assert_eq!(
-        marks,
-        vec![(1000 + at, 33)],
-        "one mark, at beat 1, not at the bar start"
-    );
-    source.bars[0] = bar;
-    assert!(!write(&source).is_empty());
 }
 
 #[test]
@@ -637,6 +600,84 @@ fn an_index_the_track_kit_does_not_map_plays_no_drum() {
         .collect();
     assert_eq!(keys.len(), kick_count(), "{keys:?}");
     assert!(keys.iter().all(|key| *key == 36), "{keys:?}");
+}
+
+/// Keys the exported file plays, per General MIDI key of the source note, in order.
+fn exported_keys(bytes: &[u8]) -> Vec<i32> {
+    let restored = read(bytes).expect("reads back");
+    restored
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .flat_map(|beat| &beat.notes)
+        .filter_map(|note| note.midi)
+        .collect()
+}
+
+#[test]
+fn a_percussion_map_remaps_the_hi_hat_and_leaves_unmapped_drums_on_general_midi() {
+    let doc = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 8)].into(),
+        roles: Default::default(),
+    };
+    let general = exported_keys(&write(&doc));
+    let mapped = exported_keys(&try_write_with(&doc, Some(&map)).expect("writes"));
+
+    assert!(
+        general.contains(&42) && !general.contains(&8),
+        "{general:?}"
+    );
+    assert!(!mapped.contains(&42) && mapped.contains(&8), "{mapped:?}");
+    let expected: Vec<i32> = general
+        .iter()
+        .map(|key| if *key == 42 { 8 } else { *key })
+        .collect();
+    let (mut expected, mut mapped) = (expected, mapped);
+    expected.sort_unstable();
+    mapped.sort_unstable();
+    assert_eq!(mapped, expected);
+}
+
+#[test]
+fn a_percussion_map_leaves_pitched_tracks_alone() {
+    let doc = crate::fixtures::power_chords();
+    let map = crate::percussion::PercussionMap {
+        articulations: (0..128).map(|key| (key, 0)).collect(),
+        roles: Default::default(),
+    };
+    assert_eq!(write_with(&doc, Some(&map)), write(&doc));
+}
+
+#[test]
+fn the_adapter_writes_with_a_map_and_without_one_as_write_format_does() {
+    let doc = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 8)].into(),
+        roles: Default::default(),
+    };
+    assert_eq!(
+        Midi::write_with(&doc, None).expect("writes"),
+        <Midi as WriteFormat>::write(&doc).expect("writes")
+    );
+    assert_eq!(
+        Midi::write_with(&doc, Some(&map)).expect("writes"),
+        write_with(&doc, Some(&map))
+    );
+}
+
+#[test]
+fn try_write_with_rejects_a_map_entry_above_127() {
+    let doc = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 128)].into(),
+        roles: Default::default(),
+    };
+    assert!(matches!(
+        try_write_with(&doc, Some(&map)),
+        Err(Error::Malformed(_))
+    ));
 }
 
 /// (absolute tick, microseconds per quarter) of every tempo event on the conductor track.

@@ -74,6 +74,39 @@ reaper-mcp-rs `set_tempo_map` takes directly, so a DAW project can get the tempo
 map before the MIDI file goes in (see the
 [`tabs` README](https://github.com/CursedWay-Audio/guitar-tabs-rs/blob/main/extras/README.md)).
 
+### Percussion maps
+
+Drum notes are written with their General MIDI key by default. A drum
+instrument in a DAW often has its own map, so `format::midi::write_with`
+(`try_write_with`, `facade::export_midi_with`, `facade::file::export_midi_with`,
+`Midi::write_with`) takes an optional `percussion::PercussionMap` from the
+caller. The library ships no vendor maps; read one from a file of your own:
+
+```json
+{
+  "articulations": { "42": 8, "46": 17 },
+  "roles": { "Kick": 24, "Snare": 26 }
+}
+```
+
+- `articulations` maps a note's articulation as the score stores it to a MIDI
+  note. Use it to keep hi-hat states, cymbal chokes and extra toms apart. What
+  that number is depends on where the track came from: on a track read from a
+  file with a drum kit (Guitar Pro, including legacy GP), it is the index of a
+  kit slot (`0`, `1`, `2`, ..., see `Track::percussion_articulations`); on
+  generated drums and drums imported from MIDI, it is the General MIDI key, as
+  in the example above (`42` closed hi-hat, `46` open hi-hat). For a kit-backed
+  track, key the map by kit index, or use `roles`, which always goes by the
+  General MIDI key.
+- `roles` maps every sound of a role (`Kick`, `Snare`, `HiHat`, `Tom`, `Ride`,
+  `Cymbal`, `Other`) to one MIDI note, for the sounds that have no articulation
+  entry. The role is that of the note's General MIDI key.
+- A sound neither part names keeps its General MIDI key. Both parts are
+  optional; any other field is an error.
+
+Values are MIDI notes, 0 to 127: `try_write_with` rejects a larger one, and
+`write_with` falls back to General MIDI for it. Pitched tracks are not affected.
+
 ## MIDI import for transcriptions
 
 `format::midi_import::import` builds a tablature score from a MIDI file with one

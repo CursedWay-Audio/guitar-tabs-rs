@@ -15,10 +15,14 @@ use crate::format::{ReadFormat, WriteFormat};
 use crate::model::{
     Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Technique, Track, Voice,
 };
+use crate::percussion::PercussionMap;
 use std::collections::BTreeMap;
 
 mod grace;
 mod tempo;
+mod velocity;
+
+use velocity::{bar_dynamics, note_velocity};
 
 /// Standard MIDI file adapter using format 1 and 480 ticks per quarter.
 #[derive(Debug, Clone, Copy, Default)]
@@ -108,6 +112,17 @@ fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
 ///
 /// [`Error::Malformed`] when a master bar has an invalid meter.
 pub fn try_write(doc: &Document) -> Result<Vec<u8>> {
+    try_write_with(doc, None)
+}
+
+/// Like [`write_with`], but fails on a master bar with an invalid meter or a percussion map entry
+/// that is not a MIDI note.
+///
+/// # Errors
+///
+/// [`Error::Malformed`] when a master bar has a zero numerator or denominator in its meter, or
+/// when [`PercussionMap::validate`] fails.
+pub fn try_write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Result<Vec<u8>> {
     if doc
         .master_bars
         .iter()
@@ -115,11 +130,21 @@ pub fn try_write(doc: &Document) -> Result<Vec<u8>> {
     {
         return Err(Error::Malformed("master bar has an invalid meter".into()));
     }
-    Ok(write(doc))
+    if let Some(map) = percussion {
+        map.validate()?;
+    }
+    Ok(write_with(doc, percussion))
 }
 
 /// Exports a deterministic format-1 MIDI file. Does not validate meters: use [`try_write`] for that.
 pub fn write(doc: &Document) -> Vec<u8> {
+    write_with(doc, None)
+}
+
+/// Like [`write()`], with drum notes written through a caller-supplied percussion map instead of
+/// General MIDI; `None` is [`write()`]. See [`PercussionMap`] for the lookup order; pitched
+/// tracks are not affected. Does not validate meters or the map: use [`try_write_with`] for that.
+pub fn write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Vec<u8> {
     let mut output = b"MThd".to_vec();
     output.extend(6u32.to_be_bytes());
     output.extend(1u16.to_be_bytes());
@@ -264,7 +289,12 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 continue;
                             }
                             let midi = if track.is_percussion() {
-                                track.drum_key(note).map(i32::from)
+                                percussion
+                                    .map_or_else(
+                                        || track.drum_key(note),
+                                        |map| map.key(track, note),
+                                    )
+                                    .map(i32::from)
                             } else {
                                 note.midi.filter(|n| (0..=127).contains(n))
                             };
@@ -357,63 +387,6 @@ pub fn write(doc: &Document) -> Vec<u8> {
         output.extend(events);
     }
     output
-}
-
-/// Dynamic marks of a bar as (tick, velocity), sorted by tick, over all voices: a mark in one voice
-/// sets the level for every voice from its position on, not before.
-fn bar_dynamics(bar: &Bar, bar_start: u32) -> Vec<(u32, u8)> {
-    let mut marks = Vec::new();
-    for voice in &bar.voices {
-        let mut at = bar_start;
-        for beat in &voice.beats {
-            if let Some(velocity) = beat.dynamic.as_deref().and_then(dynamic_velocity) {
-                marks.push((at, velocity));
-            }
-            if !crate::inspect::is_grace_beat(beat) {
-                at += ticks(beat.rhythm);
-            }
-        }
-    }
-    marks.sort_by_key(|&(at, _)| at);
-    marks
-}
-
-/// MIDI velocity for a written dynamic mark.
-fn dynamic_velocity(mark: &str) -> Option<u8> {
-    Some(match mark.to_ascii_uppercase().as_str() {
-        "PPP" => 20,
-        "PP" => 33,
-        "P" => 49,
-        "MP" => 64,
-        "MF" => 80,
-        "F" => 96,
-        "FF" => 112,
-        "FFF" => 127,
-        _ => return None,
-    })
-}
-
-/// Velocity of one note: the running dynamic, shaped by ghost, dead, accent and palm mute. The order
-/// is fixed (scaling marks first, then accent, then palm mute), whatever the order of `techniques`.
-fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
-    let has = |technique: Technique| techniques.contains(&technique);
-    let mut velocity = i32::from(base);
-    if has(Technique::Ghost) {
-        velocity /= 2;
-    }
-    if has(Technique::Dead) {
-        velocity = velocity * 2 / 5;
-    }
-    if has(Technique::Accent) {
-        velocity += 20;
-    }
-    if has(Technique::HeavyAccent) {
-        velocity += 32;
-    }
-    if has(Technique::PalmMute) {
-        velocity -= 8;
-    }
-    velocity.clamp(1, 127) as u8
 }
 
 /// Tempo and time-signature meta events for the whole playback.
@@ -681,6 +654,18 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
 #[cfg(test)]
 #[path = "midi_test.rs"]
 mod tests;
+
+impl Midi {
+    /// [`WriteFormat::write`] with an optional percussion map: `None` writes General MIDI drums,
+    /// exactly as the trait does. The trait takes no options, so a map goes through here.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`try_write_with`].
+    pub fn write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Result<Vec<u8>> {
+        try_write_with(doc, percussion)
+    }
+}
 
 impl WriteFormat for Midi {
     const NAME: &'static str = "midi";
