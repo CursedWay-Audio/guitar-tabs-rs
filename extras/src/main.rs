@@ -454,8 +454,8 @@ const DEFAULT_BPM: f64 = 120.0;
 /// of reaper-mcp-rs `set_tempo_map`: one marker at the first bar and at every
 /// bar where the tempo or the time signature changes, placed in quarter notes
 /// from the start like the bars of `tabs midi`. `time_seconds` treats a gradual
-/// (`linear`) change as a step at its bar, as the MIDI export and
-/// `set_tempo_map` do.
+/// (`linear`) change as a step at its bar, as `set_tempo_map` does (the MIDI
+/// export writes it as a ramp).
 fn tempo_map(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 1 {
         return Err("usage: tabs tempo-map <file.gp>".into());
