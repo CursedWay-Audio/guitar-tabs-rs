@@ -271,7 +271,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 let tied = note.techniques.contains(&Technique::TieDestination);
                                 match open_notes.get(&(voice_index, pitch)) {
                                     // A tie continues the sounding note instead of striking it again.
-                                    Some(&off) if tied && !grace && absolute[off].0 == onset => {
+                                    Some(&off) if tied && !grace && absolute[off].0 == cursor => {
                                         absolute[off].0 = onset + duration;
                                     }
                                     _ => {

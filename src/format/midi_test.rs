@@ -250,6 +250,32 @@ fn on_beat_grace_at_bar_end_shifts_next_bars_first_note() {
 }
 
 #[test]
+fn a_tie_into_the_note_after_an_on_beat_grace_continues_the_open_note() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    for beat in beats.iter_mut() {
+        beat.rhythm = Rhythm::new(NoteValue::Quarter);
+        beat.notes.truncate(1);
+    }
+    beats[0].notes[0].midi = Some(40);
+    beats[1].notes[0].midi = Some(52);
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[2].notes[0].midi = Some(40);
+    beats[2].notes[0].techniques.push(Technique::TieDestination);
+
+    let events = written_note_events(&write(&source));
+    let strikes = events
+        .iter()
+        .filter(|(tick, is_on, pitch)| *is_on && *pitch == 40 && *tick < 960)
+        .count();
+    assert_eq!(strikes, 1, "{events:?}");
+    assert!(events.contains(&(960, false, 40)), "{events:?}");
+}
+
+#[test]
 fn on_beat_grace_does_not_borrow_from_pitchless_following_beats() {
     let mut source = crate::fixtures::power_chords();
     source.master_bars.truncate(1);
