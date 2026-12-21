@@ -44,7 +44,7 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | chords per bar | `inspect::analyze_bar_chords` | — |
 | find over-/under-full bars | `inspect::bar_integrity` | — |
 | show tablature as text | `format::ascii::render_track(&doc, track, start, end)` | `tabs tab song.gp --start 3 --end 6` |
-| transpose | `pitch::transpose`, `pitch::transpose_track` | `tabs transpose in.gp out.gp -2` |
+| transpose | `pitch::transpose`, `pitch::transpose_track`; `pitch::transpose_with` with `OffFretboard::Retune` retunes a track whose frets cannot follow | `tabs transpose in.gp out.gp -2 [--retune]` |
 | retune | `pitch::retune_preserve_pitch`, `pitch::retune_preserve_fingering` | `tabs retune …` |
 | slice / splice / append bars | `edits::slice`, `edits::splice`, `edits::append` | `tabs slice`, `tabs append` |
 | section markers | `edits::set_section`, `edits::rename_section` | `tabs section` |

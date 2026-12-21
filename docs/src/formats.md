@@ -144,8 +144,9 @@ deterministic regeneration.
 
 Two write paths exist. An edit that keeps every note (a transposition, a refret)
 patches the original GPIF in place and keeps everything Guitar Pro wrote. Any
-structural edit (`slice`, `append`, `remove_track`, generated tracks) regenerates
-the whole payload. A regenerated file must still open in Guitar Pro 8; these are
+structural edit (`slice`, `append`, `remove_track`, generated tracks), and a
+change to a track's tuning, capo or a beat's pick stroke, regenerates the whole
+payload. A regenerated file must still open in Guitar Pro 8; these are
 the rules it enforces, each found by opening regenerated files in Guitar Pro
 8.1.5. Unit tests cannot prove that Guitar Pro accepts a file: after changing the
 writer, open a regenerated file with a guitar, a bass and a drum track in
