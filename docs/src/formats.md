@@ -148,6 +148,10 @@ MusicXML reads and writes lyric text on notes, preserving beat positions and
 numeric verse order in the supported first-voice score-partwise subset.
 Compact ASCII tablature adds an aligned lyric row below the strings when the
 selected range contains first-voice lyrics.
+`format::musicxml::read_with_report` also returns `Dropped { what, count }` for the
+elements the reader recognises and skips: directions, chord symbols, barlines
+(repeats and endings), ties, dots, tuplets and credits. Other unknown elements
+are not enumerated.
 
 ## GP adapter coverage
 

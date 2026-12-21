@@ -175,3 +175,34 @@ fn grace_time_steal_is_capped_by_a_tiny_playable_neighbor() {
 
     assert!(write(&doc).contains("<grace steal-time-following=\"100.00\"/>"));
 }
+
+#[test]
+fn read_with_report_surfaces_the_elements_it_drops() {
+    let xml = one_part("Lead").replace(
+        "<note><rest/><duration>1920</duration></note>",
+        "<direction><direction-type><words>Solo</words></direction-type></direction>\
+         <harmony><root><root-step>C</root-step></root></harmony>\
+         <note><pitch><step>C</step><octave>4</octave></pitch><duration>720</duration><dot/>\
+         <tie type=\"start\"/></note>\
+         <barline location=\"right\"><repeat direction=\"backward\"/></barline>",
+    );
+    let (doc, dropped) = read_with_report(xml.as_bytes()).unwrap();
+    assert_eq!(doc.tracks.len(), 1);
+    let found: Vec<_> = dropped.iter().map(|d| (d.what, d.count)).collect();
+    assert_eq!(
+        found,
+        [
+            ("directions", 1),
+            ("chord symbols", 1),
+            ("barlines", 1),
+            ("ties", 1),
+            ("dots", 1)
+        ]
+    );
+}
+
+#[test]
+fn a_plain_score_reports_nothing_dropped() {
+    let (_, dropped) = read_with_report(one_part("Lead").as_bytes()).unwrap();
+    assert!(dropped.is_empty());
+}

@@ -7,12 +7,13 @@ use quick_xml::events::Event;
 use quick_xml::Reader;
 
 use crate::error::{Error, Result};
-use crate::format::ReadFormat;
 use crate::format::WriteFormat;
+use crate::format::{Dropped, ReadFormat};
 use crate::model::{
     Bar, Beat, Document, KeySignature, MasterBar, Note, NoteValue, Rhythm, Track, TrackLyrics,
     Voice,
 };
+use dropped::Losses;
 
 /// MusicXML export adapter.
 #[derive(Debug, Clone, Copy, Default)]
@@ -276,6 +277,17 @@ struct XmlNote {
 /// Returns [`crate::Error::Format`] (format `musicxml`) if the XML cannot be parsed or unescaped,
 /// and [`crate::Error::Malformed`] if the document contains no parts.
 pub fn read(bytes: &[u8]) -> Result<Document> {
+    read_with_report(bytes).map(|(doc, _)| doc)
+}
+
+/// Like [`read`], and also reports the recognised elements the reader drops
+/// (directions, chord symbols, barlines, ties, dots, tuplets, credits), counted by kind.
+///
+/// # Errors
+///
+/// The same as [`read`].
+pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
+    let mut losses = Losses::default();
     let mut reader = Reader::from_reader(bytes);
     reader.config_mut().trim_text(false);
     let mut buf = Vec::new();
@@ -303,6 +315,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         {
             Event::Start(event) => {
                 text.clear();
+                losses.record(event.name().as_ref());
                 match event.name().as_ref() {
                     "part" => {
                         current_part = Some(parts.len());
@@ -338,15 +351,18 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                     _ => {}
                 }
             }
-            Event::Empty(event) => match event.name().as_ref() {
-                "rest" => {
-                    if let Some(note) = current_note.as_mut() {
-                        note.rest = true;
+            Event::Empty(event) => {
+                losses.record(event.name().as_ref());
+                match event.name().as_ref() {
+                    "rest" => {
+                        if let Some(note) = current_note.as_mut() {
+                            note.rest = true;
+                        }
                     }
+                    "chord" => current_chord = true,
+                    _ => {}
                 }
-                "chord" => current_chord = true,
-                _ => {}
-            },
+            }
             Event::Text(t) => text.push_str(&t.xml10_content()),
             Event::CData(t) => text.push_str(&t.xml10_content()),
             Event::GeneralRef(r) => text.push_str(&resolve_reference(&r)?),
@@ -534,7 +550,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         })
         .collect();
     let bars = parts.into_iter().flatten().collect();
-    Ok(Document {
+    let document = Document {
         title: String::new(),
         artist: String::new(),
         tracks,
@@ -553,7 +569,8 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             .collect(),
         extra_staves: Default::default(),
         source: None,
-    })
+    };
+    Ok((document, losses.into_report()))
 }
 
 impl ReadFormat for MusicXml {
@@ -578,6 +595,8 @@ fn resolve_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<Stri
         .map(str::to_string)
         .ok_or_else(|| Error::Malformed(format!("unknown XML entity &{};", &**reference)))
 }
+
+mod dropped;
 
 #[cfg(test)]
 #[path = "musicxml_test.rs"]
