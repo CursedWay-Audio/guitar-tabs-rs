@@ -27,6 +27,18 @@ $ tabs transpose riff.gp lower.gp -2 --retune
 retuned track 1 by -2 semitones
 ```
 
+`restring` moves a track to a tuning with another number of strings (6, 7 or
+8-string guitar, 4 or 5-string bass). TUNING lists open-string MIDI pitches
+lowest string first. By default every note keeps its fret on the matching string
+and the sound follows the new tuning; `--adapt` keeps the sounding pitch and
+refingers it (`--octave-up` lifts a note that falls below the new lowest string
+instead of refusing). `--track N` picks the track (default 1). Nothing is
+written if a note cannot be placed:
+
+```sh
+$ tabs restring riff.gp seven.gp 35,40,45,50,55,59,64 --adapt
+```
+
 `from-midi` builds a score from a MIDI transcription, one `--track` per output
 track: `[SOURCE=]NAME:guitar|bass|drums[:TUNING]`. SOURCE is a one-based MIDI
 track number or a MIDI track name and defaults to NAME; TUNING lists note names

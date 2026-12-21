@@ -17,7 +17,7 @@ use guitar_tabs::format::midi;
 use guitar_tabs::format::midi_import::{self, Instrument, Options, Source, TrackSpec};
 use guitar_tabs::format::WriteFormat;
 use guitar_tabs::pitch::names::parse_note_name;
-use guitar_tabs::pitch::OffFretboard;
+use guitar_tabs::pitch::{OffFretboard, RestringMode};
 use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
 
@@ -83,6 +83,7 @@ fn run(args: &[String]) -> CliResult<(String, Value)> {
         Some("diff") => diff(rest),
         Some("transpose") => transpose(rest),
         Some("retune") => retune(rest),
+        Some("restring") => restring(rest),
         Some("slice") => slice(rest),
         Some("append") => append(rest),
         Some("section") => section(rest),
@@ -93,7 +94,7 @@ fn run(args: &[String]) -> CliResult<(String, Value)> {
         Some("tempo-map") => tempo_map(rest),
         Some("export-midi") => export_midi::export_midi(rest),
         Some("harmonize") => harmonize::harmonize(rest),
-        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|export-midi|harmonize|from-midi|tempo-map> ...".into()),
+        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|restring|slice|append|section|silence|drop-track|midi|export-midi|harmonize|from-midi|tempo-map> ...".into()),
     }
 }
 
@@ -411,6 +412,58 @@ fn retune(args: &[String]) -> CliResult<(String, Value)> {
         pitch::retune_preserve_pitch(document, 0, &tuning).map_err(debug_error)?;
         Ok(())
     })
+}
+
+/// Options of `tabs restring`, parsed from the arguments after the three positionals.
+#[derive(Debug, PartialEq, Eq)]
+struct RestringOptions {
+    track: usize,
+    mode: RestringMode,
+}
+
+/// Reads `[--track N] [--adapt [--octave-up]]`; `--track` is one-based and defaults to 1.
+fn restring_options(flags: &[String]) -> CliResult<RestringOptions> {
+    let mut track = 0;
+    let (mut adapt, mut octave_up) = (false, false);
+    let mut flags = flags.iter();
+    while let Some(flag) = flags.next() {
+        match flag.as_str() {
+            "--track" => {
+                track = number(flags.next(), "track")?
+                    .checked_sub(1)
+                    .ok_or("track numbers start at 1")?
+            }
+            "--adapt" => adapt = true,
+            "--octave-up" => octave_up = true,
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    if octave_up && !adapt {
+        return Err("--octave-up needs --adapt".into());
+    }
+    let mode = if adapt {
+        RestringMode::Adapt { octave_up }
+    } else {
+        RestringMode::Transpose
+    };
+    Ok(RestringOptions { track, mode })
+}
+
+/// `tabs restring <input.gp> <output.gp> <tuning> [--track N] [--adapt [--octave-up]]`: moves a
+/// track to a tuning with another string count. By default the shapes are kept; `--adapt` keeps
+/// the sounding pitch instead.
+fn restring(args: &[String]) -> CliResult<(String, Value)> {
+    if args.len() < 3 {
+        return Err("usage: tabs restring <input.gp> <output.gp> <tuning> [--track N] [--adapt [--octave-up]]".into());
+    }
+    let options = restring_options(&args[3..])?;
+    let tuning = args[2]
+        .split(',')
+        .map(str::parse)
+        .collect::<Result<Vec<i32>, _>>()?;
+    let mut document = score(&args[0])?;
+    pitch::restring(&mut document, options.track, &tuning, options.mode).map_err(debug_error)?;
+    output("restring", &args[0], &args[1], &document)
 }
 
 fn slice(args: &[String]) -> CliResult<(String, Value)> {

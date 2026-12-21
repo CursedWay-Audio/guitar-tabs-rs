@@ -535,6 +535,26 @@ pub fn retune_fingering_native_document_file(bytes: &[u8], tuning: &[i32]) -> Re
     retune_preserve_fingering(bytes, tuning)
 }
 
+/// Moves one track of a file to a tuning with another number of strings; see
+/// [`crate::pitch::restring()`]. `track` is zero-based.
+///
+/// # Errors
+///
+/// Returns any error from [`read`], [`Error::Malformed`] if `tuning` is invalid, `track` is out
+/// of range, the score is empty or a note cannot be placed (the message names the bar and note),
+/// or any error from [`write()`].
+pub fn restring(
+    bytes: &[u8],
+    track: usize,
+    tuning: &[i32],
+    mode: crate::pitch::RestringMode,
+) -> Result<Vec<u8>> {
+    transform(bytes, |document| {
+        crate::pitch::restring(document, track, tuning, mode)
+            .map_err(|error| Error::Malformed(format!("{error:?}")))
+    })
+}
+
 #[cfg(test)]
 #[path = "file_test.rs"]
 mod tests;

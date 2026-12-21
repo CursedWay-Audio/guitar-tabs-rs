@@ -48,3 +48,16 @@ fn transpose_with_retunes_a_drop_b_file_that_cannot_follow_down_a_tone() {
         Some("Drop A")
     );
 }
+
+#[test]
+fn restring_moves_a_track_to_seven_strings_in_gp_bytes() {
+    use crate::facade::pitch::RestringMode;
+    let bytes = write(&crate::fixtures::power_chords()).expect("write");
+    let b_standard = [35, 40, 45, 50, 55, 59, 64];
+
+    let output = restring(&bytes, 0, &b_standard, RestringMode::Transpose).expect("restring");
+    assert_eq!(read(&output).expect("read").tracks[0].tuning, b_standard);
+
+    let error = restring(&bytes, 5, &b_standard, RestringMode::Transpose).unwrap_err();
+    assert!(error.to_string().contains("InvalidSelection"), "{error}");
+}
