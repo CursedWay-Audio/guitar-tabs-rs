@@ -71,6 +71,21 @@ pub fn export_midi(bytes: &[u8]) -> Result<Vec<u8>> {
     crate::format::midi::try_write(&read(bytes)?)
 }
 
+/// Renders GP bytes to a deterministic MIDI buffer, with drum notes written through a
+/// caller-supplied percussion map; `None` is [`export_midi`].
+///
+/// # Errors
+///
+/// Returns any error from [`read`] if `bytes` are not a valid GP file, and [`Error::Malformed`]
+/// when a master bar has an invalid meter or a map entry is not a MIDI note.
+#[cfg(feature = "midi")]
+pub fn export_midi_with(
+    bytes: &[u8],
+    percussion: Option<&crate::percussion::PercussionMap>,
+) -> Result<Vec<u8>> {
+    crate::format::midi::try_write_with(&read(bytes)?, percussion)
+}
+
 /// Renders GP bytes to a stereo 16-bit WAV buffer using a SoundFont.
 ///
 /// # Errors

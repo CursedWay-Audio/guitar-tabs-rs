@@ -638,3 +638,81 @@ fn an_index_the_track_kit_does_not_map_plays_no_drum() {
     assert_eq!(keys.len(), kick_count(), "{keys:?}");
     assert!(keys.iter().all(|key| *key == 36), "{keys:?}");
 }
+
+/// Keys the exported file plays, per General MIDI key of the source note, in order.
+fn exported_keys(bytes: &[u8]) -> Vec<i32> {
+    let restored = read(bytes).expect("reads back");
+    restored
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .flat_map(|beat| &beat.notes)
+        .filter_map(|note| note.midi)
+        .collect()
+}
+
+#[test]
+fn a_percussion_map_remaps_the_hi_hat_and_leaves_unmapped_drums_on_general_midi() {
+    let doc = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 8)].into(),
+        roles: Default::default(),
+    };
+    let general = exported_keys(&write(&doc));
+    let mapped = exported_keys(&try_write_with(&doc, Some(&map)).expect("writes"));
+
+    assert!(
+        general.contains(&42) && !general.contains(&8),
+        "{general:?}"
+    );
+    assert!(!mapped.contains(&42) && mapped.contains(&8), "{mapped:?}");
+    let expected: Vec<i32> = general
+        .iter()
+        .map(|key| if *key == 42 { 8 } else { *key })
+        .collect();
+    let (mut expected, mut mapped) = (expected, mapped);
+    expected.sort_unstable();
+    mapped.sort_unstable();
+    assert_eq!(mapped, expected);
+}
+
+#[test]
+fn a_percussion_map_leaves_pitched_tracks_alone() {
+    let doc = crate::fixtures::power_chords();
+    let map = crate::percussion::PercussionMap {
+        articulations: (0..128).map(|key| (key, 0)).collect(),
+        roles: Default::default(),
+    };
+    assert_eq!(write_with(&doc, Some(&map)), write(&doc));
+}
+
+#[test]
+fn the_adapter_writes_with_a_map_and_without_one_as_write_format_does() {
+    let doc = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 8)].into(),
+        roles: Default::default(),
+    };
+    assert_eq!(
+        Midi::write_with(&doc, None).expect("writes"),
+        <Midi as WriteFormat>::write(&doc).expect("writes")
+    );
+    assert_eq!(
+        Midi::write_with(&doc, Some(&map)).expect("writes"),
+        write_with(&doc, Some(&map))
+    );
+}
+
+#[test]
+fn try_write_with_rejects_a_map_entry_above_127() {
+    let doc = crate::fixtures::drum_patterns();
+    let map = crate::percussion::PercussionMap {
+        articulations: [(42, 128)].into(),
+        roles: Default::default(),
+    };
+    assert!(matches!(
+        try_write_with(&doc, Some(&map)),
+        Err(Error::Malformed(_))
+    ));
+}

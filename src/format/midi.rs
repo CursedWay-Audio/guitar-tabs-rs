@@ -14,6 +14,7 @@ use crate::format::{ReadFormat, WriteFormat};
 use crate::model::{
     Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Technique, Track, Voice,
 };
+use crate::percussion::PercussionMap;
 use std::collections::BTreeMap;
 
 mod grace;
@@ -106,6 +107,17 @@ fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
 ///
 /// [`Error::Malformed`] when a master bar has an invalid meter.
 pub fn try_write(doc: &Document) -> Result<Vec<u8>> {
+    try_write_with(doc, None)
+}
+
+/// Like [`write_with`], but fails on a master bar with an invalid meter or a percussion map entry
+/// that is not a MIDI note.
+///
+/// # Errors
+///
+/// [`Error::Malformed`] when a master bar has a zero numerator or denominator in its meter, or
+/// when [`PercussionMap::validate`] fails.
+pub fn try_write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Result<Vec<u8>> {
     if doc
         .master_bars
         .iter()
@@ -113,11 +125,21 @@ pub fn try_write(doc: &Document) -> Result<Vec<u8>> {
     {
         return Err(Error::Malformed("master bar has an invalid meter".into()));
     }
-    Ok(write(doc))
+    if let Some(map) = percussion {
+        map.validate()?;
+    }
+    Ok(write_with(doc, percussion))
 }
 
 /// Exports a deterministic format-1 MIDI file. Does not validate meters: use [`try_write`] for that.
 pub fn write(doc: &Document) -> Vec<u8> {
+    write_with(doc, None)
+}
+
+/// Like [`write()`], with drum notes written through a caller-supplied percussion map instead of
+/// General MIDI; `None` is [`write()`]. See [`PercussionMap`] for the lookup order; pitched
+/// tracks are not affected. Does not validate meters or the map: use [`try_write_with`] for that.
+pub fn write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Vec<u8> {
     let mut output = b"MThd".to_vec();
     output.extend(6u32.to_be_bytes());
     output.extend(1u16.to_be_bytes());
@@ -262,7 +284,12 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 continue;
                             }
                             let midi = if track.is_percussion() {
-                                track.drum_key(note).map(i32::from)
+                                percussion
+                                    .map_or_else(
+                                        || track.drum_key(note),
+                                        |map| map.key(track, note),
+                                    )
+                                    .map(i32::from)
                             } else {
                                 note.midi.filter(|n| (0..=127).contains(n))
                             };
@@ -682,6 +709,18 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
 #[cfg(test)]
 #[path = "midi_test.rs"]
 mod tests;
+
+impl Midi {
+    /// [`WriteFormat::write`] with an optional percussion map: `None` writes General MIDI drums,
+    /// exactly as the trait does. The trait takes no options, so a map goes through here.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`try_write_with`].
+    pub fn write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Result<Vec<u8>> {
+        try_write_with(doc, percussion)
+    }
+}
 
 impl WriteFormat for Midi {
     const NAME: &'static str = "midi";

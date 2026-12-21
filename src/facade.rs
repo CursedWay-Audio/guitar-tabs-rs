@@ -27,6 +27,22 @@ pub fn export_midi(document: &Document) -> Result<Vec<u8>> {
     crate::format::midi::try_write(document)
 }
 
+/// Exports a document as a deterministic MIDI buffer, with drum notes written through a
+/// caller-supplied percussion map; `None` is [`export_midi`]. See
+/// [`crate::percussion::PercussionMap`] for the map format and lookup order.
+///
+/// # Errors
+///
+/// [`Error::Malformed`] when a master bar has an invalid meter, or when a map entry is not a MIDI
+/// note (above 127).
+#[cfg(feature = "midi")]
+pub fn export_midi_with(
+    document: &Document,
+    percussion: Option<&crate::percussion::PercussionMap>,
+) -> Result<Vec<u8>> {
+    crate::format::midi::try_write_with(document, percussion)
+}
+
 /// Renders a document as a stereo 16-bit WAV buffer using a SoundFont.
 ///
 /// # Errors
