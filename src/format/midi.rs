@@ -88,7 +88,6 @@ fn gcd(mut left: u32, mut right: u32) -> u32 {
     }
     left.max(1)
 }
-
 fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
     let beat = Beat {
         id: *id,
@@ -159,8 +158,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             note.techniques
                                 .contains(&Technique::Grace { on_beat: true })
                         });
-                        let playable_main = !grace && grace::has_exportable_note(track, beat);
-                        let applied_grace = if playable_main { on_beat_grace } else { 0 };
+                        let applied_grace = grace::main_grace_shift(track, beat, on_beat_grace);
                         let grace_length = 60;
                         let following_main = grace::following_note(
                             doc,
@@ -184,20 +182,19 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             before_beat_graces.get(&voice_index).map_or(0, |graces| {
                                 grace::prior_grace_span(graces, |event| absolute[event].0)
                             });
-                        let steal_ticks = if grace && !grace_on_beat {
-                            let notes = before_beat_note_offs
-                                .get(&voice_index)
-                                .map(Vec::as_slice)
-                                .unwrap_or_default();
-                            grace::available_steal(
-                                notes,
-                                |event| absolute[event].0,
-                                cursor.saturating_sub(prior_grace_ticks),
-                                grace_length,
-                            )
-                        } else {
-                            grace_length
-                        };
+                        let notes = before_beat_note_offs
+                            .get(&voice_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default();
+                        let steal_ticks = grace::steal_ticks(
+                            track,
+                            beat,
+                            grace_on_beat,
+                            notes,
+                            |event| absolute[event].0,
+                            cursor.saturating_sub(prior_grace_ticks),
+                            grace_length,
+                        );
                         let onset = if grace {
                             if grace_on_beat {
                                 if grace::trailing_grace(voice, beat_index) {
@@ -233,9 +230,13 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                     absolute[previous_off].0.saturating_sub(steal_ticks);
                             }
                         }
-                        let emit_grace = !grace
-                            || (grace_on_beat && following_main)
-                            || (!grace_on_beat && steal_ticks > 0);
+                        let emit_grace = grace::can_emit(
+                            track,
+                            beat,
+                            grace_on_beat,
+                            following_main,
+                            steal_ticks,
+                        );
                         if let Some(verses) = lyrics.get(&(master_index, voice_index, beat_index)) {
                             absolute.extend(
                                 verses
@@ -304,7 +305,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             on_beat_grace += grace_length;
                         } else if !grace {
                             cursor += ticks(beat.rhythm);
-                            on_beat_grace = if playable_main { 0 } else { on_beat_grace };
+                            on_beat_grace = on_beat_grace.saturating_sub(applied_grace);
                             before_beat_graces.remove(&voice_index);
                             before_beat_note_offs.remove(&voice_index);
                         }

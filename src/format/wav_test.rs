@@ -304,6 +304,45 @@ fn on_beat_grace_shifts_the_next_sounding_note_past_a_rest() {
 }
 
 #[test]
+fn pitchless_on_beat_grace_does_not_shift_the_next_note() {
+    let mut document = one_bar_document();
+    let beats = &mut document.bars[0].voices[0].beats;
+    beats[1].notes = beats[0].notes.clone();
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[1].notes[0].midi = None;
+    beats[2].notes = beats[0].notes.clone();
+    beats[2].notes[0].midi = Some(62);
+
+    let performance = compile_performance_events(&document).unwrap();
+    assert!(performance.events.iter().any(|event| {
+        event.sample == 22_050
+            && event.message
+                == PerformanceMessage::NoteOn {
+                    note: 62,
+                    velocity: 96,
+                }
+    }));
+}
+
+#[test]
+fn pitchless_before_beat_grace_does_not_shorten_the_previous_note() {
+    let mut document = one_bar_document();
+    let beats = &mut document.bars[0].voices[0].beats;
+    beats[1].notes = beats[0].notes.clone();
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    beats[1].notes[0].midi = None;
+
+    let performance = compile_performance_events(&document).unwrap();
+    assert!(performance.events.iter().any(|event| {
+        event.sample == 22_050 && event.message == PerformanceMessage::NoteOff { note: 60 }
+    }));
+}
+
+#[test]
 fn grace_at_next_bar_start_steals_from_previous_bar_note() {
     let mut document = one_bar_document();
     let first_bar = &mut document.bars[0];

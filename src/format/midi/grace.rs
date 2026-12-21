@@ -12,6 +12,43 @@ fn has_main_note(track: &Track, beat: &Beat) -> bool {
     !crate::inspect::is_grace_beat(beat) && beat.notes.iter().any(|note| exportable(track, note))
 }
 
+pub(super) fn main_grace_shift(track: &Track, beat: &Beat, pending: u32) -> u32 {
+    if has_main_note(track, beat) {
+        pending
+    } else {
+        0
+    }
+}
+
+pub(super) fn can_emit(
+    track: &Track,
+    beat: &Beat,
+    on_beat: bool,
+    following: bool,
+    stolen: u32,
+) -> bool {
+    !crate::inspect::is_grace_beat(beat)
+        || has_exportable_note(track, beat) && if on_beat { following } else { stolen > 0 }
+}
+
+pub(super) fn steal_ticks(
+    track: &Track,
+    beat: &Beat,
+    on_beat: bool,
+    notes: &[(usize, usize)],
+    position: impl Fn(usize) -> u32,
+    expected_end: u32,
+    max: u32,
+) -> u32 {
+    if !crate::inspect::is_grace_beat(beat) || on_beat {
+        max
+    } else if has_exportable_note(track, beat) {
+        available_steal(notes, position, expected_end, max)
+    } else {
+        0
+    }
+}
+
 pub(super) fn has_exportable_note(track: &Track, beat: &Beat) -> bool {
     beat.notes.iter().any(|note| exportable(track, note))
 }

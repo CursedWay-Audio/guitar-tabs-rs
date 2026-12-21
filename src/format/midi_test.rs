@@ -285,6 +285,38 @@ fn on_beat_grace_shifts_the_next_sounding_note_past_a_rest() {
 }
 
 #[test]
+fn pitchless_on_beat_grace_does_not_shift_the_next_note() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    for note in &mut beats[1].notes {
+        note.midi = None;
+    }
+    beats[2].notes[0].midi = Some(62);
+
+    assert!(written_note_events(&write(&source)).contains(&(480, true, 62)));
+}
+
+#[test]
+fn pitchless_before_beat_grace_does_not_shorten_the_previous_note() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    for note in &mut beats[1].notes {
+        note.midi = None;
+    }
+    let previous_pitch = beats[0].notes[0].midi.unwrap() as u8;
+
+    assert!(written_note_events(&write(&source)).contains(&(480, false, previous_pitch)));
+}
+
+#[test]
 fn tiny_previous_note_keeps_note_off_after_note_on_when_stolen_from() {
     let mut source = crate::fixtures::power_chords();
     let beats = &mut source.bars[0].voices[0].beats;
