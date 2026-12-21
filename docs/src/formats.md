@@ -191,7 +191,7 @@ How the writer meets them:
   `<InstrumentArticulation>` come before `<Properties>`. Note articulation
   children carry staccato (`<Accent>` bit 0), heavy accent (bit 2), accent (bit 3) and ghost
   (`<AntiAccent>Normal</AntiAccent>`); multiple accent bits combine. Let ring
-  reads as either a note child or a `LetRing` property. Tremolo picking is written
+  reads as a `LetRing` child or property of the note or of its beat (a beat's applies to every note in it). Tremolo picking is written
   on the beat as `<Tremolo>1/8</Tremolo>`, with 8, 16 or 32 as the subdivision.
 - **Pick strokes.** `Beat::pick_stroke` is written as the beat's
   `<Properties><Property name="PickStroke"><Direction>Down</Direction></Property></Properties>`
