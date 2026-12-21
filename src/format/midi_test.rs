@@ -132,6 +132,19 @@ fn writer_emits_tempo_map_time_signatures_and_track_metadata() {
 }
 
 #[test]
+fn grace_note_uses_the_last_32nd_before_the_next_beat_without_advancing_it() {
+    let mut source = crate::fixtures::power_chords();
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    let bytes = write(&source);
+
+    assert!(bytes.windows(3).any(|window| window == [0x83, 0x24, 0x90]));
+    assert!(bytes.windows(2).any(|window| window == [60, 0x80]));
+}
+
+#[test]
 fn writer_maps_techniques_to_velocity_and_merges_ties() {
     assert_eq!(super::dynamic_velocity("mf"), Some(80));
     assert_eq!(super::note_velocity(100, &[Technique::Accent]), 120);

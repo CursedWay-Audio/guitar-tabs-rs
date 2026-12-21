@@ -49,3 +49,22 @@ fn hostile_alter_and_octave_values_do_not_overflow() {
         let _ = read(xml.as_bytes());
     }
 }
+
+#[test]
+fn grace_notes_are_marked_without_consuming_measure_duration() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: false });
+
+    let xml = write(&doc);
+    let grace_note = xml
+        .split_once("<note><grace/>")
+        .expect("grace note is marked")
+        .1
+        .split_once("</note>")
+        .expect("grace note is closed")
+        .0;
+    assert!(grace_note.starts_with("<pitch>"));
+    assert!(!grace_note.contains("<duration>"));
+}

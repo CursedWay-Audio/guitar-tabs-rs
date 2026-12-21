@@ -145,6 +145,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                 for (voice_index, voice) in bar.voices.iter().enumerate() {
                     cursor = bar_start;
                     for (beat_index, beat) in voice.beats.iter().enumerate() {
+                        let grace = crate::inspect::is_grace_beat(beat);
                         if let Some(verses) = lyrics.get(&(master_index, voice_index, beat_index)) {
                             absolute.extend(
                                 verses
@@ -153,7 +154,12 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                     .map(|text| (cursor, TrackEvent::Lyric(text))),
                             );
                         }
-                        let duration = ticks(beat.rhythm);
+                        let duration = if grace { 60 } else { ticks(beat.rhythm) };
+                        let onset = if grace {
+                            cursor.saturating_sub(60)
+                        } else {
+                            cursor
+                        };
                         let base_velocity = bar_dynamics
                             .iter()
                             .take_while(|(at, _)| *at <= cursor)
@@ -170,12 +176,12 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 let tied = note.techniques.contains(&Technique::TieDestination);
                                 match open_notes.get(&(voice_index, pitch)) {
                                     // A tie continues the sounding note instead of striking it again.
-                                    Some(&off) if tied && absolute[off].0 == cursor => {
+                                    Some(&off) if tied && !grace && absolute[off].0 == cursor => {
                                         absolute[off].0 = cursor + duration;
                                     }
                                     _ => {
                                         absolute.push((
-                                            cursor,
+                                            onset,
                                             TrackEvent::Note([
                                                 0x90 | channel,
                                                 pitch,
@@ -191,7 +197,9 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 }
                             }
                         }
-                        cursor += duration;
+                        if !grace {
+                            cursor += duration;
+                        }
                     }
                     bar_end = bar_end.max(cursor);
                 }
@@ -249,7 +257,9 @@ fn bar_dynamics(bar: &Bar, bar_start: u32) -> Vec<(u32, u8)> {
             if let Some(velocity) = beat.dynamic.as_deref().and_then(dynamic_velocity) {
                 marks.push((at, velocity));
             }
-            at += ticks(beat.rhythm);
+            if !crate::inspect::is_grace_beat(beat) {
+                at += ticks(beat.rhythm);
+            }
         }
     }
     marks.sort_by_key(|&(at, _)| at);
