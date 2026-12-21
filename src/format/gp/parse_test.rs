@@ -410,6 +410,27 @@ fn note_let_ring_child_is_read_from_gpif() {
 }
 
 #[test]
+fn beat_let_ring_applies_to_every_note_of_the_beat() {
+    let doc = crate::fixtures::power_chords();
+    let payload = super::super::write::write(&doc).replacen(
+        "<Beat id=\"0\">",
+        "<Beat id=\"0\"><LetRing/>",
+        1,
+    );
+    assert!(
+        payload.contains("<Beat id=\"0\"><LetRing/>"),
+        "fixture shape changed"
+    );
+
+    let restored = parse(&payload).expect("GPIF parses");
+    let notes = &restored.bars[0].voices[0].beats[0].notes;
+    assert!(!notes.is_empty());
+    assert!(notes
+        .iter()
+        .all(|n| n.techniques.contains(&Technique::LetRing)));
+}
+
+#[test]
 fn a_beat_pick_stroke_is_read_from_its_property() {
     let document = crate::fixtures::repeated_frets();
     let payload = super::super::write::write(&document)

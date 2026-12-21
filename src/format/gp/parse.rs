@@ -481,6 +481,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             _ => None,
         };
         let pick_stroke = techniques::pick_stroke_of(b);
+        let let_ring = b.child("LetRing").is_some() || b.has_property("LetRing");
         Some(Beat {
             id: id as u32,
             rhythm: rhythm_ix
@@ -496,6 +497,9 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 .map(|mut note| {
                     if let Some(grace) = grace {
                         note.techniques.push(grace);
+                    }
+                    if let_ring && !note.techniques.contains(&Technique::LetRing) {
+                        note.techniques.push(Technique::LetRing);
                     }
                     if let Some(tremolo) = techniques::tremolo_of(b) {
                         note.techniques.push(tremolo);
