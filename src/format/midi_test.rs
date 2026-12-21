@@ -337,3 +337,71 @@ fn an_index_the_track_kit_does_not_map_plays_no_drum() {
     assert_eq!(keys.len(), kick_count(), "{keys:?}");
     assert!(keys.iter().all(|key| *key == 36), "{keys:?}");
 }
+
+/// (absolute tick, microseconds per quarter) of every tempo event on the conductor track.
+fn conductor_tempos(bytes: &[u8]) -> Vec<(u32, u32)> {
+    let start = bytes
+        .windows(4)
+        .position(|w| w == b"MTrk")
+        .expect("a track chunk")
+        + 8;
+    let (mut at, mut tick, mut tempos) = (start, 0u32, Vec::new());
+    loop {
+        tick += read_var(bytes, &mut at).expect("a delta");
+        assert_eq!(
+            bytes[at], 0xff,
+            "the conductor track holds only meta events"
+        );
+        let (kind, len) = (bytes[at + 1], usize::from(bytes[at + 2]));
+        let data = &bytes[at + 3..at + 3 + len];
+        if kind == 0x2f {
+            return tempos;
+        }
+        if kind == 0x51 {
+            tempos.push((tick, u32::from_be_bytes([0, data[0], data[1], data[2]])));
+        }
+        at += 3 + len;
+    }
+}
+
+fn micros(bpm: f64) -> u32 {
+    (60_000_000.0 / bpm).round() as u32
+}
+
+#[test]
+fn a_linear_change_over_two_bars_is_written_as_a_ramp_of_sixteenth_note_steps() {
+    // 105 BPM at bar 0, ramping to 72 BPM reached at bar 2, then a step to 160 at bar 4.
+    let bytes = write(&crate::fixtures::tempo_changes());
+    let tempos = conductor_tempos(&bytes);
+
+    let ramp: Vec<(u32, u32)> = (0..32)
+        .map(|step| {
+            let bpm = 105.0 + (72.0 - 105.0) * f64::from(step) / 32.0;
+            (step * 120, micros(bpm))
+        })
+        .collect();
+    let mut expected = ramp;
+    expected.push((2 * 1920, micros(72.0)));
+    expected.push((4 * 1920, micros(160.0)));
+    assert_eq!(tempos, expected);
+    // Halfway through the ramp, at the start of bar 1, the tempo is halfway between.
+    assert!(tempos.contains(&(1920, micros(88.5))));
+}
+
+#[test]
+fn a_step_change_still_writes_one_tempo_event_at_its_bar() {
+    let mut source = crate::fixtures::tempo_changes();
+    for change in &mut source.tempo_map {
+        change.linear = false;
+    }
+    let tempos = conductor_tempos(&write(&source));
+
+    assert_eq!(
+        tempos,
+        vec![
+            (0, micros(105.0)),
+            (2 * 1920, micros(72.0)),
+            (4 * 1920, micros(160.0))
+        ]
+    );
+}

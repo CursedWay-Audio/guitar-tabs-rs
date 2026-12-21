@@ -3,8 +3,9 @@
 //! The MIDI codec does not parse tempo automation: imports skip SetTempo meta
 //! events and leave `tempo_map` empty. Exports write the tempo map and the time
 //! signatures on a conductor track (120 BPM when the document has none),
-//! following the playback order, so repeats repeat their tempo too. Gradual
-//! (`linear`) tempo changes are written as steps.
+//! following the playback order, so repeats repeat their tempo too. A gradual
+//! (`linear`) tempo change is written as a ramp of one tempo event per sixteenth
+//! note from the change before it to its target at its bar.
 //! All voices of a bar sound together. Each track gets its name, program change and channel. Velocity follows the
 //! written dynamic and the accent, ghost, dead and palm-mute techniques; a tie
 //! destination extends the sounding note instead of striking it again.
@@ -15,6 +16,9 @@ use crate::model::{
     Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Technique, Track, Voice,
 };
 use std::collections::BTreeMap;
+
+#[path = "midi/tempo.rs"]
+mod tempo;
 
 /// Standard MIDI file adapter using format 1 and 480 ticks per quarter.
 #[derive(Debug, Clone, Copy, Default)]
@@ -306,18 +310,11 @@ fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
 
 /// Tempo and time-signature meta events for the whole playback.
 fn conductor_track(doc: &Document) -> Vec<u8> {
-    let tempo_at = |bar: usize| {
-        doc.tempo_map
-            .iter()
-            .filter(|change| change.at_bar <= bar)
-            .max_by_key(|change| change.at_bar)
-            .map_or(120.0, |change| change.bpm)
-    };
+    let starts = tempo::bar_starts(doc);
     let mut events = Vec::new();
     let (mut cursor, mut last_tempo, mut last_time, mut last_event) = (0u32, 0.0, (0, 0), 0u32);
     for index in crate::inspect::playback_order(doc) {
         let master = &doc.master_bars[index];
-        let bpm = tempo_at(index);
         // A MIDI time signature has a power-of-two denominator; other signatures (3/3, 4/6) get no
         // event, only their length in the cursor below.
         if master.time != last_time && master.time.0 > 0 && master.time.1.is_power_of_two() {
@@ -333,15 +330,19 @@ fn conductor_track(doc: &Document) -> Vec<u8> {
             ]);
             (last_time, last_event) = (master.time, cursor);
         }
-        if bpm != last_tempo {
-            let micros = (60_000_000.0 / bpm.max(1.0)).round() as u32;
-            events.extend(varint(cursor - last_event));
-            events.extend([0xff, 0x51, 3]);
-            events.extend(&micros.to_be_bytes()[1..]);
-            (last_tempo, last_event) = (bpm, cursor);
+        for (offset, bpm) in tempo::bar_tempos(doc, &starts, index) {
+            if bpm != last_tempo {
+                let (at, micros) = (
+                    cursor + offset,
+                    (60_000_000.0 / bpm.max(1.0)).round() as u32,
+                );
+                events.extend(varint(at - last_event));
+                events.extend([0xff, 0x51, 3]);
+                events.extend(&micros.to_be_bytes()[1..]);
+                (last_tempo, last_event) = (bpm, at);
+            }
         }
-        // `try_write` rejects a zero denominator; max(1) only keeps a direct `write` from dividing by zero.
-        cursor += master.time.0 * 1920 / master.time.1.max(1);
+        cursor += tempo::bar_ticks(master.time);
     }
     events.extend([0, 0xff, 0x2f, 0]);
     events

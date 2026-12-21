@@ -44,7 +44,8 @@ $ tabs tempo-map song.gp --json | jq -c '.markers[2]'
 `bar` is the one-based score bar the marker starts (a repeated bar appears again
 at its later position). `linear` is true where the score reaches the tempo
 gradually (Guitar Pro's linear tempo change); `time_seconds` counts such a
-change as a step at its bar, as the MIDI export and `set_tempo_map` do.
+change as a step at its bar, as `set_tempo_map` does (the MIDI export writes it
+as a ramp, so its seconds differ after a gradual change).
 `set_tempo_map` reads `quarter_notes`, `bpm`, `numerator` and `denominator` and
 ignores the other fields.
 
