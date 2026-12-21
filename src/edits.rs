@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::inspect::{bar_capacity, bar_integrity, beat_bar_time, Fraction};
-use crate::model::{Bar, Beat, Document, Note, Rhythm, Track, TrackLyrics, Voice};
+use crate::model::{automation, Bar, Beat, Document, Note, Rhythm, Track, TrackLyrics, Voice};
 
 /// Error returned when an edit would leave an over-full voice or has invalid indices.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -204,6 +204,7 @@ pub fn clone_track(doc: &mut Document, track_index: usize) -> Result<usize, Edit
     if let Some(lyrics) = doc.lyrics.get(&doc.tracks[track_index].id).cloned() {
         doc.lyrics.insert(doc.tracks[new_index].id, lyrics);
     }
+    automation::copy_track(doc, track_index, new_index);
     Ok(new_index)
 }
 /// Removes a track and its bar references.
@@ -229,6 +230,7 @@ pub fn remove_track(doc: &mut Document, track_index: usize) -> Result<Track, Edi
         .collect::<std::collections::BTreeSet<_>>();
     let removed = doc.tracks.remove(track_index);
     doc.lyrics.remove(&removed.id);
+    doc.automations.retain(|a| a.track != Some(removed.id));
     for master in &mut doc.master_bars {
         if track_index < master.bar_ids.len() {
             master.bar_ids.remove(track_index);
@@ -305,6 +307,9 @@ pub fn slice(doc: &Document, start: usize, end: usize) -> Result<Document, EditE
         .map(|id| id as u32)
         .collect::<std::collections::BTreeSet<_>>();
     out.bars.retain(|bar| ids.contains(&bar.id));
+    if !doc.automations.is_empty() {
+        out.set_moved_automations(automation::window(&doc.automations(), start, end + 1, 0));
+    }
     if out.master_bars.len() != doc.master_bars.len() && !doc.lyrics.is_empty() {
         out.lyrics = doc
             .tracks
@@ -435,6 +440,7 @@ pub fn splice(
         source_start,
         count,
     );
+    let automations = automation::replaced(destination, dest_start, source, source_start, count);
     let mut next = next_id(destination);
     for offset in 0..count {
         destination.master_bars[dest_start + offset] = source_slice.master_bars[offset].clone();
@@ -456,6 +462,9 @@ pub fn splice(
     }
     check(destination, &before)?;
     destination.lyrics = lyrics;
+    if let Some(list) = automations {
+        destination.set_moved_automations(list);
+    }
     Ok(())
 }
 /// Appends all bars from another document with matching track count.
@@ -483,6 +492,7 @@ pub fn append(destination: &mut Document, source: &Document) -> Result<(), EditE
     )?;
     let len = destination.master_bars.len();
     let lyrics = joined_lyrics(destination, len, len, source, 0, source.master_bars.len());
+    let automations = automation::replaced(destination, len, source, 0, source.master_bars.len());
     let mut next = next_id(destination);
     for mut master in source_part.master_bars {
         for id in &mut master.bar_ids {
@@ -503,6 +513,9 @@ pub fn append(destination: &mut Document, source: &Document) -> Result<(), EditE
     }
     check(destination, &before)?;
     destination.lyrics = lyrics;
+    if let Some(list) = automations {
+        destination.set_moved_automations(list);
+    }
     Ok(())
 }
 
@@ -604,9 +617,11 @@ pub fn drop_empty_tracks(doc: &mut Document) -> Result<(), EditError> {
             .ok_or_else(|| EditError::InvalidRange("document has no tracks".into()))?;
         keep.push((0, track));
     }
-    let old = std::mem::take(&mut doc.tracks);
+    doc.tracks.clear();
     let mut mapping = Vec::new();
+    let mut ids = BTreeMap::new();
     for (new, (old_index, mut track)) in keep.into_iter().enumerate() {
+        ids.insert(track.id, new as u32);
         track.id = new as u32;
         mapping.push((old_index, new));
         doc.tracks.push(track);
@@ -624,7 +639,7 @@ pub fn drop_empty_tracks(doc: &mut Document) -> Result<(), EditError> {
         .copied()
         .collect::<std::collections::BTreeSet<_>>();
     doc.bars.retain(|bar| used.contains(&(bar.id as i32)));
-    let _ = old;
+    automation::renumber_tracks(doc, &ids);
     check(doc, &before)
 }
 

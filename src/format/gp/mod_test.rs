@@ -195,7 +195,7 @@ fn read_with_report_surfaces_dropped_automations() {
     let doc = crate::fixtures::all_note_values();
     let payload = write::write(&doc).replace(
         "</GPIF>",
-        "<MasterTrack><Automations><Automation><Type>Volume</Type><Bar>0</Bar><Value>1</Value>\
+        "<MasterTrack><Automations><Automation><Type>Volume</Type><Value>1</Value>\
          </Automation></Automations></MasterTrack></GPIF>",
     );
     let bytes = container::write_payload_with_entries(&payload, &[]).unwrap();

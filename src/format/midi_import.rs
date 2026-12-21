@@ -156,6 +156,7 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
         bars: Vec::new(),
         tempo_map: layout.tempo_map(&smf),
         key: None,
+        automations: Vec::new(),
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,

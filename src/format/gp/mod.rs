@@ -5,6 +5,7 @@
 //! container layout, the XML tree, the note-value spellings — so the core model
 //! never learns what a file looks like.
 
+mod automations;
 mod chords;
 mod container;
 mod dom;
@@ -14,8 +15,8 @@ mod key;
 mod note_value;
 mod parse;
 mod restyle;
-mod tempo;
 mod write;
+mod xml;
 
 pub use container::{ContainerLimits, DEFAULT_CONTAINER_LIMITS};
 pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_LIMITS};
@@ -63,7 +64,7 @@ impl Gp {
         let (payload, entries) = container::read_source_with_limits(bytes, container_limits)?;
         let mut doc = parse::parse_with_limits(&payload, xml_limits)?;
         let names: Vec<String> = entries.iter().map(|(name, _)| name.clone()).collect();
-        let dropped = dropped::dropped(&parse_xml_with_limits(&payload, xml_limits)?, &names);
+        let dropped = dropped::dropped(&parse_xml_with_limits(&payload, xml_limits)?, &names)?;
         doc.source = Some(SourceState {
             container: bytes.to_vec(),
             baseline: write::write(&doc),
@@ -103,16 +104,7 @@ impl WriteFormat for Gp {
             let patched = (source.lyrics == doc.lyrics
                 && source.baseline.matches("<Track id=").count() == doc.tracks.len())
             .then(|| write::patch_source(doc, &source.payload))
-            .flatten()
-            .and_then(|patched| {
-                // Note patching leaves the master track alone, so an edited
-                // tempo map would otherwise save as the original tempo.
-                if tempo::master_track(&generated) == tempo::master_track(&source.baseline) {
-                    Some(patched)
-                } else {
-                    tempo::patch(&patched, &doc.tempo_map)
-                }
-            });
+            .flatten();
             if let Some(patched) = patched {
                 return container::write_payload_with_entries(&patched, &entries);
             }

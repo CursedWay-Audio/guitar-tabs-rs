@@ -623,6 +623,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         bars: bar_values,
         tempo_map: Vec::new(),
         key: None,
+        automations: Vec::new(),
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,

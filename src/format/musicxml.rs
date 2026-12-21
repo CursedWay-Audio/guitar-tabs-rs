@@ -567,6 +567,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             .filter(|(_, lyrics)| !lyrics.beats.is_empty())
             .map(|(track, lyrics)| (track as u32, lyrics))
             .collect(),
+        automations: Vec::new(),
         extra_staves: Default::default(),
         source: None,
     };

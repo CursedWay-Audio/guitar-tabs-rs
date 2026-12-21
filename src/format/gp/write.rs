@@ -1,16 +1,6 @@
 use crate::model::*;
 
-fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-/// Guitar Pro reads section names only from CDATA; given a bare text node it
-/// keeps the marker and discards the name. `]]>` has to be split across two
-/// blocks, as any XML writer must.
-fn cdata(s: &str) -> String {
-    format!("<![CDATA[{}]]>", s.replace("]]>", "]]]]><![CDATA[>"))
-}
+use super::xml::{cdata, esc};
 
 /// Pitch names of the twelve semitones, spelled with sharps as Guitar Pro does.
 const STEPS: [(&str, &str); 12] = [
@@ -478,16 +468,14 @@ pub(crate) fn write(doc: &Document) -> String {
         })
         .collect();
 
-    let master_track: String = if doc.tempo_map.is_empty() {
+    let automations = doc.automations();
+    let master_automations = super::automations::master_xml(&automations);
+    let master_track: String = if master_automations.is_empty() {
         String::new()
     } else {
         let track_ids: Vec<String> = doc.tracks.iter().map(|t| t.id.to_string()).collect();
-        // The canonical tempo automation is the GP8 element form: kind,
-        // interpolation flag, bar, position, visibility, and a `bpm unit`
-        // value in quarter notes.
-        let automations = super::tempo::automations_xml(&doc.tempo_map);
         format!(
-            "<MasterTrack><Tracks>{}</Tracks><Automations>{automations}</Automations></MasterTrack>",
+            "<MasterTrack><Tracks>{}</Tracks><Automations>{master_automations}</Automations></MasterTrack>",
             track_ids.join(" ")
         )
     };
@@ -499,11 +487,12 @@ pub(crate) fn write(doc: &Document) -> String {
                 format!("<Properties><Property name=\"GeneratorMetadata\"><Text>{}</Text></Property></Properties>", esc(&json))
             })
         }).unwrap_or_default();
-        super::instrument::track_xml(
+        let xml = super::instrument::track_xml(
             t, pitched_index, &cdata(&t.name), &generator_metadata,
             &track_lyrics_xml(doc.lyric_lines(index)),
             &super::chords::items_xml(&diagrams[index]),
-        )
+        );
+        super::automations::insert_into_track(&xml, t.id, &automations)
     }).collect();
 
     format!(
@@ -612,7 +601,7 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
         }
         output.replace_range(start..end, &region);
     }
-    Some(output)
+    super::automations::patch(&output, &source_doc, doc)
 }
 
 /// Every beat's pick stroke, in document order.

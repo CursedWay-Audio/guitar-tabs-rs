@@ -95,6 +95,7 @@ fn one_bar_document() -> Document {
             linear: false,
         }],
         key: None,
+        automations: Vec::new(),
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,
