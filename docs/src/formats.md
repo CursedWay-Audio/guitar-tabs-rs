@@ -58,8 +58,10 @@ beat lyrics through the same GPIF adapter as GP7/8. GP3 has no lyric lines.
 `format::midi::write` produces a format-1 file at 480 ticks per quarter note,
 following the playback order (repeats are unrolled). The first track is a
 conductor track with the tempo map and the time signatures, so the file lines
-up with the score in a DAW; a `linear` tempo change is written as a step to its
-target tempo at its bar (no intermediate ramp). Every other track carries its name, program change and channel. Note
+up with the score in a DAW; a `linear` tempo change is written as a ramp: one
+tempo event per sixteenth note, moving in a straight line from the change before
+it (120 BPM from the first bar when there is none) to its target tempo, which it
+reaches at its bar. Every other track carries its name, program change and channel. Note
 velocity follows the written dynamic and the accent, ghost, dead and palm-mute
 techniques; a tie destination extends the sounding note; all voices of a bar
 sound. Lyric syllables are UTF-8 lyric meta events (`FF 05`) at the beat onset
@@ -175,8 +177,9 @@ deterministic regeneration.
 
 Two write paths exist. An edit that keeps every note (a transposition, a refret)
 patches the original GPIF in place and keeps everything Guitar Pro wrote. Any
-structural edit (`slice`, `append`, `remove_track`, generated tracks) regenerates
-the whole payload. A regenerated file must still open in Guitar Pro 8; these are
+structural edit (`slice`, `append`, `remove_track`, generated tracks), and a
+change to a track's tuning, capo or a beat's pick stroke, regenerates the whole
+payload. A regenerated file must still open in Guitar Pro 8; these are
 the rules it enforces, each found by opening regenerated files in Guitar Pro
 8.1.5. Unit tests cannot prove that Guitar Pro accepts a file: after changing the
 writer, open a regenerated file with a guitar, a bass and a drum track in

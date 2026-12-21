@@ -28,7 +28,8 @@ does the jobs musicians otherwise do by hand:
   to Eb Standard, Drop D, Drop C, Drop B and more, on guitar and on 4- or
   5-string bass. Keep the sound and re-fret the notes, or keep the fingering
   and let the pitch follow the tuning. A note that can no longer be played is
-  an error, never silently moved. Moving parts between 6, 7 and 8 strings is
+  an error, never silently moved, unless you ask to retune the track instead
+  (drop B down a tone becomes drop A with the same frets). Moving parts between 6, 7 and 8 strings is
   planned ([#80](https://github.com/CursedWay-Audio/guitar-tabs-rs/issues/80)).
 - **Arrange.** From a guitar part and its chords, generate a drum track, a bass
   line, a harmony part or a second guitar, or build a song from your riffs.
@@ -100,7 +101,7 @@ cargo add guitar-tabs
 cargo add guitar-tabs --features midi,musicxml,ai-anthropic
 ```
 
-The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`, `from-midi`, `tempo-map`):
+The `tabs` command-line tool (`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`, `export-midi`, `harmonize`, `from-midi`, `tempo-map`):
 
 ```sh
 cargo install --git https://github.com/CursedWay-Audio/guitar-tabs-rs tabs

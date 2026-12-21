@@ -541,9 +541,17 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
     {
         return None;
     }
-    // The capo and the pick strokes live outside the notes, so a change to
-    // either needs regeneration.
+    // The capo, the tuning and the pick strokes live outside the notes, so a
+    // change to any of them needs regeneration.
     let source_doc = super::parse::parse(source).ok()?;
+    if !source_doc
+        .tracks
+        .iter()
+        .map(|t| &t.tuning)
+        .eq(doc.tracks.iter().map(|t| &t.tuning))
+    {
+        return None;
+    }
     if !source_doc
         .tracks
         .iter()

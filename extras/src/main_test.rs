@@ -18,17 +18,17 @@ fn one_based_number_parser_reports_missing_values() {
 use guitar_tabs::fixtures;
 use serde_json::Value;
 
-struct Scratch(std::path::PathBuf);
+pub(crate) struct Scratch(std::path::PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("tabs-json-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("scratch dir");
         Self(dir)
     }
 
-    fn score(&self, name: &str, document: &guitar_tabs::Document) -> String {
+    pub(crate) fn score(&self, name: &str, document: &guitar_tabs::Document) -> String {
         let path = self.0.join(name);
         fs::write(
             &path,
@@ -38,7 +38,7 @@ impl Scratch {
         path.to_string_lossy().into_owned()
     }
 
-    fn path(&self, name: &str) -> String {
+    pub(crate) fn path(&self, name: &str) -> String {
         self.0.join(name).to_string_lossy().into_owned()
     }
 }
@@ -49,7 +49,7 @@ impl Drop for Scratch {
     }
 }
 
-fn json(args: &[&str]) -> Value {
+pub(crate) fn json(args: &[&str]) -> Value {
     let mut args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
     args.push("--json".into());
     let report = execute(args).expect("command succeeds");
@@ -134,6 +134,76 @@ fn write_commands_report_what_they_wrote() {
     let written = score(&out).expect("output is a readable score");
     assert_eq!(report["notes"], written.note_count());
     assert_eq!(report["bars"], written.master_bars.len());
+}
+
+/// Power chords fretted on drop B, which start on the open low string.
+fn drop_b() -> guitar_tabs::Document {
+    let mut document = fixtures::power_chords();
+    pitch::retune_preserve_fingering(&mut document, 0, "Drop B").expect("drop B");
+    document
+}
+
+#[test]
+fn transpose_refuses_a_note_off_the_fretboard_and_names_the_retune_flag() {
+    let scratch = Scratch::new("transpose-strict");
+    let song = scratch.score("song.gp", &drop_b());
+    let out = scratch.path("out.gp");
+    let args = ["transpose", &song, &out, "-2"];
+    let error = execute(args.iter().map(|arg| arg.to_string()).collect())
+        .err()
+        .expect("fails")
+        .to_string();
+    assert!(error.contains("Unplayable"), "{error}");
+    assert!(error.contains("--retune"), "{error}");
+    assert!(!Path::new(&out).exists(), "nothing is written");
+}
+
+#[test]
+fn transpose_with_retune_moves_the_tuning_and_keeps_the_frets() {
+    let scratch = Scratch::new("transpose-retune");
+    let original = drop_b();
+    let song = scratch.score("song.gp", &original);
+    let out = scratch.path("out.gp");
+    let report = json(&["transpose", &song, &out, "-2", "--retune"]);
+    assert_eq!(
+        report["retuned"],
+        serde_json::json!([1]),
+        "one-based track numbers"
+    );
+    let written = score(&out).expect("output is a readable score");
+    assert_eq!(
+        pitch::preset_name_for_tuning(&written.tracks[0].tuning),
+        Some("Drop A")
+    );
+    let frets = |document: &guitar_tabs::Document| {
+        document
+            .bars
+            .iter()
+            .flat_map(|bar| &bar.voices)
+            .flat_map(|voice| &voice.beats)
+            .flat_map(|beat| &beat.notes)
+            .map(|note| (note.string, note.fret, note.midi))
+            .collect::<Vec<_>>()
+    };
+    let expected: Vec<_> = frets(&original)
+        .into_iter()
+        .map(|(string, fret, midi)| (string, fret, midi.map(|midi| midi - 2)))
+        .collect();
+    assert_eq!(frets(&written), expected, "frets kept, pitch a tone lower");
+    let text = execute(
+        [
+            "transpose",
+            &song,
+            &scratch.path("text.gp"),
+            "-2",
+            "--retune",
+        ]
+        .iter()
+        .map(|arg| arg.to_string())
+        .collect(),
+    )
+    .expect("transpose");
+    assert_eq!(text.render(), "retuned track 1 by -2 semitones");
 }
 
 #[test]

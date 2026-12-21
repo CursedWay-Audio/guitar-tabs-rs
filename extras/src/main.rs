@@ -17,8 +17,12 @@ use guitar_tabs::format::midi;
 use guitar_tabs::format::midi_import::{self, Instrument, Options, Source, TrackSpec};
 use guitar_tabs::format::WriteFormat;
 use guitar_tabs::pitch::names::parse_note_name;
+use guitar_tabs::pitch::OffFretboard;
 use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
+
+mod export_midi;
+mod harmonize;
 
 type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -87,7 +91,9 @@ fn run(args: &[String]) -> CliResult<(String, Value)> {
         Some("midi") => midi_export(rest),
         Some("from-midi") => from_midi(rest),
         Some("tempo-map") => tempo_map(rest),
-        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|from-midi|tempo-map> ...".into()),
+        Some("export-midi") => export_midi::export_midi(rest),
+        Some("harmonize") => harmonize::harmonize(rest),
+        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|export-midi|harmonize|from-midi|tempo-map> ...".into()),
     }
 }
 
@@ -352,11 +358,48 @@ where
     output(command, &args[0], &args[1], &document)
 }
 
+/// `tabs transpose <input.gp> <output.gp> <semitones> [--retune]`: with
+/// `--retune`, a track whose frets cannot follow keeps them and moves its tuning.
 fn transpose(args: &[String]) -> CliResult<(String, Value)> {
-    transform("transpose", args, |document| {
-        pitch::transpose(document, args[2].parse()?).map_err(debug_error)?;
+    let retune = args.iter().any(|arg| arg == "--retune");
+    let args: Vec<String> = args
+        .iter()
+        .filter(|arg| *arg != "--retune")
+        .cloned()
+        .collect();
+    let off = if retune {
+        OffFretboard::Retune
+    } else {
+        OffFretboard::Strict
+    };
+    let mut retuned = Vec::new();
+    let (mut text, mut value) = transform("transpose", &args, |document| {
+        let semitones = args[2].parse()?;
+        retuned = pitch::transpose_with(document, semitones, off).map_err(|error| {
+            let hint = matches!(error, pitch::PitchError::Unplayable { .. }) && !retune;
+            let hint = if hint {
+                "; pass --retune to retune the track instead"
+            } else {
+                ""
+            };
+            format!("{}{hint}", debug_error(error))
+        })?;
         Ok(())
-    })
+    })?;
+    if retune {
+        let tracks: Vec<usize> = retuned.iter().map(|track| track + 1).collect();
+        if !tracks.is_empty() {
+            let list = tracks
+                .iter()
+                .map(usize::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let noun = if tracks.len() == 1 { "track" } else { "tracks" };
+            text = format!("retuned {noun} {list} by {} semitones", args[2]);
+        }
+        value["retuned"] = json!(tracks);
+    }
+    Ok((text, value))
 }
 
 fn retune(args: &[String]) -> CliResult<(String, Value)> {
@@ -449,8 +492,8 @@ const DEFAULT_BPM: f64 = 120.0;
 /// of reaper-mcp-rs `set_tempo_map`: one marker at the first bar and at every
 /// bar where the tempo or the time signature changes, placed in quarter notes
 /// from the start like the bars of `tabs midi`. `time_seconds` treats a gradual
-/// (`linear`) change as a step at its bar, as the MIDI export and
-/// `set_tempo_map` do.
+/// (`linear`) change as a step at its bar, as `set_tempo_map` does (the MIDI
+/// export writes it as a ramp).
 fn tempo_map(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() != 1 {
         return Err("usage: tabs tempo-map <file.gp>".into());

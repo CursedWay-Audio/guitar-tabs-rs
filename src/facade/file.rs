@@ -450,6 +450,30 @@ pub fn transpose(bytes: &[u8], semitones: i32) -> Result<Vec<u8>> {
     })
 }
 
+/// Transposes all pitched material in a file and decides with `off` what
+/// happens to a track whose written frets cannot follow; see
+/// [`crate::pitch::transpose_with`]. Returns the new file and the zero-based
+/// indexes of the tracks that were retuned.
+///
+/// # Errors
+///
+/// Returns any error from [`read`], [`Error::Malformed`] if the score is empty, a transposed
+/// note cannot be played (with [`crate::pitch::OffFretboard::Strict`]) or a retuned open string
+/// would leave 0..=127, or any error from [`write()`].
+pub fn transpose_with(
+    bytes: &[u8],
+    semitones: i32,
+    off: crate::pitch::OffFretboard,
+) -> Result<(Vec<u8>, Vec<usize>)> {
+    let mut retuned = Vec::new();
+    let output = transform(bytes, |document| {
+        retuned = crate::pitch::transpose_with(document, semitones, off)
+            .map_err(|error| Error::Malformed(format!("{error:?}")))?;
+        Ok(())
+    })?;
+    Ok((output, retuned))
+}
+
 /// File-workflow spelling of [`transpose`].
 ///
 /// # Errors

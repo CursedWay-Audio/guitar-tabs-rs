@@ -403,3 +403,18 @@ fn a_beat_without_a_pick_stroke_writes_no_beat_properties() {
     let payload = write(&crate::fixtures::power_chords());
     assert!(!payload.contains("PickStroke"));
 }
+
+#[test]
+fn a_tuning_set_after_reading_is_saved_even_when_notes_are_patched_in_place() {
+    use super::super::Gp;
+    use crate::format::{ReadFormat, WriteFormat};
+    let bytes = Gp::write(&crate::fixtures::power_chords()).unwrap();
+    let mut doc = Gp::read(&bytes).unwrap();
+    crate::pitch::retune_preserve_fingering(&mut doc, 0, "Drop A").unwrap();
+    let saved = Gp::read(&Gp::write(&doc).unwrap()).unwrap();
+    assert_eq!(saved.tracks[0].tuning, doc.tracks[0].tuning);
+    assert_eq!(
+        saved.bars[0].voices[0].beats[0].notes[0].midi,
+        doc.bars[0].voices[0].beats[0].notes[0].midi
+    );
+}
