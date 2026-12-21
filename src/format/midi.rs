@@ -102,6 +102,7 @@ fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
         notes: Vec::new(),
         dynamic: None,
         pick_stroke: None,
+        chord_diagram: None,
     };
     *id = id.saturating_add(1);
     Ok(beat)
@@ -151,7 +152,7 @@ pub fn write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Vec<u8>
     output.extend(1u16.to_be_bytes());
     output.extend((doc.tracks.len() as u16 + 1).to_be_bytes());
     output.extend(480u16.to_be_bytes());
-    let tempo = conductor_track(doc);
+    let tempo = tempo::conductor_track(doc);
     output.extend(b"MTrk");
     output.extend((tempo.len() as u32).to_be_bytes());
     output.extend(tempo);
@@ -390,46 +391,6 @@ pub fn write_with(doc: &Document, percussion: Option<&PercussionMap>) -> Vec<u8>
     output
 }
 
-/// Tempo and time-signature meta events for the whole playback.
-fn conductor_track(doc: &Document) -> Vec<u8> {
-    let starts = tempo::bar_starts(doc);
-    let mut events = Vec::new();
-    let (mut cursor, mut last_tempo, mut last_time, mut last_event) = (0u32, 0.0, (0, 0), 0u32);
-    for index in crate::inspect::playback_order(doc) {
-        let master = &doc.master_bars[index];
-        // A MIDI time signature has a power-of-two denominator; other signatures (3/3, 4/6) get no
-        // event, only their length in the cursor below.
-        if master.time != last_time && master.time.0 > 0 && master.time.1.is_power_of_two() {
-            events.extend(varint(cursor - last_event));
-            events.extend([
-                0xff,
-                0x58,
-                4,
-                master.time.0 as u8,
-                master.time.1.trailing_zeros() as u8,
-                24,
-                8,
-            ]);
-            (last_time, last_event) = (master.time, cursor);
-        }
-        for (offset, bpm) in tempo::bar_tempos(doc, &starts, index) {
-            if bpm != last_tempo {
-                let (at, micros) = (
-                    cursor + offset,
-                    (60_000_000.0 / bpm.max(1.0)).round() as u32,
-                );
-                events.extend(varint(at - last_event));
-                events.extend([0xff, 0x51, 3]);
-                events.extend(&micros.to_be_bytes()[1..]);
-                (last_tempo, last_event) = (bpm, at);
-            }
-        }
-        cursor += tempo::bar_ticks(master.time);
-    }
-    events.extend([0, 0xff, 0x2f, 0]);
-    events
-}
-
 fn read_u32(bytes: &[u8], at: &mut usize) -> Option<u32> {
     let v = bytes.get(*at..*at + 4)?.try_into().ok()?;
     *at += 4;
@@ -606,6 +567,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
                 notes: events.remove(&tick).unwrap_or_default(),
                 dynamic: None,
                 pick_stroke: None,
+                chord_diagram: None,
             });
             beat_id = beat_id.saturating_add(1);
             cursor = next_tick;

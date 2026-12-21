@@ -69,6 +69,46 @@ pub(super) fn bar_tempos(doc: &Document, starts: &[u32], bar: usize) -> Vec<(u32
         .collect()
 }
 
+/// Tempo and time-signature meta events for the whole playback.
+pub(super) fn conductor_track(doc: &Document) -> Vec<u8> {
+    let starts = bar_starts(doc);
+    let mut events = Vec::new();
+    let (mut cursor, mut last_tempo, mut last_time, mut last_event) = (0u32, 0.0, (0, 0), 0u32);
+    for index in crate::inspect::playback_order(doc) {
+        let master = &doc.master_bars[index];
+        // A MIDI time signature has a power-of-two denominator; other signatures (3/3, 4/6) get no
+        // event, only their length in the cursor below.
+        if master.time != last_time && master.time.0 > 0 && master.time.1.is_power_of_two() {
+            events.extend(super::varint(cursor - last_event));
+            events.extend([
+                0xff,
+                0x58,
+                4,
+                master.time.0 as u8,
+                master.time.1.trailing_zeros() as u8,
+                24,
+                8,
+            ]);
+            (last_time, last_event) = (master.time, cursor);
+        }
+        for (offset, bpm) in bar_tempos(doc, &starts, index) {
+            if bpm != last_tempo {
+                let (at, micros) = (
+                    cursor + offset,
+                    (60_000_000.0 / bpm.max(1.0)).round() as u32,
+                );
+                events.extend(super::varint(at - last_event));
+                events.extend([0xff, 0x51, 3]);
+                events.extend(&micros.to_be_bytes()[1..]);
+                (last_tempo, last_event) = (bpm, at);
+            }
+        }
+        cursor += bar_ticks(master.time);
+    }
+    events.extend([0, 0xff, 0x2f, 0]);
+    events
+}
+
 #[cfg(test)]
 #[path = "tempo_test.rs"]
 mod tests;

@@ -331,6 +331,7 @@ impl Part {
                 notes,
                 dynamic: None,
                 pick_stroke: None,
+                chord_diagram: None,
             });
         }
         Ok(())

@@ -120,3 +120,17 @@ fn an_unsorted_tempo_map_gives_the_same_ramp() {
         );
     }
 }
+
+#[test]
+fn the_conductor_track_states_each_meter_and_tempo_once() {
+    let doc = doc(&[(3, 4), (3, 4)], vec![change(0, 100.0, false)]);
+
+    assert_eq!(
+        conductor_track(&doc),
+        vec![
+            0, 0xff, 0x58, 4, 3, 2, 24, 8, // 3/4 at tick 0
+            0, 0xff, 0x51, 3, 0x09, 0x27, 0xc0, // 100 BPM: 600 000 microseconds a quarter
+            0, 0xff, 0x2f, 0, // end of track
+        ]
+    );
+}

@@ -38,6 +38,7 @@ fn add_empty_drum_track(doc: &mut Document) -> usize {
                         notes: Vec::new(),
                         dynamic: None,
                         pick_stroke: None,
+                        chord_diagram: None,
                     })
                     .collect(),
             }],

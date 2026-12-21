@@ -319,6 +319,7 @@ fn refill_voice(
             notes,
             dynamic,
             pick_stroke: None,
+            chord_diagram: None,
         });
         ids.0 = ids.0.saturating_add(1);
         at = at.plus(value_length(value));

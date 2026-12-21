@@ -118,6 +118,7 @@ pub fn new_beat(id: u32, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
         notes,
         dynamic: None,
         pick_stroke: None,
+        chord_diagram: None,
     }
 }
 /// Creates a note with the supplied pitch and string position.

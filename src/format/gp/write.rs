@@ -137,6 +137,7 @@ pub(crate) fn write(doc: &Document) -> String {
         .filter(|(id, _)| *id >= 0)
         .map(|(id, time)| (id as u32, time))
         .collect();
+    let diagrams = super::chords::per_track(doc, &track_of_bar);
     let mut beat_lyrics = std::collections::HashMap::new();
     for track in 0..doc.tracks.len() {
         for ((bar, voice, beat), verses) in doc.lyrics_by_beat(track) {
@@ -155,6 +156,7 @@ pub(crate) fn write(doc: &Document) -> String {
     for bar in &doc.bars {
         // A file may reference more bars per master bar than it has tracks.
         let track = track_of_bar.get(&bar.id).and_then(|t| doc.tracks.get(*t));
+        let track_diagrams = track_of_bar.get(&bar.id).and_then(|t| diagrams.get(*t));
         let percussion_track = track.filter(|t| t.is_percussion());
         let mut voice_ids = Vec::new();
         for (voice_index, voice) in bar.voices.iter().enumerate() {
@@ -358,8 +360,9 @@ pub(crate) fn write(doc: &Document) -> String {
                         format!("<Properties><Property name=\"PickStroke\"><Direction>{direction}</Direction></Property></Properties>")
                     })
                     .unwrap_or_default();
+                let chord = super::chords::beat_xml(beat, track_diagrams);
                 beats.push_str(&format!(
-                    "<Beat id=\"{bid}\">{dyn_}{grace}{tremolo}<Rhythm ref=\"{r}\"/>{nrefs}{properties}"
+                    "<Beat id=\"{bid}\">{dyn_}{chord}{grace}{tremolo}<Rhythm ref=\"{r}\"/>{nrefs}{properties}"
                 ));
                 if let Some(verses) = beat_lyrics.get(&(bar.id, voice_index, beat_index)) {
                     beats.push_str("<Lyrics>");
@@ -499,6 +502,7 @@ pub(crate) fn write(doc: &Document) -> String {
         super::instrument::track_xml(
             t, pitched_index, &cdata(&t.name), &generator_metadata,
             &track_lyrics_xml(doc.lyric_lines(index)),
+            &super::chords::items_xml(&diagrams[index]),
         )
     }).collect();
 
@@ -563,6 +567,10 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
     if !pick_strokes(&source_doc).eq(pick_strokes(doc)) {
         return None;
     }
+    // A beat's diagram lives in its staff's collection, outside the notes too.
+    if !chord_diagrams(&source_doc).eq(chord_diagrams(doc)) {
+        return None;
+    }
     let ids = source
         .match_indices("<Note id=\"")
         .filter_map(|(start, _)| {
@@ -614,6 +622,15 @@ fn pick_strokes(doc: &Document) -> impl Iterator<Item = Option<PickStroke>> + '_
         .flat_map(|bar| &bar.voices)
         .flat_map(|voice| &voice.beats)
         .map(|beat| beat.pick_stroke)
+}
+
+/// Every beat's chord diagram, in document order.
+fn chord_diagrams(doc: &Document) -> impl Iterator<Item = Option<&ChordDiagram>> + '_ {
+    doc.bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .map(|beat| beat.chord_diagram.as_ref())
 }
 
 #[cfg(test)]

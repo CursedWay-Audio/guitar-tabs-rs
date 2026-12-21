@@ -26,6 +26,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
                 notes: beat_notes,
                 dynamic: None,
                 pick_stroke: None,
+                chord_diagram: None,
             }
         })
         .collect();

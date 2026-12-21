@@ -153,6 +153,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             notes: vec![note.clone()],
             dynamic: None,
             pick_stroke: None,
+            chord_diagram: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
@@ -160,6 +161,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             notes: vec![note.clone()],
             dynamic: None,
             pick_stroke: None,
+            chord_diagram: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
@@ -167,6 +169,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             notes: vec![note.clone()],
             dynamic: None,
             pick_stroke: None,
+            chord_diagram: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
@@ -174,6 +177,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             notes: vec![note.clone()],
             dynamic: None,
             pick_stroke: None,
+            chord_diagram: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
@@ -181,6 +185,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             notes: vec![note.clone()],
             dynamic: None,
             pick_stroke: None,
+            chord_diagram: None,
         },
         guitar_tabs::model::Beat {
             id: 0,
@@ -188,6 +193,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             notes: vec![note],
             dynamic: None,
             pick_stroke: None,
+            chord_diagram: None,
         },
     ];
 

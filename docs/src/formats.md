@@ -158,10 +158,10 @@ adapters are feature-gated.
 | | |
 | --- | --- |
 | container | zip read and write, deterministic (fixed timestamp) |
-| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, beat pick strokes (`PickStroke` property, `Down` or `Up`), notes, techniques, track and beat lyrics |
+| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, beat pick strokes (`PickStroke` property, `Down` or `Up`), chord diagrams, notes, techniques, track and beat lyrics |
 | techniques | palm mute, dead, tapped, hammer-on/pull-off, let-ring, vibrato, slide (with flags), bend (with values), harmonics (with type and fret) |
 | write | the above, in the shapes the originating application emits; regenerated tracks follow [Guitar Pro compatibility](#guitar-pro-compatibility) |
-| **not yet** | stylesheets, extended properties, chord diagrams, automations, older container versions |
+| **not yet** | stylesheets, extended properties, automations, older container versions |
 
 Effects without a model equivalent are retained as `Technique::Unsupported` so an
 importer can report them. This includes trill, wide
@@ -173,6 +173,25 @@ an unchanged source file can retain its original GPIF through the in-place patch
 Unknown GP container entries and unmodelled GPIF content are retained where the
 adapter can patch the edited model in place; structural edits fall back to
 deterministic regeneration.
+
+### Chord diagrams
+
+A chord diagram is `Beat::chord_diagram`, a `model::ChordDiagram`: the chord's
+name, one fret per string (lowest string first, as `Note::string` counts them;
+`None` for a string not played), the finger on each string, the fret the grid
+starts at and how many frets it shows, and whether the name, the grid and the
+fingering are shown. A chord shown by name only has no frets. The diagram sits on
+the beat, so it moves with the beat through every edit.
+
+Guitar Pro keeps one table of diagrams per staff (`DiagramCollection`, with a
+`DiagramWorkingSet` beside it; Guitar Pro 6 keeps it on the track, sometimes as
+`ChordCollection`) and a beat names an entry by id in its `<Chord>`. The reader
+resolves the ids; the writer builds both tables back from the beats, one item per
+distinct diagram in the order the bars show them. Two things the model does not
+hold are kept only by the in-place patch path: an item no beat shows, and an
+item's chord analysis (key note, bass note, degrees). A diagram set or changed
+after reading makes the writer regenerate rather than patch. The legacy GP3 to
+GP5 readers still report chord diagrams as dropped.
 
 ## Guitar Pro compatibility
 
@@ -236,6 +255,14 @@ How the writer meets them:
   stroke set or changed after reading makes the writer regenerate rather than
   patch the source. This spelling has not yet been checked by opening a
   regenerated file in Guitar Pro.
+- **Chord diagrams.** The templates' empty `DiagramCollection` and
+  `DiagramWorkingSet` staff properties get one `<Item id=".." name="..">` per
+  diagram, with a `<Diagram stringCount fretCount baseFret barsStates>` holding
+  `<Fret string fret>` relative to the base fret, `<Fingering>` positions (the
+  ring finger spelled `Rank`) and the `ShowName`, `ShowDiagram` and
+  `ShowFingering` flags; a beat names its item in `<Chord>`, after `<Dynamic>`.
+  A track without diagrams is written exactly as before. This spelling has not
+  yet been checked by opening a regenerated file in Guitar Pro.
 - **Empty bars** get one voice of rests that fills the bar: a whole rest in 4/4,
   a half rest in 2/4, a dotted value when it fits, otherwise the fewest values.
 

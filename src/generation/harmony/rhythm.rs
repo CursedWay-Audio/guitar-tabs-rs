@@ -108,6 +108,7 @@ pub(super) fn clamp_source_beats(beats: &[Beat], bpm: f64) -> Vec<Beat> {
                 notes: accum.notes,
                 dynamic: accum.dynamic,
                 pick_stroke: None,
+                chord_diagram: None,
             });
         } else {
             let rhythms = decompose_fraction_to_rhythms(accum.dur);
@@ -123,6 +124,7 @@ pub(super) fn clamp_source_beats(beats: &[Beat], bpm: f64) -> Vec<Beat> {
                     notes,
                     dynamic,
                     pick_stroke: None,
+                    chord_diagram: None,
                 });
             }
         }

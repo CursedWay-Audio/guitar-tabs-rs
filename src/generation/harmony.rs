@@ -252,6 +252,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
                     notes,
                     dynamic: source_beat.dynamic.clone(),
                     pick_stroke: None,
+                    chord_diagram: None,
                 });
             }
             voices.push(Voice { id: 0, beats });

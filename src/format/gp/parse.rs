@@ -256,12 +256,14 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         ..Default::default()
     };
 
+    let mut diagrams = Vec::new();
     for (i, t) in root
         .child("Tracks")
         .into_iter()
         .flat_map(|t| t.children_named("Track"))
         .enumerate()
     {
+        diagrams.push(super::chords::collection(t));
         let color = t.child_text("Color").and_then(|c| {
             let v = ids(c);
             (v.len() >= 3).then(|| (v[0] as u8, v[1] as u8, v[2] as u8))
@@ -518,6 +520,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 .collect(),
             dynamic: b.child_text("Dynamic").map(str::to_string),
             pick_stroke,
+            chord_diagram: None,
         })
     };
     let build_voice = |id: i32| -> Option<Voice> {
@@ -582,6 +585,11 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             }
         }
     }
+    let chords: std::collections::HashMap<u32, String> = beat_ix
+        .iter()
+        .filter_map(|(&id, &index)| Some((id as u32, beat_els[index].child_text("Chord")?.into())))
+        .collect();
+    super::chords::attach(&mut doc, &diagrams, &chords);
     for (track_index, track) in doc.tracks.iter_mut().enumerate() {
         if !track.is_percussion() {
             continue;
