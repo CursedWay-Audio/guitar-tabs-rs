@@ -21,6 +21,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
                 })
                 .collect();
             Beat {
+                extended_properties: Vec::new(),
                 id: b_idx as u32 + 1,
                 rhythm: Rhythm::new(NoteValue::Quarter),
                 notes: beat_notes,
@@ -32,6 +33,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
         .collect();
 
     Bar {
+        extended_properties: Vec::new(),
         id: 1,
         clef: None,
         voices: vec![Voice { id: 1, beats }],

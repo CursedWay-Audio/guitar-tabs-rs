@@ -247,6 +247,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
                     note_count += notes.len();
                 }
                 beats.push(Beat {
+                    extended_properties: Vec::new(),
                     id: 0,
                     rhythm: source_beat.rhythm,
                     notes,
@@ -258,6 +259,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
             voices.push(Voice { id: 0, beats });
         }
         generated_bars.push(Some(Bar {
+            extended_properties: Vec::new(),
             id: 0,
             clef: source.clef.clone(),
             voices,

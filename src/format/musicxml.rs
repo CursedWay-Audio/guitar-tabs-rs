@@ -324,6 +324,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
                     }
                     "measure" => {
                         current_bar = Some(Bar {
+                            extended_properties: Vec::new(),
                             id: next_id,
                             clef: Some("G2".into()),
                             voices: vec![Voice {
@@ -466,6 +467,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
                                 }
                             }
                             let beat = Beat {
+                                extended_properties: Vec::new(),
                                 id: next_id,
                                 rhythm: rhythm_from_ticks(current_duration),
                                 notes: if note.rest {
@@ -535,6 +537,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         .collect();
     let master_bars = (0..count)
         .map(|i| MasterBar {
+            extended_properties: Vec::new(),
             index: i,
             time,
             section: None,
@@ -567,6 +570,8 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             .filter(|(_, lyrics)| !lyrics.beats.is_empty())
             .map(|(track, lyrics)| (track as u32, lyrics))
             .collect(),
+        automations: Vec::new(),
+        stylesheet: None,
         extra_staves: Default::default(),
         source: None,
     };

@@ -142,6 +142,7 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
             .iter()
             .enumerate()
             .map(|(index, (_, time))| MasterBar {
+                extended_properties: Vec::new(),
                 index,
                 time: *time,
                 section: None,
@@ -156,6 +157,8 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
         bars: Vec::new(),
         tempo_map: layout.tempo_map(&smf),
         key: None,
+        automations: Vec::new(),
+        stylesheet: None,
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,

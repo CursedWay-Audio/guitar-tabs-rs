@@ -253,6 +253,9 @@ impl ReadFormat for Gpx {
         let xml = String::from_utf8(extract(image, SCORE)?).map_err(|e| Error::format("gpx", e))?;
         let mut doc = parse_payload_with_limits(&xml, DEFAULT_XML_LIMITS)?;
         fill_pitches(&mut doc);
+        if let Ok(data) = extract(image, b"BinaryStylesheet") {
+            doc = doc.with_stylesheet(super::gp::decode_stylesheet(&data));
+        }
         Ok(doc)
     }
 }

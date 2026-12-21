@@ -384,6 +384,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             }),
             alternate_ending: alternate_endings_of(m),
             direction: m.child_text("Direction").map(str::to_string),
+            extended_properties: super::xproperties::read(m),
         });
     }
 
@@ -429,7 +430,10 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         .child("MasterBars")
         .and_then(|m| m.children_named("MasterBar").next())
         .and_then(super::key::read);
-    doc.tempo_map = super::tempo::read(&root, doc.master_bars.len())?;
+    let (mut automations, _) = super::automations::read(&root)?;
+    crate::model::automation::sort(&mut automations, &doc);
+    doc.tempo_map = crate::model::tempo_map_of(&automations, doc.master_bars.len());
+    doc.automations = automations;
 
     let beat_els: Vec<&Element> = root
         .child("Beats")
@@ -521,6 +525,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             dynamic: b.child_text("Dynamic").map(str::to_string),
             pick_stroke,
             chord_diagram: None,
+            extended_properties: super::xproperties::read(b),
         })
     };
     let build_voice = |id: i32| -> Option<Voice> {
@@ -553,6 +558,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
                 .filter(|v| *v >= 0)
                 .filter_map(build_voice)
                 .collect(),
+            extended_properties: super::xproperties::read(b),
         });
     }
     let beat_lyrics: std::collections::HashMap<_, _> = beat_ix

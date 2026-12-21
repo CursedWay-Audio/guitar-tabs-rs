@@ -162,10 +162,10 @@ adapters are feature-gated.
 | | |
 | --- | --- |
 | container | zip read and write, deterministic (fixed timestamp) |
-| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, beat pick strokes (`PickStroke` property, `Down` or `Up`), chord diagrams, notes, techniques, track and beat lyrics |
+| read | tracks, tunings, colours, master bars, sections, time signatures, clefs, bars, voices, beats, rhythms, beat pick strokes (`PickStroke` property, `Down` or `Up`), chord diagrams, notes, techniques, track and beat lyrics, automations, stylesheet, extended properties |
 | techniques | palm mute, dead, tapped, hammer-on/pull-off, let-ring, vibrato, slide (with flags), bend (with values), harmonics (with type and fret) |
 | write | the above, in the shapes the originating application emits; regenerated tracks follow [Guitar Pro compatibility](#guitar-pro-compatibility) |
-| **not yet** | stylesheets, extended properties, automations, older container versions |
+| **not yet** | extended properties outside master bars, bars and beats, older container versions |
 
 Effects without a model equivalent are retained as `Technique::Unsupported` so an
 importer can report them. This includes trill, wide
@@ -197,9 +197,20 @@ item's chord analysis (key note, bass note, degrees). A diagram set or changed
 after reading makes the writer regenerate rather than patch. The legacy GP3 to
 GP5 readers still report chord diagrams as dropped.
 
+### Automations, stylesheet and extended properties
+
+`Document::automations` lists tempo, volume, pan, sound and other automations at
+exact positions; `Document::tempo_map` is derived from the tempo ones, and an
+edited map wins over them. `Document::stylesheet` holds the settings of the
+`Content/BinaryStylesheet` entry by key. `MasterBar`, `Bar` and `Beat` have
+`extended_properties`: Guitar Pro's `<XProperties>` as numeric ids and typed
+values, not interpreted. These spellings have been tested on synthetic files
+only, not against a file from Guitar Pro.
+
 `format::gp::Gp::read_with_report` reports what a `.gp` file holds that the model
-does not: `automations` (every one except tempo changes and the bar-zero sound
-choice) and `stylesheets` (container entries).
+does not: `automations` and `stylesheets` it cannot decode, and `extended
+properties` elsewhere or with another value type. The in-place patch path keeps
+them; regeneration does not.
 
 ## Guitar Pro compatibility
 

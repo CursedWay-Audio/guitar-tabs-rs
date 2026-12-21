@@ -456,11 +456,13 @@ pub fn write_riff(spec: &RiffSpec) -> Result<Document, RiffSpecError> {
         }
         let bar_id = u32::try_from(bar_index).unwrap_or(u32::MAX);
         bars.push(Bar {
+            extended_properties: Vec::new(),
             id: bar_id,
             clef: Some("G2".into()),
             voices: vec![Voice { id: bar_id, beats }],
         });
         master_bars.push(MasterBar {
+            extended_properties: Vec::new(),
             index: bar_index,
             time: (4, 4),
             section: None,

@@ -2,13 +2,14 @@ use super::*;
 
 use crate::format::gp::Gp;
 use crate::format::{ReadFormat, WriteFormat};
+use crate::model::{Document, TempoChange};
 
 /// A payload for the five-bar tempo fixture whose tempo automations are
 /// replaced by `automations`, spelled exactly as given.
 fn payload_with(automations: &str) -> String {
     let document = crate::fixtures::tempo_changes();
     let payload = super::super::write::write(&document);
-    let written = automations_xml(&document.tempo_map);
+    let written = master_xml(&document.automations());
     payload.replace(&written, automations)
 }
 
@@ -129,7 +130,10 @@ fn patch_replaces_tempo_and_keeps_other_automations() {
         bpm: 77.0,
         linear: false,
     }];
-    let patched = patch(&payload, &map).expect("payload has a master track");
+    let source = super::super::parse::parse(&payload).expect("parses");
+    let mut edited = source.clone();
+    edited.tempo_map = map.to_vec();
+    let patched = patch(&payload, &source, &edited).expect("payload has a master track");
     assert!(patched.contains(other), "non-tempo automation survives");
     assert_eq!(patched.matches("<Type>Tempo</Type>").count(), 1);
     assert_eq!(tempo_map(&patched).expect("parses"), vec![(1, 77.0)]);
@@ -152,7 +156,11 @@ fn first_change_late_in_bar_zero_still_opens_the_score() {
 
 #[test]
 fn patch_without_master_track_defers_to_a_full_write() {
-    assert_eq!(patch("<GPIF><Tracks/></GPIF>", &[]), None);
+    let edited = crate::fixtures::tempo_changes();
+    assert_eq!(
+        patch("<GPIF><Tracks/></GPIF>", &Document::default(), &edited),
+        None
+    );
 }
 
 fn loaded(payload: &str) -> Document {
@@ -160,8 +168,6 @@ fn loaded(payload: &str) -> Document {
         super::super::container::write_payload_with_entries(payload, &[]).expect("container");
     Gp::read(&bytes).expect("reads")
 }
-
-use crate::model::Document;
 
 #[test]
 fn edited_tempo_of_a_loaded_file_is_saved() {

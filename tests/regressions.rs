@@ -89,6 +89,7 @@ fn swung_and_unsupported_feel_are_distinguishable() {
     let bar = &mut doc.bars[0];
     bar.voices[0].beats = (0..8)
         .map(|i| Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: if i % 2 == 0 {
                 Rhythm {
@@ -109,6 +110,7 @@ fn swung_and_unsupported_feel_are_distinguishable() {
     doc.master_bars[0].time = (7, 8);
     doc.bars[0].voices[0].beats = (0..7)
         .map(|i| Beat {
+            extended_properties: Vec::new(),
             id: i,
             rhythm: Rhythm {
                 value: guitar_tabs::model::NoteValue::Eighth,

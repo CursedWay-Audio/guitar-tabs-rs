@@ -453,6 +453,7 @@ fn finger_bars(
                 Vec::new()
             };
             beats.push(Beat {
+                extended_properties: Vec::new(),
                 id: 0,
                 rhythm: event.rhythm,
                 notes,
@@ -464,6 +465,7 @@ fn finger_bars(
         generated.push((
             req.start_bar + offset,
             Bar {
+                extended_properties: Vec::new(),
                 id: 0,
                 clef: Some("G2".into()),
                 voices: vec![Voice { id: 0, beats }],

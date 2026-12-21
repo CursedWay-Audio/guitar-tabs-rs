@@ -24,8 +24,8 @@ Each item links its issue; the issue holds the details and the discussion.
 
 - [ ] Lyrics (#43).
 - [x] Chord diagrams (#44).
-- [ ] Automations: tempo, volume, pan (#45).
-- [ ] Stylesheets and extended properties (#46).
+- [x] Automations: tempo, volume, pan (#45).
+- [x] Stylesheets and extended properties (#46).
 - [x] A diff API for two versions of a score (#47).
 
 ## 0.4 — generation quality from real use

@@ -57,6 +57,7 @@ pub(super) fn build_bass_bar(
                 techniques.push(crate::model::Technique::TieOrigin);
             }
             beats.push(Beat {
+                extended_properties: Vec::new(),
                 id: 0,
                 rhythm,
                 notes: vec![Note {
@@ -80,6 +81,7 @@ pub(super) fn build_bass_bar(
         append_rest_beats(&mut beats, steps - cursor);
     }
     Ok(Bar {
+        extended_properties: Vec::new(),
         id: 0,
         clef: Some("F4".into()),
         voices: vec![Voice { id: 0, beats }],
@@ -88,6 +90,7 @@ pub(super) fn build_bass_bar(
 
 fn append_rest_beats(beats: &mut Vec<Beat>, steps: u32) {
     beats.extend(rhythm_chunks(steps).into_iter().map(|rhythm| Beat {
+        extended_properties: Vec::new(),
         id: 0,
         rhythm,
         notes: Vec::new(),
@@ -134,6 +137,7 @@ fn rhythm_chunks(mut steps: u32) -> Vec<Rhythm> {
 
 fn build_bar(notes: Vec<Vec<Note>>) -> Bar {
     Bar {
+        extended_properties: Vec::new(),
         id: 0,
         clef: Some("Neutral".into()),
         voices: vec![Voice {
@@ -141,6 +145,7 @@ fn build_bar(notes: Vec<Vec<Note>>) -> Bar {
             beats: notes
                 .into_iter()
                 .map(|notes| Beat {
+                    extended_properties: Vec::new(),
                     id: 0,
                     rhythm: Rhythm::new(NoteValue::Sixteenth),
                     notes,

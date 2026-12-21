@@ -96,6 +96,7 @@ fn hit(ids: &mut Ids, midi: i32) -> Note {
 
 fn beat(ids: &mut Ids, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
     Beat {
+        extended_properties: Vec::new(),
         id: ids.beat(),
         rhythm,
         notes,
@@ -107,6 +108,7 @@ fn beat(ids: &mut Ids, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
 
 fn bar(ids: &mut Ids, clef: &str, beats: Vec<Beat>) -> Bar {
     Bar {
+        extended_properties: Vec::new(),
         id: ids.bar(),
         clef: Some(clef.to_string()),
         voices: vec![Voice {
@@ -130,6 +132,7 @@ fn assemble(
     };
     let master_bars = (0..per.max(bars.len().min(meters.len().max(1))))
         .map(|i| MasterBar {
+            extended_properties: Vec::new(),
             index: i,
             time: *meters.get(i).unwrap_or(meters.first().unwrap_or(&(4, 4))),
             section: sections
@@ -156,6 +159,8 @@ fn assemble(
         bars,
         tempo_map: vec![],
         key: None,
+        automations: Vec::new(),
+        stylesheet: None,
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,

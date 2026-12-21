@@ -36,6 +36,7 @@ impl SynthBackend for MockSynth {
 fn one_bar_document() -> Document {
     let beats = (0..4)
         .map(|index| Beat {
+            extended_properties: Vec::new(),
             id: index,
             rhythm: Rhythm::new(NoteValue::Quarter),
             notes: if index == 0 {
@@ -74,6 +75,7 @@ fn one_bar_document() -> Document {
             capo: 0,
         }],
         master_bars: vec![MasterBar {
+            extended_properties: Vec::new(),
             index: 0,
             time: (4, 4),
             section: None,
@@ -85,6 +87,7 @@ fn one_bar_document() -> Document {
             direction: None,
         }],
         bars: vec![Bar {
+            extended_properties: Vec::new(),
             id: 1,
             clef: Some("G2".into()),
             voices: vec![Voice { id: 1, beats }],
@@ -95,6 +98,8 @@ fn one_bar_document() -> Document {
             linear: false,
         }],
         key: None,
+        automations: Vec::new(),
+        stylesheet: None,
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,
@@ -356,6 +361,7 @@ fn grace_at_next_bar_start_steals_from_previous_bar_note() {
         .push(Technique::Grace { on_beat: false });
     document.bars.push(second_bar);
     document.master_bars.push(MasterBar {
+        extended_properties: Vec::new(),
         index: 1,
         time: (4, 4),
         section: None,
@@ -396,6 +402,7 @@ fn on_beat_grace_at_bar_end_delays_next_bars_first_note() {
     second_bar.voices[0].beats[0].notes[0].midi = Some(62);
     document.bars.push(second_bar);
     document.master_bars.push(MasterBar {
+        extended_properties: Vec::new(),
         index: 1,
         time: (4, 4),
         section: None,
@@ -496,6 +503,7 @@ fn compiler_expands_repeats_and_applies_tempo_changes() {
 
     let mut changed_tempo = one_bar_document();
     changed_tempo.master_bars.push(MasterBar {
+        extended_properties: Vec::new(),
         index: 1,
         time: (4, 4),
         section: None,

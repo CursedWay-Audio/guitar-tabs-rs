@@ -27,12 +27,14 @@ fn add_empty_drum_track(doc: &mut Document) -> usize {
         let id = first_id + u32::try_from(bar_index).unwrap();
         master.bar_ids[track_index] = i32::try_from(id).unwrap();
         doc.bars.push(crate::model::Bar {
+            extended_properties: Vec::new(),
             id,
             clef: Some("Neutral".into()),
             voices: vec![Voice {
                 id,
                 beats: (0..16)
                     .map(|beat_id| Beat {
+                        extended_properties: Vec::new(),
                         id: beat_id,
                         rhythm: Rhythm::new(NoteValue::Sixteenth),
                         notes: Vec::new(),

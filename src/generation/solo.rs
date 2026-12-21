@@ -217,6 +217,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
                     })
                 };
                 beats.push(Beat {
+                    extended_properties: Vec::new(),
                     id: 0,
                     rhythm: *rhythm,
                     notes: note.into_iter().collect(),
@@ -229,6 +230,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
             generated_bars.push((
                 plan.bar_index,
                 Bar {
+                    extended_properties: Vec::new(),
                     id: 0,
                     clef: Some("G2".into()),
                     voices: vec![Voice { id: 0, beats }],
