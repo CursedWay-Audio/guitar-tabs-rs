@@ -105,6 +105,35 @@ fn reader_still_reads_a_note_within_the_bar_limit() {
 }
 
 #[test]
+fn reader_reports_skipped_lyric_and_tempo_events() {
+    let mut track = vec![
+        0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, // SetTempo
+        0, 0xff, 0x05, 4, b't', b'e', b'x', b't', // Lyric
+        0, 0x90, 60, 100, 0x81, 0x70, 0x80, 60, 0, 0, 0xff, 0x2f, 0,
+    ];
+    let mut bytes = b"MThd\0\0\0\x06\0\x01\0\x01\x01\xe0MTrk".to_vec();
+    bytes.extend((track.len() as u32).to_be_bytes());
+    bytes.append(&mut track);
+
+    let (document, dropped) = read_with_report(&bytes).expect("MIDI reads");
+
+    assert_eq!(document.note_count(), 1);
+    assert_eq!(
+        dropped,
+        [
+            crate::format::Dropped {
+                what: "lyrics",
+                count: 1,
+            },
+            crate::format::Dropped {
+                what: "tempo events",
+                count: 1,
+            },
+        ]
+    );
+}
+
+#[test]
 fn writer_emits_tempo_map_time_signatures_and_track_metadata() {
     let mut source = crate::fixtures::drum_patterns();
     source.tempo_map = vec![

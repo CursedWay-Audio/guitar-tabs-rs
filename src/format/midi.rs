@@ -11,6 +11,7 @@
 //! destination extends the sounding note instead of striking it again.
 
 use crate::error::{Error, Result};
+use crate::format::Dropped;
 use crate::format::{ReadFormat, WriteFormat};
 use crate::model::{
     Bar, Beat, Document, MasterBar, Note, NoteValue, Rhythm, Technique, Track, Voice,
@@ -460,6 +461,15 @@ const MAX_BARS: usize = 10_000;
 /// resulting bar count or positions overflow. Returns [`crate::Error::LimitExceeded`] if the
 /// last note falls in a bar beyond the 10 000th.
 pub fn read(bytes: &[u8]) -> Result<Document> {
+    read_with_report(bytes).map(|(document, _)| document)
+}
+
+/// Reads a MIDI file and reports lyric and tempo meta events that the document cannot keep.
+///
+/// # Errors
+///
+/// Returns the errors of [`read`].
+pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
     if !bytes.starts_with(b"MThd") {
         return Err(Error::Malformed("missing MIDI header".into()));
     }
@@ -482,6 +492,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
     let mut notes = Vec::new();
     let mut id = 0;
     let mut max_tick = 0;
+    let (mut lyrics, mut tempos) = (0, 0);
     for _ in 0..tracks {
         if bytes.get(at..at + 4) != Some(b"MTrk") {
             break;
@@ -511,7 +522,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                 status = running;
             }
             if status == 0xff {
-                let _kind = *bytes
+                let kind = *bytes
                     .get(at)
                     .ok_or_else(|| Error::Malformed("truncated MIDI meta".into()))?;
                 at += 1;
@@ -519,6 +530,11 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
                     .ok_or_else(|| Error::Malformed("invalid MIDI meta".into()))?
                     as usize;
                 at = at.saturating_add(n);
+                match kind {
+                    0x05 => lyrics += 1,
+                    0x51 => tempos += 1,
+                    _ => {}
+                }
             } else if status & 0xf0 == 0x90 || status & 0xf0 == 0x80 {
                 let pitch = *bytes
                     .get(at)
@@ -611,7 +627,7 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             }],
         });
     }
-    Ok(Document {
+    let document = Document {
         title: "MIDI import".into(),
         artist: String::new(),
         tracks: vec![Track {
@@ -648,7 +664,13 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,
-    })
+    };
+    let dropped = [("lyrics", lyrics), ("tempo events", tempos)]
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(what, count)| Dropped { what, count })
+        .collect();
+    Ok((document, dropped))
 }
 
 #[cfg(test)]

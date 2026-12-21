@@ -66,7 +66,8 @@ velocity follows the written dynamic and the accent, ghost, dead and palm-mute
 techniques; a tie destination extends the sounding note; all voices of a bar
 sound. Lyric syllables are UTF-8 lyric meta events (`FF 05`) at the beat onset
 on their own track, including during repeats. The reader skips lyric and tempo
-events and leaves `tempo_map` empty.
+events and leaves `tempo_map` empty. `format::midi::read_with_report` returns
+counts for the skipped lyric and tempo events alongside the document.
 
 `tabs tempo-map song.gp --json` lists the same tempo and time-signature changes,
 in the same playback order, as markers in quarter notes and seconds that
