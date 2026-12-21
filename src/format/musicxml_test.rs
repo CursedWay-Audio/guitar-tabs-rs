@@ -147,3 +147,31 @@ fn grace_time_steal_skips_missing_bars_when_searching_across_barline() {
 
     assert!(write(&doc).contains("<grace steal-time-following=\"12.50\"/>"));
 }
+
+#[test]
+fn grace_time_steal_skips_rests_and_pitchless_beats() {
+    let mut doc = crate::fixtures::power_chords();
+    let beats = &mut doc.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    beats[2].rhythm = crate::model::Rhythm::new(crate::model::NoteValue::SixtyFourth);
+    for note in &mut beats[2].notes {
+        note.midi = None;
+    }
+    beats[3].rhythm = crate::model::Rhythm::new(crate::model::NoteValue::Quarter);
+
+    assert!(write(&doc).contains("<grace steal-time-following=\"12.50\"/>"));
+}
+
+#[test]
+fn grace_time_steal_is_capped_by_a_tiny_playable_neighbor() {
+    let mut doc = crate::fixtures::power_chords();
+    let beats = &mut doc.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    beats[2].rhythm = crate::model::Rhythm::new(crate::model::NoteValue::SixtyFourth);
+
+    assert!(write(&doc).contains("<grace steal-time-following=\"100.00\"/>"));
+}

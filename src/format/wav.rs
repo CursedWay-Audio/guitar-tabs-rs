@@ -177,6 +177,8 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                         note.techniques
                             .contains(&Technique::Grace { on_beat: true })
                     });
+                    let playable_main = !grace && has_exportable_note(document, track_index, beat);
+                    let applied_grace = if playable_main { timing.on_beat } else { 0.0 };
                     if let Some(dynamic) = beat.dynamic.as_deref() {
                         voice_velocities[velocity_slot] = dynamic_velocity(dynamic)?;
                     }
@@ -251,15 +253,15 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                         }
                     } else if grace {
                         onset_whole_notes
-                    } else if timing.on_beat > 0.0 {
-                        onset_whole_notes + timing.on_beat
+                    } else if applied_grace > 0.0 {
+                        onset_whole_notes + applied_grace
                     } else {
                         onset_whole_notes
                     };
                     let duration = if grace {
                         1.0 / 32.0
                     } else {
-                        (beat_duration - timing.on_beat).max(0.0)
+                        (beat_duration - applied_grace).max(0.0)
                     };
                     if grace && !grace_on_beat {
                         let expected_end = baseline_sample.saturating_sub(prior_grace_frames);
@@ -382,7 +384,9 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                         timing.on_beat += 1.0 / 32.0;
                     } else if !grace {
                         onset_whole_notes += beat_duration;
-                        timing.on_beat = 0.0;
+                        if playable_main {
+                            timing.on_beat = 0.0;
+                        }
                         timing.before_grace_events.clear();
                         timing.before_step =
                             seconds_to_samples(whole_notes_to_seconds(1.0 / 32.0, tempo))?;

@@ -270,6 +270,21 @@ fn on_beat_grace_does_not_borrow_from_pitchless_following_beats() {
 }
 
 #[test]
+fn on_beat_grace_shifts_the_next_sounding_note_past_a_rest() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[2].notes.clear();
+    beats[3].notes[0].midi = Some(62);
+
+    let events = written_note_events(&write(&source));
+    assert!(events.contains(&(1020, true, 62)));
+}
+
+#[test]
 fn tiny_previous_note_keeps_note_off_after_note_on_when_stolen_from() {
     let mut source = crate::fixtures::power_chords();
     let beats = &mut source.bars[0].voices[0].beats;

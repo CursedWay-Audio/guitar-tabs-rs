@@ -31,6 +31,12 @@ fn pitch(note: &Note) -> Option<(String, i32, i32)> {
     ))
 }
 
+fn has_playable_note(beat: &Beat) -> bool {
+    beat.notes
+        .iter()
+        .any(|note| note.midi.is_some_and(|midi| (0..=127).contains(&midi)))
+}
+
 fn adjacent_rhythm(
     doc: &Document,
     bar_index: usize,
@@ -53,7 +59,7 @@ fn adjacent_rhythm(
                 .beats
                 .iter()
                 .skip(beat_index + 1)
-                .find(|beat| !crate::inspect::is_grace_beat(beat))
+                .find(|beat| !crate::inspect::is_grace_beat(beat) && has_playable_note(beat))
         }) {
             return Some(beat.rhythm);
         }
@@ -62,7 +68,7 @@ fn adjacent_rhythm(
                 voice
                     .beats
                     .iter()
-                    .find(|beat| !crate::inspect::is_grace_beat(beat))
+                    .find(|beat| !crate::inspect::is_grace_beat(beat) && has_playable_note(beat))
             }) {
                 return Some(beat.rhythm);
             }
@@ -74,18 +80,18 @@ fn adjacent_rhythm(
                 .iter()
                 .take(beat_index)
                 .rev()
-                .find(|beat| !crate::inspect::is_grace_beat(beat))
+                .find(|beat| !crate::inspect::is_grace_beat(beat) && has_playable_note(beat))
         }) {
             return Some(beat.rhythm);
         }
         for index in (0..bar_index).rev() {
-            if let Some(beat) = voice_at(index).and_then(|voice| {
-                voice
-                    .beats
-                    .iter()
-                    .rev()
-                    .find(|beat| !crate::inspect::is_grace_beat(beat))
-            }) {
+            if let Some(beat) =
+                voice_at(index).and_then(|voice| {
+                    voice.beats.iter().rev().find(|beat| {
+                        !crate::inspect::is_grace_beat(beat) && has_playable_note(beat)
+                    })
+                })
+            {
                 return Some(beat.rhythm);
             }
         }
@@ -135,7 +141,7 @@ pub fn write(doc: &Document) -> String {
                             )
                             .map(|adjacent| {
                                 let (n, d) = adjacent.as_fraction();
-                                let percentage = 100.0 * d as f64 / (32.0 * n as f64);
+                                let percentage = (100.0 * d as f64 / (32.0 * n as f64)).min(100.0);
                                 let direction = if grace_on_beat {
                                     "steal-time-following"
                                 } else {

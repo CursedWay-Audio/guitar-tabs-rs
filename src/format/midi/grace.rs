@@ -12,6 +12,10 @@ fn has_main_note(track: &Track, beat: &Beat) -> bool {
     !crate::inspect::is_grace_beat(beat) && beat.notes.iter().any(|note| exportable(track, note))
 }
 
+pub(super) fn has_exportable_note(track: &Track, beat: &Beat) -> bool {
+    beat.notes.iter().any(|note| exportable(track, note))
+}
+
 pub(super) fn trailing_grace(voice: &Voice, beat_index: usize) -> bool {
     voice.beats[beat_index + 1..]
         .iter()

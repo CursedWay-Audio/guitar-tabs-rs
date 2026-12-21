@@ -159,6 +159,8 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             note.techniques
                                 .contains(&Technique::Grace { on_beat: true })
                         });
+                        let playable_main = !grace && grace::has_exportable_note(track, beat);
+                        let applied_grace = if playable_main { on_beat_grace } else { 0 };
                         let grace_length = 60;
                         let following_main = grace::following_note(
                             doc,
@@ -207,7 +209,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 cursor.saturating_sub(steal_ticks)
                             }
                         } else {
-                            cursor + on_beat_grace
+                            cursor + applied_grace
                         };
                         if grace && !grace_on_beat {
                             let eligible_offs = before_beat_note_offs
@@ -247,7 +249,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                         } else if grace {
                             grace_length
                         } else {
-                            ticks(beat.rhythm).saturating_sub(on_beat_grace)
+                            ticks(beat.rhythm).saturating_sub(applied_grace)
                         };
                         let base_velocity = bar_dynamics
                             .iter()
@@ -302,7 +304,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             on_beat_grace += grace_length;
                         } else if !grace {
                             cursor += ticks(beat.rhythm);
-                            on_beat_grace = 0;
+                            on_beat_grace = if playable_main { 0 } else { on_beat_grace };
                             before_beat_graces.remove(&voice_index);
                             before_beat_note_offs.remove(&voice_index);
                         }
