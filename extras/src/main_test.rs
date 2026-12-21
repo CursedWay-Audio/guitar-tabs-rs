@@ -18,17 +18,17 @@ fn one_based_number_parser_reports_missing_values() {
 use guitar_tabs::fixtures;
 use serde_json::Value;
 
-struct Scratch(std::path::PathBuf);
+pub(crate) struct Scratch(std::path::PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("tabs-json-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("scratch dir");
         Self(dir)
     }
 
-    fn score(&self, name: &str, document: &guitar_tabs::Document) -> String {
+    pub(crate) fn score(&self, name: &str, document: &guitar_tabs::Document) -> String {
         let path = self.0.join(name);
         fs::write(
             &path,
@@ -38,7 +38,7 @@ impl Scratch {
         path.to_string_lossy().into_owned()
     }
 
-    fn path(&self, name: &str) -> String {
+    pub(crate) fn path(&self, name: &str) -> String {
         self.0.join(name).to_string_lossy().into_owned()
     }
 }
@@ -49,7 +49,7 @@ impl Drop for Scratch {
     }
 }
 
-fn json(args: &[&str]) -> Value {
+pub(crate) fn json(args: &[&str]) -> Value {
     let mut args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
     args.push("--json".into());
     let report = execute(args).expect("command succeeds");

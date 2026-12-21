@@ -51,9 +51,10 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
 | techniques over a selection | `selection::set_technique`, `selection::clear_technique` | — |
 | compare two versions | `diff::diff(&left, &right)` → `ScoreDiff` | `tabs diff a.gp b.gp` |
 | export MIDI | `format::midi` (feature `midi`) | `tabs midi in.gp out.mid` |
+| MIDI for a DAW: the score and one file per track, pitch shifted | `facade::export_midi`, `edits::remove_track` | `tabs export-midi in.gp out_dir --transpose -2 --json` |
 | tab a MIDI transcription | `format::midi_import::import` (feature `midi`) | `tabs from-midi in.mid out.gp --track …` |
 | tempo map for a DAW (reaper-mcp-rs `set_tempo_map`) | `Document::tempo_map`, `inspect::playback_order` | `tabs tempo-map song.gp --json` |
-| add drums / bass / harmony | `facade::generation::{generate_drums, generate_bass, generate_harmony}` | — |
+| add drums / bass / harmony | `facade::generation::{generate_drums, generate_bass, generate_harmony}` | `tabs harmonize in.gp out.gp 1 --steps 2` (harmony only) |
 | write a riff from a spec | `facade::generation::write_riff` | — |
 | arrange motifs into a song | `facade::generation::arrange` | — |
 | assess a result | `facade::generation::assess_document`, `calibrate_document` | — |

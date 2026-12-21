@@ -76,7 +76,7 @@ cargo build --lib --release --target wasm32-unknown-unknown --features midi,musi
 ## The `tabs` command-line tool
 
 The repository also ships `tabs`, a small CLI for everyday score chores
-(`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`, `from-midi`, `tempo-map`):
+(`info`, `tab`, `diff`, `transpose`, `retune`, `slice`, `append`, `section`, `silence`, `drop-track`, `midi`, `export-midi`, `harmonize`, `from-midi`, `tempo-map`):
 
 ```sh
 cargo install --git https://github.com/CursedWay-Audio/guitar-tabs-rs tabs
