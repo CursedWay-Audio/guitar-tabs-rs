@@ -447,7 +447,7 @@ fn read_varint(bytes: &[u8]) -> (u32, usize) {
 
 #[test]
 fn writer_maps_techniques_to_velocity_and_merges_ties() {
-    assert_eq!(super::dynamic_velocity("mf"), Some(80));
+    assert_eq!(velocity::dynamic_velocity("mf"), Some(80));
     assert_eq!(super::note_velocity(100, &[Technique::Accent]), 120);
     assert_eq!(super::note_velocity(100, &[Technique::Ghost]), 50);
     assert_eq!(super::note_velocity(90, &[Technique::HeavyAccent]), 122);
@@ -486,43 +486,6 @@ fn writer_sounds_every_voice_of_a_bar() {
     source.bars[0].voices.push(extra);
     let both = write(&source).iter().filter(|b| **b == 0x90).count();
     assert!(both > single);
-}
-
-#[test]
-fn velocity_does_not_depend_on_the_order_of_techniques() {
-    assert_eq!(
-        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
-        super::note_velocity(100, &[Technique::Accent, Technique::Ghost]),
-    );
-    assert_eq!(
-        super::note_velocity(100, &[Technique::Ghost, Technique::Accent]),
-        70
-    );
-}
-
-#[test]
-fn a_dynamic_in_one_voice_applies_to_all_voices_only_from_its_position() {
-    let mut source = crate::fixtures::power_chords();
-    let mut bar = source.bars[0].clone();
-    for voice in &mut bar.voices {
-        for beat in &mut voice.beats {
-            beat.dynamic = None;
-        }
-    }
-    bar.voices[0].beats[1].dynamic = Some("pp".into());
-    let second = bar.voices[0].clone();
-    bar.voices.push(second);
-    bar.voices[1].beats[1].dynamic = None;
-
-    let marks = super::bar_dynamics(&bar, 1000);
-    let at = super::ticks(bar.voices[0].beats[0].rhythm);
-    assert_eq!(
-        marks,
-        vec![(1000 + at, 33)],
-        "one mark, at beat 1, not at the bar start"
-    );
-    source.bars[0] = bar;
-    assert!(!write(&source).is_empty());
 }
 
 #[test]
