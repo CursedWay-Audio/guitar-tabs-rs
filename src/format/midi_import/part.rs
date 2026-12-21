@@ -153,6 +153,7 @@ impl Part {
             .map(|beats| {
                 let id = Ids::next(&mut ids.bar);
                 Bar {
+                    extended_properties: Vec::new(),
                     id,
                     clef: Some(clef.into()),
                     voices: vec![Voice { id, beats }],
@@ -326,6 +327,7 @@ impl Part {
                 })
                 .collect();
             beats[bar].push(Beat {
+                extended_properties: Vec::new(),
                 id: Ids::next(&mut ids.beat),
                 rhythm,
                 notes,

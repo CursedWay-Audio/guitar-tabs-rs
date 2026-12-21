@@ -113,6 +113,7 @@ fn document_bar_and_phrase_constraints_validate_meters_and_ranges() {
     let mut document = Document::default();
     document.master_bars = vec![
         MasterBar {
+            extended_properties: Vec::new(),
             index: 0,
             time: (4, 4),
             section: None,
@@ -124,6 +125,7 @@ fn document_bar_and_phrase_constraints_validate_meters_and_ranges() {
             direction: None,
         },
         MasterBar {
+            extended_properties: Vec::new(),
             index: 1,
             time: (4, 4),
             section: None,
@@ -135,6 +137,7 @@ fn document_bar_and_phrase_constraints_validate_meters_and_ranges() {
             direction: None,
         },
         MasterBar {
+            extended_properties: Vec::new(),
             index: 2,
             time: (3, 4),
             section: None,

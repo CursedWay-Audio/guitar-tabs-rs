@@ -148,6 +148,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
     };
     bar.voices[0].beats = vec![
         guitar_tabs::model::Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Quarter),
             notes: vec![note.clone()],
@@ -156,6 +157,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Eighth),
             notes: vec![note.clone()],
@@ -164,6 +166,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
             notes: vec![note.clone()],
@@ -172,6 +175,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
             notes: vec![note.clone()],
@@ -180,6 +184,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Sixteenth),
             notes: vec![note.clone()],
@@ -188,6 +193,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Half),
             notes: vec![note],

@@ -18,10 +18,12 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) mod automation;
 mod chord;
+mod extended;
 mod stylesheet;
 mod track;
 pub use automation::{tempo_map_of, Automation, AutomationValue, BeatUnit};
 pub use chord::{ChordDiagram, Finger, DEFAULT_DIAGRAM_FRETS};
+pub use extended::{ExtendedProperty, ExtendedValue};
 pub use stylesheet::{StyleValue, Stylesheet};
 
 /// Written note value. `Sixteenth` serialises as `16th`, which is what Guitar
@@ -279,6 +281,9 @@ pub struct Beat {
     /// Chord diagram shown above the beat, when the score places one here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chord_diagram: Option<ChordDiagram>,
+    /// Guitar Pro settings of the beat.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extended_properties: Vec<ExtendedProperty>,
 }
 
 /// Picking direction of a beat: a downstroke or an upstroke.
@@ -308,6 +313,9 @@ pub struct Bar {
     pub clef: Option<String>,
     /// Independent rhythmic lines in this bar.
     pub voices: Vec<Voice>,
+    /// Guitar Pro settings of the bar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extended_properties: Vec<ExtendedProperty>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -331,6 +339,9 @@ pub struct MasterBar {
     pub alternate_ending: u32,
     /// Navigation direction such as Da Capo, Coda, Segno, or Fine.
     pub direction: Option<String>,
+    /// Guitar Pro settings of the bar position.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extended_properties: Vec<ExtendedProperty>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]

@@ -18,11 +18,16 @@ pub(super) fn dropped(root: &Element, entries: &[(String, Vec<u8>)]) -> Result<V
                 && !(name == super::stylesheet::ENTRY && super::stylesheet::decode(data).is_some())
         })
         .count();
-    Ok([("automations", automations), ("stylesheets", stylesheets)]
-        .into_iter()
-        .filter(|(_, count)| *count > 0)
-        .map(|(what, count)| Dropped { what, count })
-        .collect())
+    let properties = super::xproperties::dropped(root);
+    Ok([
+        ("automations", automations),
+        ("extended properties", properties),
+        ("stylesheets", stylesheets),
+    ]
+    .into_iter()
+    .filter(|(_, count)| *count > 0)
+    .map(|(what, count)| Dropped { what, count })
+    .collect())
 }
 
 #[cfg(test)]

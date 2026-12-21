@@ -477,6 +477,7 @@ pub fn write_harmonic_riff(
             .ok_or(HarmonicError::NoVoicing)?;
         for repeat in 0..config.bars_per_chord {
             let mut bar = Bar {
+                extended_properties: Vec::new(),
                 id: bar_id,
                 clef: None,
                 voices: vec![Voice {
@@ -504,6 +505,7 @@ pub fn write_harmonic_riff(
                 .push(new_beat(beat_id, Rhythm::new(NoteValue::Whole), notes));
             document.bars.push(bar);
             document.master_bars.push(MasterBar {
+                extended_properties: Vec::new(),
                 index: document.master_bars.len(),
                 time: (4, 4),
                 section: (repeat == 0).then(|| format!("Chord {}", index + 1)),

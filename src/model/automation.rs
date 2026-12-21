@@ -318,6 +318,13 @@ impl Document {
     }
 }
 
+/// Moves `doc`'s automations into `out`, its cut to bars `start..=end`.
+pub(crate) fn slice(out: &mut Document, doc: &Document, start: usize, end: usize) {
+    if !doc.automations.is_empty() {
+        out.set_moved_automations(window(&doc.automations(), start, end + 1, 0));
+    }
+}
+
 /// Renames another document's tracks to the destination's, by position.
 fn retracked(list: Vec<Automation>, source: &Document, destination: &Document) -> Vec<Automation> {
     list.into_iter()

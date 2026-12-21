@@ -102,6 +102,7 @@ pub fn new_bar(doc: &Document) -> Bar {
         .unwrap_or(0)
         .saturating_add(1);
     Bar {
+        extended_properties: Vec::new(),
         id: next_id(doc),
         clef: None,
         voices: vec![Voice {
@@ -113,6 +114,7 @@ pub fn new_bar(doc: &Document) -> Bar {
 /// Creates a beat with a note or rest payload.
 pub fn new_beat(id: u32, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
     Beat {
+        extended_properties: Vec::new(),
         id,
         rhythm,
         notes,
@@ -307,9 +309,7 @@ pub fn slice(doc: &Document, start: usize, end: usize) -> Result<Document, EditE
         .map(|id| id as u32)
         .collect::<std::collections::BTreeSet<_>>();
     out.bars.retain(|bar| ids.contains(&bar.id));
-    if !doc.automations.is_empty() {
-        out.set_moved_automations(automation::window(&doc.automations(), start, end + 1, 0));
-    }
+    automation::slice(&mut out, doc, start, end);
     if out.master_bars.len() != doc.master_bars.len() && !doc.lyrics.is_empty() {
         out.lyrics = doc
             .tracks

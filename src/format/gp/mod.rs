@@ -18,6 +18,7 @@ mod restyle;
 mod stylesheet;
 mod write;
 mod xml;
+mod xproperties;
 
 pub use container::{ContainerLimits, DEFAULT_CONTAINER_LIMITS};
 pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_LIMITS};

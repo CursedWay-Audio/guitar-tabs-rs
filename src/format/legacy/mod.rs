@@ -141,6 +141,7 @@ fn assemble(
             doc.bars.push(bar);
         }
         doc.master_bars.push(MasterBar {
+            extended_properties: Vec::new(),
             index: m,
             time: h.time,
             section: h.marker.clone(),

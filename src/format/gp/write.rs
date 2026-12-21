@@ -361,6 +361,7 @@ pub(crate) fn write(doc: &Document) -> String {
                     }
                     beats.push_str("</Lyrics>");
                 }
+                beats.push_str(&super::xproperties::xml(&beat.extended_properties));
                 beats.push_str("</Beat>");
                 beat_ids.push(bid.to_string());
                 bid += 1;
@@ -398,9 +399,10 @@ pub(crate) fn write(doc: &Document) -> String {
             .map(|c| format!("<Clef>{}</Clef>", esc(c)))
             .unwrap_or_default();
         bars.push_str(&format!(
-            "<Bar id=\"{}\">{clef}<Voices>{}</Voices></Bar>",
+            "<Bar id=\"{}\">{clef}<Voices>{}</Voices>{}</Bar>",
             bar.id,
-            voice_ids.join(" ")
+            voice_ids.join(" "),
+            super::xproperties::xml(&bar.extended_properties)
         ));
     }
 
@@ -459,11 +461,12 @@ pub(crate) fn write(doc: &Document) -> String {
             let direction = m.direction.as_deref().map(|d| format!("<Direction>{}</Direction>", cdata(d))).unwrap_or_default();
             let refs: Vec<String> = m.bar_ids.iter().map(|i| i.to_string()).collect();
             format!(
-                "<MasterBar>{}<Time>{}/{}</Time>{sec}{repeat}{alternative}{db}{direction}<Bars>{}</Bars></MasterBar>",
+                "<MasterBar>{}<Time>{}/{}</Time>{sec}{repeat}{alternative}{db}{direction}<Bars>{}</Bars>{}</MasterBar>",
                 super::key::xml(doc.key),
                 m.time.0,
                 m.time.1,
-                refs.join(" ")
+                refs.join(" "),
+                super::xproperties::xml(&m.extended_properties)
             )
         })
         .collect();
@@ -560,6 +563,9 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
     if !chord_diagrams(&source_doc).eq(chord_diagrams(doc)) {
         return None;
     }
+    if extended_properties(&source_doc) != extended_properties(doc) {
+        return None;
+    }
     let ids = source
         .match_indices("<Note id=\"")
         .filter_map(|(start, _)| {
@@ -602,6 +608,19 @@ pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
         output.replace_range(start..end, &region);
     }
     super::automations::patch(&output, &source_doc, doc)
+}
+
+/// Every master bar's, bar's and beat's settings, in document order.
+fn extended_properties(doc: &Document) -> Vec<&[ExtendedProperty]> {
+    let master = doc.master_bars.iter().map(|m| &m.extended_properties);
+    let bars = doc.bars.iter().map(|bar| &bar.extended_properties);
+    let beats = doc
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .map(|beat| &beat.extended_properties);
+    master.chain(bars).chain(beats).map(Vec::as_slice).collect()
 }
 
 /// Every beat's pick stroke, in document order.

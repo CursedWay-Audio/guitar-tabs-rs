@@ -97,6 +97,7 @@ fn gcd(mut left: u32, mut right: u32) -> u32 {
 }
 fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
     let beat = Beat {
+        extended_properties: Vec::new(),
         id: *id,
         rhythm: rhythm_from_ticks(ticks, division)?,
         notes: Vec::new(),
@@ -562,6 +563,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             let next_tick = event_ticks.get(event_index + 1).copied().unwrap_or(bar_end);
             let rhythm = rhythm_from_ticks(next_tick - tick, division)?;
             beats.push(Beat {
+                extended_properties: Vec::new(),
                 id: beat_id,
                 rhythm,
                 notes: events.remove(&tick).unwrap_or_default(),
@@ -579,6 +581,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             i32::try_from(b).map_err(|_| Error::Malformed("MIDI bar id is too large".into()))?,
         );
         bar_values.push(Bar {
+            extended_properties: Vec::new(),
             id: u32::try_from(b)
                 .map_err(|_| Error::Malformed("MIDI bar id is too large".into()))?,
             clef: Some("G2".into()),
@@ -609,6 +612,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         }],
         master_bars: (0..bars)
             .map(|i| MasterBar {
+                extended_properties: Vec::new(),
                 index: i,
                 time: (4, 4),
                 section: None,
