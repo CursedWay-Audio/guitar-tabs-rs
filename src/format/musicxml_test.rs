@@ -80,3 +80,38 @@ fn on_beat_grace_steals_time_from_the_following_note() {
 
     assert!(write(&doc).contains("<grace steal-time-following=\""));
 }
+
+#[test]
+fn grace_time_steal_uses_adjacent_measure_at_barline() {
+    let mut doc = crate::fixtures::power_chords();
+    let first_master = doc.master_bars[0].clone();
+    let first_bar_id = first_master.bar_ids[0] as u32;
+    let first_bar = doc
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == first_bar_id)
+        .unwrap();
+    for beat in &mut first_bar.voices[0].beats {
+        beat.rhythm = crate::model::Rhythm::new(crate::model::NoteValue::Quarter);
+    }
+    first_bar.voices[0].beats[3].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    let mut second_bar = first_bar.clone();
+    second_bar.id = 1000;
+    second_bar.voices[0].id = 1000;
+    second_bar.voices[0].beats[0].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: false });
+    doc.bars.push(second_bar);
+    doc.master_bars.truncate(1);
+    doc.master_bars.push(crate::model::MasterBar {
+        index: 1,
+        bar_ids: vec![1000],
+        ..first_master
+    });
+
+    let xml = write(&doc);
+    assert!(xml.contains("<grace steal-time-following=\"12.50\"/>"));
+    assert!(xml.contains("<grace steal-time-previous=\"12.50\"/>"));
+}

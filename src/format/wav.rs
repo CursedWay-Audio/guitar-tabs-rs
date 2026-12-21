@@ -7,6 +7,7 @@
 //! [`PerformanceStream`] renders the same events a range of frames at a time,
 //! from any starting frame, for callers that cannot wait for a whole score.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek};
 use std::path::Path;
@@ -69,6 +70,14 @@ pub struct CompiledPerformance {
     pub sample_count: u64,
 }
 
+#[derive(Default)]
+struct VoiceGraceTiming {
+    on_beat: f64,
+    before_step: u64,
+    previous_note_events: Vec<(usize, usize)>,
+    before_grace_events: Vec<(usize, usize)>,
+}
+
 /// Compiles tracks, tempo changes, note values, dynamics, and repeats to events.
 ///
 /// Missing bars and pitchless notes are rests. Unsupported dynamics, invalid
@@ -87,6 +96,7 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
     let channels = track_channels(document, &audible_tracks)?;
     let playback = inspect::playback_order(document);
     let mut events = Vec::new();
+    let mut grace_timing = BTreeMap::<(usize, usize), VoiceGraceTiming>::new();
     let mut elapsed_seconds = 0.0f64;
     let mut voice_velocities = vec![80u8; document.tracks.len()];
 
@@ -110,7 +120,7 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
         }
     }
 
-    for &bar_index in &playback {
+    for (playback_index, &bar_index) in playback.iter().enumerate() {
         let master = document
             .master_bars
             .get(bar_index)
@@ -145,8 +155,10 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                     voice_velocities.resize(velocity_slot + 1, 80);
                 }
                 let mut onset_whole_notes = 0.0f64;
-                let mut on_beat_grace = 0.0f64;
-                for beat in &voice.beats {
+                let timing = grace_timing.entry((track_index, voice_index)).or_default();
+                let meter_duration =
+                    fraction_as_f64((u64::from(master.time.0), u64::from(master.time.1)))?;
+                for (beat_index, beat) in voice.beats.iter().enumerate() {
                     let grace = inspect::is_grace_beat(beat);
                     let grace_on_beat = beat.notes.iter().any(|note| {
                         note.techniques
@@ -156,24 +168,93 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                         voice_velocities[velocity_slot] = dynamic_velocity(dynamic)?;
                     }
                     let beat_duration = fraction_as_f64(beat.rhythm.as_fraction())?;
+                    let trailing_on_beat_grace = grace
+                        && grace_on_beat
+                        && voice.beats[beat_index + 1..]
+                            .iter()
+                            .all(inspect::is_grace_beat);
+                    let following_main = voice.beats[beat_index + 1..]
+                        .iter()
+                        .any(|beat| !inspect::is_grace_beat(beat) && !beat.notes.is_empty())
+                        || playback.iter().skip(playback_index + 1).any(|&future_bar| {
+                            let Some(future_master) = document.master_bars.get(future_bar) else {
+                                return false;
+                            };
+                            let future_id = future_master
+                                .bar_ids
+                                .get(track_index)
+                                .copied()
+                                .unwrap_or(-1);
+                            document
+                                .bars
+                                .iter()
+                                .find(|candidate| candidate.id == future_id as u32)
+                                .and_then(|bar| bar.voices.get(voice_index))
+                                .is_some_and(|voice| {
+                                    voice.beats.iter().any(|beat| {
+                                        !inspect::is_grace_beat(beat) && !beat.notes.is_empty()
+                                    })
+                                })
+                        });
+                    let emit_grace = !grace
+                        || (grace_on_beat && following_main)
+                        || (!grace_on_beat && !timing.previous_note_events.is_empty());
                     let onset = if grace && grace_on_beat {
-                        onset_whole_notes + on_beat_grace
+                        if trailing_on_beat_grace {
+                            meter_duration + timing.on_beat
+                        } else {
+                            onset_whole_notes + timing.on_beat
+                        }
                     } else if grace {
-                        (onset_whole_notes - 1.0 / 32.0).max(0.0)
-                    } else if on_beat_grace > 0.0 {
-                        onset_whole_notes + on_beat_grace
+                        onset_whole_notes - 1.0 / 32.0
+                    } else if timing.on_beat > 0.0 {
+                        onset_whole_notes + timing.on_beat
                     } else {
                         onset_whole_notes
                     };
                     let duration = if grace {
                         1.0 / 32.0
                     } else {
-                        (beat_duration - on_beat_grace).max(0.0)
+                        (beat_duration - timing.on_beat).max(0.0)
                     };
+                    let before_frames = if grace && !grace_on_beat {
+                        if timing.before_step == 0 {
+                            seconds_to_samples(whole_notes_to_seconds(1.0 / 32.0, tempo))?
+                        } else {
+                            timing.before_step
+                        }
+                    } else {
+                        0
+                    };
+                    let baseline_sample = seconds_to_samples(
+                        bar_start + whole_notes_to_seconds(onset_whole_notes, tempo),
+                    )?;
+                    if grace && !grace_on_beat {
+                        for &(on, off) in &timing.previous_note_events {
+                            let available = events[off].sample.saturating_sub(events[on].sample);
+                            events[off].sample = events[off]
+                                .sample
+                                .saturating_sub(before_frames.min(available));
+                        }
+                        for &(on, off) in &timing.before_grace_events {
+                            events[on].sample = events[on].sample.saturating_sub(before_frames);
+                            events[off].sample = events[off].sample.saturating_sub(before_frames);
+                        }
+                    }
+                    if !grace && !beat.notes.is_empty() {
+                        timing.previous_note_events.clear();
+                    }
                     let onset_seconds = bar_start + whole_notes_to_seconds(onset, tempo);
-                    let duration_seconds = whole_notes_to_seconds(duration, tempo);
+                    let duration_seconds = if grace && !grace_on_beat {
+                        before_frames as f64 / f64::from(SAMPLE_RATE)
+                    } else {
+                        whole_notes_to_seconds(duration, tempo)
+                    };
                     let velocity = voice_velocities[velocity_slot];
                     for note in &beat.notes {
+                        if grace && !emit_grace {
+                            continue;
+                        }
                         let midi = if channel == 9 {
                             document
                                 .tracks
@@ -231,8 +312,17 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                         } else {
                             duration_seconds
                         };
-                        let start_sample = seconds_to_samples(onset_seconds)?;
-                        let end_sample = seconds_to_samples(onset_seconds + note_duration)?;
+                        let start_sample = if grace && !grace_on_beat {
+                            baseline_sample.saturating_sub(before_frames)
+                        } else {
+                            seconds_to_samples(onset_seconds)?
+                        };
+                        let end_sample = if grace && !grace_on_beat {
+                            baseline_sample
+                        } else {
+                            seconds_to_samples(onset_seconds + note_duration)?
+                        };
+                        let on_index = events.len();
                         events.push(PerformanceEvent {
                             sample: start_sample,
                             track_index,
@@ -248,12 +338,21 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                             channel,
                             message: PerformanceMessage::NoteOff { note: midi },
                         });
+                        if grace && !grace_on_beat {
+                            timing.before_grace_events.push((on_index, on_index + 1));
+                        } else if !grace {
+                            timing.previous_note_events.push((on_index, on_index + 1));
+                        }
                     }
-                    if grace && grace_on_beat {
-                        on_beat_grace += 1.0 / 32.0;
+                    if grace && grace_on_beat && emit_grace {
+                        timing.before_grace_events.clear();
+                        timing.on_beat += 1.0 / 32.0;
                     } else if !grace {
                         onset_whole_notes += beat_duration;
-                        on_beat_grace = 0.0;
+                        timing.on_beat = 0.0;
+                        timing.before_grace_events.clear();
+                        timing.before_step =
+                            seconds_to_samples(whole_notes_to_seconds(1.0 / 32.0, tempo))?;
                     }
                 }
             }

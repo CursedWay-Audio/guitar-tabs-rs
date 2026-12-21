@@ -31,6 +31,64 @@ fn pitch(note: &Note) -> Option<(String, i32, i32)> {
     ))
 }
 
+fn adjacent_rhythm(
+    doc: &Document,
+    bar_index: usize,
+    track_index: usize,
+    voice_index: usize,
+    beat_index: usize,
+    following: bool,
+) -> Option<Rhythm> {
+    let voice_at = |index: usize| {
+        let id = *doc.master_bars.get(index)?.bar_ids.get(track_index)?;
+        doc.bars
+            .iter()
+            .find(|bar| bar.id == id as u32)?
+            .voices
+            .get(voice_index)
+    };
+    if following {
+        if let Some(beat) = voice_at(bar_index)?
+            .beats
+            .iter()
+            .skip(beat_index + 1)
+            .find(|beat| !crate::inspect::is_grace_beat(beat))
+        {
+            return Some(beat.rhythm);
+        }
+        for index in bar_index + 1..doc.master_bars.len() {
+            if let Some(beat) = voice_at(index)?
+                .beats
+                .iter()
+                .find(|beat| !crate::inspect::is_grace_beat(beat))
+            {
+                return Some(beat.rhythm);
+            }
+        }
+    } else {
+        if let Some(beat) = voice_at(bar_index)?
+            .beats
+            .iter()
+            .take(beat_index)
+            .rev()
+            .find(|beat| !crate::inspect::is_grace_beat(beat))
+        {
+            return Some(beat.rhythm);
+        }
+        for index in (0..bar_index).rev() {
+            if let Some(beat) = voice_at(index)?
+                .beats
+                .iter()
+                .rev()
+                .find(|beat| !crate::inspect::is_grace_beat(beat))
+            {
+                return Some(beat.rhythm);
+            }
+        }
+    }
+    None
+}
+
 /// Serialises a document to a compact, deterministic MusicXML score.
 pub fn write(doc: &Document) -> String {
     let mut xml = String::from(
@@ -63,25 +121,25 @@ pub fn write(doc: &Document) -> String {
                                 .contains(&crate::model::Technique::Grace { on_beat: true })
                         });
                         let steal = if grace {
-                            voice
-                                .beats
-                                .get(if grace_on_beat {
-                                    beat_index + 1
+                            adjacent_rhythm(
+                                doc,
+                                bar_index,
+                                track_index,
+                                0,
+                                beat_index,
+                                grace_on_beat,
+                            )
+                            .map(|adjacent| {
+                                let (n, d) = adjacent.as_fraction();
+                                let percentage = 100.0 * d as f64 / (32.0 * n as f64);
+                                let direction = if grace_on_beat {
+                                    "steal-time-following"
                                 } else {
-                                    beat_index.saturating_sub(1)
-                                })
-                                .filter(|_| grace_on_beat || beat_index > 0)
-                                .map(|adjacent| {
-                                    let (n, d) = adjacent.rhythm.as_fraction();
-                                    let percentage = 100.0 * d as f64 / (32.0 * n as f64);
-                                    let direction = if grace_on_beat {
-                                        "steal-time-following"
-                                    } else {
-                                        "steal-time-previous"
-                                    };
-                                    format!(" {direction}=\"{percentage:.2}\"")
-                                })
-                                .unwrap_or_default()
+                                    "steal-time-previous"
+                                };
+                                format!(" {direction}=\"{percentage:.2}\"")
+                            })
+                            .unwrap_or_default()
                         } else {
                             String::new()
                         };
