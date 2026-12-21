@@ -3,6 +3,30 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.12.0 - 2026-12-21
+
+### Bug Fixes
+- One rule for percussion tracks and drum kit indexes (#166) (30e41f8)
+- Grace beats take no bar time in integrity, edits, layout and arrangement (#168) (0b19d61)
+- Report the effect spellings real files use; write the Harmonic enable property (#172) (45677dc)
+- Read and write alternate endings as GP7/8 spell them (#173) (8c45f03)
+- Map master-bar bars to staves, not tracks; count the staves left out (#174) (f6d2a95)
+- Read let-ring set on a GPIF beat (#175) (7bfad77)
+- Handle grace notes in format exports (#176) (f3fed09)
+- Preserve grace timing across rests (#177) (ec9969f)
+
+
+### Features
+- Tabs tempo-map --json for DAW import (#165) (19d9e6f)
+- Retuning and the GPX reader count the track capo (#170) (6795bb8)
+- Read and write the pick-stroke direction of a beat (#171) (f6d5a9c)
+- Export-midi and harmonize subcommands (#179) (a0cc6b7)
+- Write linear tempo changes as ramps (#178) (23b0bad)
+- Retune a track whose frets cannot follow a transposition (#181) (3c0b5a0)
+- Caller-supplied percussion map for export (#180) (20803f6)
+- Restring a track to another string count (#183) (5fa46a9)
+- Report dropped MIDI metadata (#184) (da49a29)
+
 ## v0.11.0 - 2026-12-20
 
 ### Breaking Changes
