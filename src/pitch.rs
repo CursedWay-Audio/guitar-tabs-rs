@@ -6,6 +6,9 @@ use crate::model::{Document, KeySignature};
 #[path = "pitch/names.rs"]
 pub mod names;
 pub use names::{note_name, pitch_class_name, string_labels, tuning_name};
+#[path = "pitch/restring.rs"]
+pub mod restring;
+pub use restring::{restring, RestringMode};
 #[path = "pitch/tuning.rs"]
 pub mod tuning;
 pub use tuning::{

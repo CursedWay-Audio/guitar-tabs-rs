@@ -382,6 +382,15 @@ exact pitch list, or pass a preset name directly to either retune operation. Bot
 retune operations keep the track's capo and count frets from it, so
 `open + capo + fret` is the sounding pitch before and after.
 
+`pitch::restring` moves a track to a tuning with another string count (6, 7 or
+8-string guitar, 4 or 5-string bass) and may change the tuning in the same call.
+Strings are counted from the lowest, so new strings are added below and every note
+moves up by the difference. `RestringMode::Transpose` keeps each fret on the
+matching string and lets the pitch follow the tuning; `RestringMode::Adapt { octave_up }`
+keeps the pitch and refingers each beat on the nearest free strings (frets 0 to 24,
+capo kept). A note that fits nowhere is refused with `Unplayable` naming the bar and
+note, unless `octave_up` lets a note below the new range move up by octaves.
+
 `generation::search_arrangements` samples distinct plans from caller-selected
 motifs with a repeatable seed, composes each plan, and ranks the results using
 caller-supplied assessment weights, hard-requirement penalties, and optional
