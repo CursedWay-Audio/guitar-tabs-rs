@@ -20,6 +20,9 @@ use guitar_tabs::pitch::names::parse_note_name;
 use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
 
+mod export_midi;
+mod harmonize;
+
 type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 /// What a command produced, in both forms; `json` selects the one printed.
@@ -87,7 +90,9 @@ fn run(args: &[String]) -> CliResult<(String, Value)> {
         Some("midi") => midi_export(rest),
         Some("from-midi") => from_midi(rest),
         Some("tempo-map") => tempo_map(rest),
-        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|from-midi|tempo-map> ...".into()),
+        Some("export-midi") => export_midi::export_midi(rest),
+        Some("harmonize") => harmonize::harmonize(rest),
+        _ => Err("usage: tabs [--json] <info|tab|diff|transpose|retune|slice|append|section|silence|drop-track|midi|export-midi|harmonize|from-midi|tempo-map> ...".into()),
     }
 }
 
