@@ -87,10 +87,15 @@ caller. The library ships no vendor maps; read one from a file of your own:
 }
 ```
 
-- `articulations` maps a note's articulation as the score stores it (the Guitar
-  Pro articulation, or the General MIDI key for generated and imported drums)
-  to a MIDI note. Use it to keep hi-hat states, cymbal chokes and extra toms
-  apart.
+- `articulations` maps a note's articulation as the score stores it to a MIDI
+  note. Use it to keep hi-hat states, cymbal chokes and extra toms apart. What
+  that number is depends on where the track came from: on a track read from a
+  file with a drum kit (Guitar Pro, including legacy GP), it is the index of a
+  kit slot (`0`, `1`, `2`, ..., see `Track::percussion_articulations`); on
+  generated drums and drums imported from MIDI, it is the General MIDI key, as
+  in the example above (`42` closed hi-hat, `46` open hi-hat). For a kit-backed
+  track, key the map by kit index, or use `roles`, which always goes by the
+  General MIDI key.
 - `roles` maps every sound of a role (`Kick`, `Snare`, `HiHat`, `Tom`, `Ride`,
   `Cymbal`, `Other`) to one MIDI note, for the sounds that have no articulation
   entry. The role is that of the note's General MIDI key.

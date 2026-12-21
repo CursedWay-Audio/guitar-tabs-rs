@@ -94,8 +94,9 @@ pub const fn lookup(articulation: i32) -> Option<(u8, DrumRole)> {
 ///
 /// 1. [`articulations`](Self::articulations), keyed by the note's
 ///    [`Note::articulation`](crate::model::Note::articulation) as the score
-///    stores it (the Guitar Pro articulation; for generated drums, the General
-///    MIDI key);
+///    stores it: the kit slot index on a track read from a file with a drum
+///    kit (see [`Track::percussion_articulations`](crate::model::Track::percussion_articulations)),
+///    the General MIDI key on generated drums and drums imported from MIDI;
 /// 2. [`roles`](Self::roles), keyed by the [`DrumRole`] of the General MIDI key
 ///    the note resolves to through
 ///    [`Track::drum_key`](crate::model::Track::drum_key);
