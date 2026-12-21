@@ -16,6 +16,8 @@ use crate::model::{
 };
 use std::collections::BTreeMap;
 
+mod grace;
+
 /// Standard MIDI file adapter using format 1 and 480 ticks per quarter.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Midi;
@@ -86,7 +88,6 @@ fn gcd(mut left: u32, mut right: u32) -> u32 {
     }
     left.max(1)
 }
-
 fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
     let beat = Beat {
         id: *id,
@@ -128,37 +129,128 @@ pub fn write(doc: &Document) -> Vec<u8> {
     output.extend(tempo);
     for (track_index, track) in doc.tracks.iter().enumerate() {
         let channel = track.midi_channel.unwrap_or(0).clamp(0, 15) as u8;
-        let mut absolute = Vec::new();
+        let mut absolute: Vec<(u32, TrackEvent<'_>)> = Vec::new();
         let lyrics = doc.lyrics_by_beat(track_index);
         // Keyed by voice and pitch: a tie continues the note of its own voice only.
         let mut open_notes: BTreeMap<(usize, u8), usize> = BTreeMap::new();
         // Dynamic running at the end of the previous bar; marks apply to every voice from their position.
         let mut carried_velocity = 100u8;
         let mut cursor = 0;
-        for master_index in crate::inspect::playback_order(doc) {
+        let mut on_beat_grace_by_voice = BTreeMap::new();
+        let mut before_beat_graces: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
+        let mut before_beat_note_offs: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
+        let playback = crate::inspect::playback_order(doc);
+        for (playback_index, &master_index) in playback.iter().enumerate() {
             let master = &doc.master_bars[master_index];
             let bar_id = *master.bar_ids.get(track_index).unwrap_or(&-1);
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == bar_id as u32) {
                 let bar_start = cursor;
                 let mut bar_end = cursor;
+                let master_duration = master.time.0.saturating_mul(1920) / master.time.1.max(1);
                 let bar_dynamics = bar_dynamics(bar, bar_start);
                 for (voice_index, voice) in bar.voices.iter().enumerate() {
                     cursor = bar_start;
+                    let mut on_beat_grace =
+                        on_beat_grace_by_voice.remove(&voice_index).unwrap_or(0);
                     for (beat_index, beat) in voice.beats.iter().enumerate() {
                         let grace = crate::inspect::is_grace_beat(beat);
+                        let grace_on_beat = beat.notes.iter().any(|note| {
+                            note.techniques
+                                .contains(&Technique::Grace { on_beat: true })
+                        });
+                        let applied_grace = grace::main_grace_shift(track, beat, on_beat_grace);
+                        let grace_length = 60;
+                        let following_main = grace::following_note(
+                            doc,
+                            &playback,
+                            playback_index,
+                            beat_index,
+                            track_index,
+                            voice_index,
+                        );
+                        if grace && !grace_on_beat {
+                            before_beat_note_offs.entry(voice_index).or_insert_with(|| {
+                                open_notes
+                                    .iter()
+                                    .filter(|((voice, _), _)| *voice == voice_index)
+                                    .map(|(_, &off)| (off - 1, off))
+                                    .filter(|&(_, off)| absolute[off].0 == cursor)
+                                    .collect()
+                            });
+                        }
+                        let prior_grace_ticks =
+                            before_beat_graces.get(&voice_index).map_or(0, |graces| {
+                                grace::prior_grace_span(graces, |event| absolute[event].0)
+                            });
+                        let notes = before_beat_note_offs
+                            .get(&voice_index)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default();
+                        let steal_ticks = grace::steal_ticks(
+                            track,
+                            beat,
+                            grace_on_beat,
+                            notes,
+                            |event| absolute[event].0,
+                            cursor.saturating_sub(prior_grace_ticks),
+                            grace_length,
+                        );
+                        let onset = if grace {
+                            if grace_on_beat {
+                                if grace::trailing_grace(voice, beat_index) {
+                                    bar_start + master_duration + on_beat_grace
+                                } else {
+                                    cursor + on_beat_grace
+                                }
+                            } else {
+                                cursor.saturating_sub(steal_ticks)
+                            }
+                        } else {
+                            cursor + applied_grace
+                        };
+                        if grace && !grace_on_beat {
+                            let eligible_offs = before_beat_note_offs
+                                .get(&voice_index)
+                                .into_iter()
+                                .flatten()
+                                .filter(|(_, off)| {
+                                    absolute[*off].0 == cursor.saturating_sub(prior_grace_ticks)
+                                })
+                                .map(|&(_, off)| off)
+                                .collect::<Vec<_>>();
+                            for off in eligible_offs {
+                                absolute[off].0 = absolute[off].0.saturating_sub(steal_ticks);
+                            }
+                            for &(previous_on, previous_off) in
+                                before_beat_graces.get(&voice_index).into_iter().flatten()
+                            {
+                                absolute[previous_on].0 =
+                                    absolute[previous_on].0.saturating_sub(steal_ticks);
+                                absolute[previous_off].0 =
+                                    absolute[previous_off].0.saturating_sub(steal_ticks);
+                            }
+                        }
+                        let emit_grace = grace::can_emit(
+                            track,
+                            beat,
+                            grace_on_beat,
+                            following_main,
+                            steal_ticks,
+                        );
                         if let Some(verses) = lyrics.get(&(master_index, voice_index, beat_index)) {
                             absolute.extend(
                                 verses
                                     .iter()
                                     .filter(|text| !text.is_empty())
-                                    .map(|text| (cursor, TrackEvent::Lyric(text))),
+                                    .map(|text| (onset, TrackEvent::Lyric(text))),
                             );
                         }
-                        let duration = if grace { 60 } else { ticks(beat.rhythm) };
-                        let onset = if grace {
-                            cursor.saturating_sub(60)
+                        let duration = if grace && !grace_on_beat {
+                            steal_ticks
+                        } else if grace {
+                            grace_length
                         } else {
-                            cursor
+                            ticks(beat.rhythm).saturating_sub(applied_grace)
                         };
                         let base_velocity = bar_dynamics
                             .iter()
@@ -166,6 +258,9 @@ pub fn write(doc: &Document) -> Vec<u8> {
                             .last()
                             .map_or(carried_velocity, |&(_, velocity)| velocity);
                         for note in &beat.notes {
+                            if !emit_grace && grace {
+                                continue;
+                            }
                             let midi = if track.is_percussion() {
                                 track.drum_key(note).map(i32::from)
                             } else {
@@ -177,9 +272,10 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 match open_notes.get(&(voice_index, pitch)) {
                                     // A tie continues the sounding note instead of striking it again.
                                     Some(&off) if tied && !grace && absolute[off].0 == cursor => {
-                                        absolute[off].0 = cursor + duration;
+                                        absolute[off].0 = onset + duration;
                                     }
                                     _ => {
+                                        let on_index = absolute.len();
                                         absolute.push((
                                             onset,
                                             TrackEvent::Note([
@@ -189,19 +285,33 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                             ]),
                                         ));
                                         absolute.push((
-                                            cursor + duration,
+                                            onset + duration,
                                             TrackEvent::Note([0x80 | channel, pitch, 0]),
                                         ));
                                         open_notes.insert((voice_index, pitch), absolute.len() - 1);
+                                        if grace && !grace_on_beat {
+                                            before_beat_graces
+                                                .entry(voice_index)
+                                                .or_default()
+                                                .push((on_index, absolute.len() - 1));
+                                        }
                                     }
                                 }
                             }
                         }
-                        if !grace {
-                            cursor += duration;
+                        if grace && grace_on_beat && emit_grace {
+                            before_beat_graces.remove(&voice_index);
+                            before_beat_note_offs.remove(&voice_index);
+                            on_beat_grace += grace_length;
+                        } else if !grace {
+                            cursor += ticks(beat.rhythm);
+                            on_beat_grace = on_beat_grace.saturating_sub(applied_grace);
+                            before_beat_graces.remove(&voice_index);
+                            before_beat_note_offs.remove(&voice_index);
                         }
                     }
-                    bar_end = bar_end.max(cursor);
+                    on_beat_grace_by_voice.insert(voice_index, on_beat_grace);
+                    bar_end = bar_end.max(cursor).max(bar_start + master_duration);
                 }
                 cursor = bar_end;
                 if let Some(&(_, velocity)) = bar_dynamics.last() {
