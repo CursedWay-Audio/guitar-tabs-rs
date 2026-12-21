@@ -138,10 +138,311 @@ fn grace_note_uses_the_last_32nd_before_the_next_beat_without_advancing_it() {
     beats[1].notes[0]
         .techniques
         .push(Technique::Grace { on_beat: false });
-    let bytes = write(&source);
+    let grace_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    let events = written_note_events(&write(&source));
+    assert!(events.contains(&(420, true, grace_pitch)));
+    assert!(events.contains(&(480, false, grace_pitch)));
+}
 
-    assert!(bytes.windows(3).any(|window| window == [0x83, 0x24, 0x90]));
-    assert!(bytes.windows(2).any(|window| window == [60, 0x80]));
+#[test]
+fn grace_note_duration_is_one_32nd_and_on_beat_grace_uses_following_time() {
+    let mut source = crate::fixtures::power_chords();
+    let beats = &mut source.bars[0].voices[0].beats;
+    let grace_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    let bytes = write(&source);
+    let events = written_note_events(&bytes);
+    assert!(events.contains(&(480, true, grace_pitch)));
+    assert!(events.contains(&(540, false, grace_pitch)));
+}
+
+#[test]
+fn consecutive_before_beat_graces_shorten_previous_note_in_sequence() {
+    let mut source = crate::fixtures::power_chords();
+    let beats = &mut source.bars[0].voices[0].beats;
+    for beat in beats.iter_mut() {
+        beat.rhythm = Rhythm::new(NoteValue::Quarter);
+    }
+    let previous_pitch = beats[0].notes[0].midi.unwrap() as u8;
+    let first_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    let second_pitch = beats[2].notes[0].midi.unwrap() as u8;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    beats[2].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+
+    let events = written_note_events(&write(&source));
+    assert!(events.contains(&(360, false, previous_pitch)), "{events:?}");
+    assert!(events.contains(&(360, true, first_pitch)));
+    assert!(events.contains(&(420, true, second_pitch)));
+    assert!(events.contains(&(420, false, first_pitch)));
+    assert!(events.contains(&(480, false, second_pitch)));
+}
+
+#[test]
+fn before_beat_grace_at_bar_start_shortens_previous_bars_note() {
+    let mut source = crate::fixtures::power_chords();
+    let first_master = source.master_bars[0].clone();
+    let first_bar_id = first_master.bar_ids[0] as u32;
+    let first_bar = source
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == first_bar_id)
+        .unwrap();
+    for beat in &mut first_bar.voices[0].beats {
+        beat.rhythm = Rhythm::new(NoteValue::Quarter);
+    }
+    let previous_pitch = first_bar.voices[0].beats[3].notes[0].midi.unwrap() as u8;
+    let mut second_bar = first_bar.clone();
+    second_bar.id = 1000;
+    second_bar.voices[0].id = 1000;
+    let grace_pitch = second_bar.voices[0].beats[0].notes[0].midi.unwrap() as u8;
+    second_bar.voices[0].beats[0].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    source.bars.push(second_bar);
+    source.master_bars.truncate(1);
+    source.master_bars.push(crate::model::MasterBar {
+        index: 1,
+        bar_ids: vec![1000],
+        ..first_master
+    });
+
+    let events = written_note_events(&write(&source));
+    assert!(events.contains(&(1920 - 60, false, previous_pitch)));
+    assert!(events.contains(&(1920 - 60, true, grace_pitch)));
+    assert!(events.contains(&(1920, false, grace_pitch)));
+}
+
+#[test]
+fn on_beat_grace_at_bar_end_shifts_next_bars_first_note() {
+    let mut source = crate::fixtures::power_chords();
+    let first_master = source.master_bars[0].clone();
+    let first_bar_id = first_master.bar_ids[0] as u32;
+    let first_bar = source
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == first_bar_id)
+        .unwrap();
+    for beat in &mut first_bar.voices[0].beats {
+        beat.rhythm = Rhythm::new(NoteValue::Quarter);
+    }
+    first_bar.voices[0].beats[3].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    let mut second_bar = first_bar.clone();
+    second_bar.id = 1000;
+    second_bar.voices[0].id = 1000;
+    second_bar.voices[0].beats[0].notes[0].midi = Some(62);
+    source.bars.push(second_bar);
+    source.master_bars.truncate(1);
+    source.master_bars.push(crate::model::MasterBar {
+        index: 1,
+        bar_ids: vec![1000],
+        ..first_master
+    });
+
+    assert!(written_note_events(&write(&source)).contains(&(1980, true, 62)));
+}
+
+#[test]
+fn a_tie_into_the_note_after_an_on_beat_grace_continues_the_open_note() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    for beat in beats.iter_mut() {
+        beat.rhythm = Rhythm::new(NoteValue::Quarter);
+        beat.notes.truncate(1);
+    }
+    beats[0].notes[0].midi = Some(40);
+    beats[1].notes[0].midi = Some(52);
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[2].notes[0].midi = Some(40);
+    beats[2].notes[0].techniques.push(Technique::TieDestination);
+
+    let events = written_note_events(&write(&source));
+    let strikes = events
+        .iter()
+        .filter(|(tick, is_on, pitch)| *is_on && *pitch == 40 && *tick < 960)
+        .count();
+    assert_eq!(strikes, 1, "{events:?}");
+    assert!(events.contains(&(960, false, 40)), "{events:?}");
+}
+
+#[test]
+fn on_beat_grace_does_not_borrow_from_pitchless_following_beats() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    let grace_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    for beat in &mut beats[2..] {
+        for note in &mut beat.notes {
+            note.midi = None;
+        }
+    }
+
+    assert!(!written_note_events(&write(&source))
+        .iter()
+        .any(|(tick, is_on, pitch)| *tick >= 480 && *is_on && *pitch == grace_pitch));
+}
+
+#[test]
+fn on_beat_grace_shifts_the_next_sounding_note_past_a_rest() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[2].notes.clear();
+    beats[3].notes[0].midi = Some(62);
+
+    let events = written_note_events(&write(&source));
+    assert!(events.contains(&(1020, true, 62)));
+}
+
+#[test]
+fn pitchless_on_beat_grace_does_not_shift_the_next_note() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    for note in &mut beats[1].notes {
+        note.midi = None;
+    }
+    beats[2].notes[0].midi = Some(62);
+
+    assert!(written_note_events(&write(&source)).contains(&(480, true, 62)));
+}
+
+#[test]
+fn pitchless_before_beat_grace_does_not_shorten_the_previous_note() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    for note in &mut beats[1].notes {
+        note.midi = None;
+    }
+    let previous_pitch = beats[0].notes[0].midi.unwrap() as u8;
+
+    assert!(written_note_events(&write(&source)).contains(&(480, false, previous_pitch)));
+}
+
+#[test]
+fn tiny_previous_note_keeps_note_off_after_note_on_when_stolen_from() {
+    let mut source = crate::fixtures::power_chords();
+    let beats = &mut source.bars[0].voices[0].beats;
+    beats[1].rhythm = Rhythm::new(NoteValue::SixtyFourth);
+    beats[0].notes.clear();
+    beats[2].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    let previous_pitch = beats[1].notes[0].midi.unwrap() as u8;
+
+    let events = written_note_events(&write(&source));
+    let on = events
+        .iter()
+        .find(|(tick, is_on, pitch)| *is_on && *pitch == previous_pitch && *tick == 480)
+        .unwrap()
+        .0;
+    let off = events
+        .iter()
+        .filter(|(_, is_on, pitch)| !*is_on && *pitch == previous_pitch)
+        .map(|(tick, _, _)| *tick)
+        .min()
+        .unwrap();
+    let grace_on = events
+        .iter()
+        .find(|(tick, is_on, pitch)| *is_on && *pitch == previous_pitch && *tick > on)
+        .unwrap()
+        .0;
+    assert!(off >= on);
+    assert!(
+        grace_on >= on,
+        "grace overlaps before the short note starts"
+    );
+}
+
+#[test]
+fn grace_without_a_neighbor_stays_inside_score_bounds() {
+    let mut source = crate::fixtures::power_chords();
+    source.master_bars.truncate(1);
+    let bar_id = source.master_bars[0].bar_ids[0] as u32;
+    let bar = source.bars.iter_mut().find(|bar| bar.id == bar_id).unwrap();
+    for beat in &mut bar.voices[0].beats {
+        beat.rhythm = Rhythm::new(NoteValue::Quarter);
+    }
+    bar.voices[0].beats[0].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: false });
+    bar.voices[0].beats[3].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+
+    assert!(written_note_events(&write(&source))
+        .iter()
+        .all(|(tick, _, _)| *tick <= 1920));
+}
+
+fn written_note_events(bytes: &[u8]) -> Vec<(u32, bool, u8)> {
+    let mut chunk = 14;
+    let conductor_length =
+        u32::from_be_bytes(bytes[chunk + 4..chunk + 8].try_into().unwrap()) as usize;
+    chunk += 8 + conductor_length;
+    let length = u32::from_be_bytes(bytes[chunk + 4..chunk + 8].try_into().unwrap()) as usize;
+    let track = &bytes[chunk + 8..chunk + 8 + length];
+    let mut events = Vec::new();
+    let mut cursor = 0;
+    let mut tick = 0;
+    while cursor < track.len() {
+        let (delta, consumed) = read_varint(&track[cursor..]);
+        cursor += consumed;
+        tick += delta;
+        let status = track[cursor];
+        cursor += 1;
+        if status == 0xff {
+            cursor += 1;
+            let (length, consumed) = read_varint(&track[cursor..]);
+            cursor += consumed + length as usize;
+        } else {
+            let pitch = track[cursor];
+            let velocity = track[cursor + 1];
+            if matches!(status & 0xf0, 0x80 | 0x90) {
+                events.push((tick, status & 0xf0 == 0x90 && velocity != 0, pitch));
+            }
+            cursor += if matches!(status & 0xf0, 0xc0 | 0xd0) {
+                1
+            } else {
+                2
+            };
+        }
+    }
+    events
+}
+
+fn read_varint(bytes: &[u8]) -> (u32, usize) {
+    let mut value = 0;
+    for (index, byte) in bytes.iter().copied().enumerate() {
+        value = (value << 7) | u32::from(byte & 0x7f);
+        if byte & 0x80 == 0 {
+            return (value, index + 1);
+        }
+    }
+    panic!("unterminated MIDI variable-length quantity");
 }
 
 #[test]

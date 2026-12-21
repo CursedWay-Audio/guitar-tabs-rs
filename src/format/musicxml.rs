@@ -31,6 +31,74 @@ fn pitch(note: &Note) -> Option<(String, i32, i32)> {
     ))
 }
 
+fn has_playable_note(beat: &Beat) -> bool {
+    beat.notes
+        .iter()
+        .any(|note| note.midi.is_some_and(|midi| (0..=127).contains(&midi)))
+}
+
+fn adjacent_rhythm(
+    doc: &Document,
+    bar_index: usize,
+    track_index: usize,
+    voice_index: usize,
+    beat_index: usize,
+    following: bool,
+) -> Option<Rhythm> {
+    let voice_at = |index: usize| {
+        let id = *doc.master_bars.get(index)?.bar_ids.get(track_index)?;
+        doc.bars
+            .iter()
+            .find(|bar| bar.id == id as u32)?
+            .voices
+            .get(voice_index)
+    };
+    if following {
+        if let Some(beat) = voice_at(bar_index).and_then(|voice| {
+            voice
+                .beats
+                .iter()
+                .skip(beat_index + 1)
+                .find(|beat| !crate::inspect::is_grace_beat(beat) && has_playable_note(beat))
+        }) {
+            return Some(beat.rhythm);
+        }
+        for index in bar_index + 1..doc.master_bars.len() {
+            if let Some(beat) = voice_at(index).and_then(|voice| {
+                voice
+                    .beats
+                    .iter()
+                    .find(|beat| !crate::inspect::is_grace_beat(beat) && has_playable_note(beat))
+            }) {
+                return Some(beat.rhythm);
+            }
+        }
+    } else {
+        if let Some(beat) = voice_at(bar_index).and_then(|voice| {
+            voice
+                .beats
+                .iter()
+                .take(beat_index)
+                .rev()
+                .find(|beat| !crate::inspect::is_grace_beat(beat) && has_playable_note(beat))
+        }) {
+            return Some(beat.rhythm);
+        }
+        for index in (0..bar_index).rev() {
+            if let Some(beat) =
+                voice_at(index).and_then(|voice| {
+                    voice.beats.iter().rev().find(|beat| {
+                        !crate::inspect::is_grace_beat(beat) && has_playable_note(beat)
+                    })
+                })
+            {
+                return Some(beat.rhythm);
+            }
+        }
+    }
+    None
+}
+
 /// Serialises a document to a compact, deterministic MusicXML score.
 pub fn write(doc: &Document) -> String {
     let mut xml = String::from(
@@ -58,6 +126,33 @@ pub fn write(doc: &Document) -> String {
                 if let Some(voice) = bar.voices.first() {
                     for (beat_index, beat) in voice.beats.iter().enumerate() {
                         let grace = crate::inspect::is_grace_beat(beat);
+                        let grace_on_beat = beat.notes.iter().any(|note| {
+                            note.techniques
+                                .contains(&crate::model::Technique::Grace { on_beat: true })
+                        });
+                        let steal = if grace {
+                            adjacent_rhythm(
+                                doc,
+                                bar_index,
+                                track_index,
+                                0,
+                                beat_index,
+                                grace_on_beat,
+                            )
+                            .map(|adjacent| {
+                                let (n, d) = adjacent.as_fraction();
+                                let percentage = (100.0 * d as f64 / (32.0 * n as f64)).min(100.0);
+                                let direction = if grace_on_beat {
+                                    "steal-time-following"
+                                } else {
+                                    "steal-time-previous"
+                                };
+                                format!(" {direction}=\"{percentage:.2}\"")
+                            })
+                            .unwrap_or_default()
+                        } else {
+                            String::new()
+                        };
                         let (n, d) = beat.rhythm.as_fraction();
                         let duration = n.saturating_mul(1920) / d;
                         if beat.notes.is_empty() {
@@ -70,7 +165,7 @@ pub fn write(doc: &Document) -> String {
                             for (chord, note) in beat.notes.iter().enumerate() {
                                 xml.push_str("<note>");
                                 if grace {
-                                    xml.push_str("<grace/>");
+                                    xml.push_str(&format!("<grace{steal}/>"));
                                 }
                                 if chord > 0 {
                                     xml.push_str("<chord/>");

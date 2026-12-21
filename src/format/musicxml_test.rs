@@ -59,12 +59,119 @@ fn grace_notes_are_marked_without_consuming_measure_duration() {
 
     let xml = write(&doc);
     let grace_note = xml
-        .split_once("<note><grace/>")
+        .split_once("<note><grace")
         .expect("grace note is marked")
         .1
         .split_once("</note>")
         .expect("grace note is closed")
         .0;
-    assert!(grace_note.starts_with("<pitch>"));
+    let pitch = grace_note.find("<pitch>").expect("grace pitch follows");
+    assert!(grace_note[..pitch].ends_with("/>"));
+    assert!(xml.contains("<grace steal-time-previous=\""));
     assert!(!grace_note.contains("<duration>"));
+}
+
+#[test]
+fn on_beat_grace_steals_time_from_the_following_note() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+
+    assert!(write(&doc).contains("<grace steal-time-following=\""));
+}
+
+#[test]
+fn grace_time_steal_uses_adjacent_measure_at_barline() {
+    let mut doc = crate::fixtures::power_chords();
+    let first_master = doc.master_bars[0].clone();
+    let first_bar_id = first_master.bar_ids[0] as u32;
+    let first_bar = doc
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == first_bar_id)
+        .unwrap();
+    for beat in &mut first_bar.voices[0].beats {
+        beat.rhythm = crate::model::Rhythm::new(crate::model::NoteValue::Quarter);
+    }
+    first_bar.voices[0].beats[3].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    let mut second_bar = first_bar.clone();
+    second_bar.id = 1000;
+    second_bar.voices[0].id = 1000;
+    second_bar.voices[0].beats[0].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: false });
+    doc.bars.push(second_bar);
+    doc.master_bars.truncate(1);
+    doc.master_bars.push(crate::model::MasterBar {
+        index: 1,
+        bar_ids: vec![1000],
+        ..first_master
+    });
+
+    let xml = write(&doc);
+    assert!(xml.contains("<grace steal-time-following=\"12.50\"/>"));
+    assert!(xml.contains("<grace steal-time-previous=\"12.50\"/>"));
+}
+
+#[test]
+fn grace_time_steal_skips_missing_bars_when_searching_across_barline() {
+    let mut doc = crate::fixtures::power_chords();
+    let first_master = doc.master_bars[0].clone();
+    let first_bar_id = first_master.bar_ids[0] as u32;
+    let first_bar = doc
+        .bars
+        .iter_mut()
+        .find(|bar| bar.id == first_bar_id)
+        .unwrap();
+    first_bar.voices[0].beats.last_mut().unwrap().notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    let mut following_bar = first_bar.clone();
+    following_bar.id = 1000;
+    following_bar.voices[0].id = 1000;
+    doc.bars.push(following_bar);
+    doc.master_bars.truncate(1);
+    doc.master_bars.push(crate::model::MasterBar {
+        index: 1,
+        bar_ids: vec![-1],
+        ..first_master.clone()
+    });
+    doc.master_bars.push(crate::model::MasterBar {
+        index: 2,
+        bar_ids: vec![1000],
+        ..first_master
+    });
+
+    assert!(write(&doc).contains("<grace steal-time-following=\"12.50\"/>"));
+}
+
+#[test]
+fn grace_time_steal_skips_rests_and_pitchless_beats() {
+    let mut doc = crate::fixtures::power_chords();
+    let beats = &mut doc.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    beats[2].rhythm = crate::model::Rhythm::new(crate::model::NoteValue::SixtyFourth);
+    for note in &mut beats[2].notes {
+        note.midi = None;
+    }
+    beats[3].rhythm = crate::model::Rhythm::new(crate::model::NoteValue::Quarter);
+
+    assert!(write(&doc).contains("<grace steal-time-following=\"12.50\"/>"));
+}
+
+#[test]
+fn grace_time_steal_is_capped_by_a_tiny_playable_neighbor() {
+    let mut doc = crate::fixtures::power_chords();
+    let beats = &mut doc.bars[0].voices[0].beats;
+    beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+    beats[2].rhythm = crate::model::Rhythm::new(crate::model::NoteValue::SixtyFourth);
+
+    assert!(write(&doc).contains("<grace steal-time-following=\"100.00\"/>"));
 }
