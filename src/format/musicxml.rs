@@ -58,6 +58,33 @@ pub fn write(doc: &Document) -> String {
                 if let Some(voice) = bar.voices.first() {
                     for (beat_index, beat) in voice.beats.iter().enumerate() {
                         let grace = crate::inspect::is_grace_beat(beat);
+                        let grace_on_beat = beat.notes.iter().any(|note| {
+                            note.techniques
+                                .contains(&crate::model::Technique::Grace { on_beat: true })
+                        });
+                        let steal = if grace {
+                            voice
+                                .beats
+                                .get(if grace_on_beat {
+                                    beat_index + 1
+                                } else {
+                                    beat_index.saturating_sub(1)
+                                })
+                                .filter(|_| grace_on_beat || beat_index > 0)
+                                .map(|adjacent| {
+                                    let (n, d) = adjacent.rhythm.as_fraction();
+                                    let percentage = 100.0 * d as f64 / (32.0 * n as f64);
+                                    let direction = if grace_on_beat {
+                                        "steal-time-following"
+                                    } else {
+                                        "steal-time-previous"
+                                    };
+                                    format!(" {direction}=\"{percentage:.2}\"")
+                                })
+                                .unwrap_or_default()
+                        } else {
+                            String::new()
+                        };
                         let (n, d) = beat.rhythm.as_fraction();
                         let duration = n.saturating_mul(1920) / d;
                         if beat.notes.is_empty() {
@@ -70,7 +97,7 @@ pub fn write(doc: &Document) -> String {
                             for (chord, note) in beat.notes.iter().enumerate() {
                                 xml.push_str("<note>");
                                 if grace {
-                                    xml.push_str("<grace/>");
+                                    xml.push_str(&format!("<grace{steal}/>"));
                                 }
                                 if chord > 0 {
                                     xml.push_str("<chord/>");

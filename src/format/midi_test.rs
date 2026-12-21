@@ -138,10 +138,71 @@ fn grace_note_uses_the_last_32nd_before_the_next_beat_without_advancing_it() {
     beats[1].notes[0]
         .techniques
         .push(Technique::Grace { on_beat: false });
-    let bytes = write(&source);
+    let grace_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    let events = written_note_events(&write(&source));
+    assert!(events.contains(&(420, true, grace_pitch)));
+    assert!(events.contains(&(480, false, grace_pitch)));
+}
 
-    assert!(bytes.windows(3).any(|window| window == [0x83, 0x24, 0x90]));
-    assert!(bytes.windows(2).any(|window| window == [60, 0x80]));
+#[test]
+fn grace_note_duration_is_one_32nd_and_on_beat_grace_uses_following_time() {
+    let mut source = crate::fixtures::power_chords();
+    let beats = &mut source.bars[0].voices[0].beats;
+    let grace_pitch = beats[1].notes[0].midi.unwrap() as u8;
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    let bytes = write(&source);
+    let events = written_note_events(&bytes);
+    assert!(events.contains(&(480, true, grace_pitch)));
+    assert!(events.contains(&(540, false, grace_pitch)));
+}
+
+fn written_note_events(bytes: &[u8]) -> Vec<(u32, bool, u8)> {
+    let mut chunk = 14;
+    let conductor_length =
+        u32::from_be_bytes(bytes[chunk + 4..chunk + 8].try_into().unwrap()) as usize;
+    chunk += 8 + conductor_length;
+    let length = u32::from_be_bytes(bytes[chunk + 4..chunk + 8].try_into().unwrap()) as usize;
+    let track = &bytes[chunk + 8..chunk + 8 + length];
+    let mut events = Vec::new();
+    let mut cursor = 0;
+    let mut tick = 0;
+    while cursor < track.len() {
+        let (delta, consumed) = read_varint(&track[cursor..]);
+        cursor += consumed;
+        tick += delta;
+        let status = track[cursor];
+        cursor += 1;
+        if status == 0xff {
+            cursor += 1;
+            let (length, consumed) = read_varint(&track[cursor..]);
+            cursor += consumed + length as usize;
+        } else {
+            let pitch = track[cursor];
+            let velocity = track[cursor + 1];
+            if matches!(status & 0xf0, 0x80 | 0x90) {
+                events.push((tick, status & 0xf0 == 0x90 && velocity != 0, pitch));
+            }
+            cursor += if matches!(status & 0xf0, 0xc0 | 0xd0) {
+                1
+            } else {
+                2
+            };
+        }
+    }
+    events
+}
+
+fn read_varint(bytes: &[u8]) -> (u32, usize) {
+    let mut value = 0;
+    for (index, byte) in bytes.iter().copied().enumerate() {
+        value = (value << 7) | u32::from(byte & 0x7f);
+        if byte & 0x80 == 0 {
+            return (value, index + 1);
+        }
+    }
+    panic!("unterminated MIDI variable-length quantity");
 }
 
 #[test]

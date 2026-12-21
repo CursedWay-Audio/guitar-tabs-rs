@@ -144,21 +144,35 @@ pub fn write(doc: &Document) -> Vec<u8> {
                 let bar_dynamics = bar_dynamics(bar, bar_start);
                 for (voice_index, voice) in bar.voices.iter().enumerate() {
                     cursor = bar_start;
+                    let mut on_beat_grace = 0;
                     for (beat_index, beat) in voice.beats.iter().enumerate() {
                         let grace = crate::inspect::is_grace_beat(beat);
+                        let grace_on_beat = beat.notes.iter().any(|note| {
+                            note.techniques
+                                .contains(&Technique::Grace { on_beat: true })
+                        });
+                        let grace_length = 60;
+                        let onset = if grace {
+                            if grace_on_beat {
+                                cursor + on_beat_grace
+                            } else {
+                                cursor.saturating_sub(grace_length)
+                            }
+                        } else {
+                            cursor + on_beat_grace
+                        };
                         if let Some(verses) = lyrics.get(&(master_index, voice_index, beat_index)) {
                             absolute.extend(
                                 verses
                                     .iter()
                                     .filter(|text| !text.is_empty())
-                                    .map(|text| (cursor, TrackEvent::Lyric(text))),
+                                    .map(|text| (onset, TrackEvent::Lyric(text))),
                             );
                         }
-                        let duration = if grace { 60 } else { ticks(beat.rhythm) };
-                        let onset = if grace {
-                            cursor.saturating_sub(60)
+                        let duration = if grace {
+                            grace_length
                         } else {
-                            cursor
+                            ticks(beat.rhythm).saturating_sub(on_beat_grace)
                         };
                         let base_velocity = bar_dynamics
                             .iter()
@@ -176,8 +190,8 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 let tied = note.techniques.contains(&Technique::TieDestination);
                                 match open_notes.get(&(voice_index, pitch)) {
                                     // A tie continues the sounding note instead of striking it again.
-                                    Some(&off) if tied && !grace && absolute[off].0 == cursor => {
-                                        absolute[off].0 = cursor + duration;
+                                    Some(&off) if tied && !grace && absolute[off].0 == onset => {
+                                        absolute[off].0 = onset + duration;
                                     }
                                     _ => {
                                         absolute.push((
@@ -189,7 +203,7 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                             ]),
                                         ));
                                         absolute.push((
-                                            cursor + duration,
+                                            onset + duration,
                                             TrackEvent::Note([0x80 | channel, pitch, 0]),
                                         ));
                                         open_notes.insert((voice_index, pitch), absolute.len() - 1);
@@ -197,8 +211,11 @@ pub fn write(doc: &Document) -> Vec<u8> {
                                 }
                             }
                         }
-                        if !grace {
-                            cursor += duration;
+                        if grace && grace_on_beat {
+                            on_beat_grace += grace_length;
+                        } else if !grace {
+                            cursor += ticks(beat.rhythm);
+                            on_beat_grace = 0;
                         }
                     }
                     bar_end = bar_end.max(cursor);

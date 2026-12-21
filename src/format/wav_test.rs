@@ -164,6 +164,36 @@ fn grace_note_plays_for_a_32nd_before_the_next_beat_without_advancing_it() {
 }
 
 #[test]
+fn on_beat_grace_steals_a_32nd_from_the_following_note() {
+    let mut document = one_bar_document();
+    let beats = &mut document.bars[0].voices[0].beats;
+    beats[1].notes = beats[0].notes.clone();
+    beats[1].notes[0]
+        .techniques
+        .push(Technique::Grace { on_beat: true });
+    beats[2].notes = beats[0].notes.clone();
+
+    let performance = compile_performance_events(&document).unwrap();
+    let note_on_samples = performance
+        .events
+        .iter()
+        .filter_map(|event| {
+            matches!(event.message, PerformanceMessage::NoteOn { .. }).then_some(event.sample)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(note_on_samples, vec![0, 22_050, 22_050 + 2_756]);
+    assert_eq!(
+        performance
+            .events
+            .iter()
+            .filter(|event| event.sample == 22_050 + 2_756
+                && event.message == PerformanceMessage::NoteOff { note: 60 })
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn compiler_expands_repeats_and_applies_tempo_changes() {
     let mut document = one_bar_document();
     document.master_bars[0].repeat_start = true;

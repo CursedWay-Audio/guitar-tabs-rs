@@ -145,18 +145,31 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                     voice_velocities.resize(velocity_slot + 1, 80);
                 }
                 let mut onset_whole_notes = 0.0f64;
+                let mut on_beat_grace = 0.0f64;
                 for beat in &voice.beats {
                     let grace = inspect::is_grace_beat(beat);
+                    let grace_on_beat = beat.notes.iter().any(|note| {
+                        note.techniques
+                            .contains(&Technique::Grace { on_beat: true })
+                    });
                     if let Some(dynamic) = beat.dynamic.as_deref() {
                         voice_velocities[velocity_slot] = dynamic_velocity(dynamic)?;
                     }
                     let beat_duration = fraction_as_f64(beat.rhythm.as_fraction())?;
-                    let onset = if grace {
+                    let onset = if grace && grace_on_beat {
+                        onset_whole_notes + on_beat_grace
+                    } else if grace {
                         (onset_whole_notes - 1.0 / 32.0).max(0.0)
+                    } else if on_beat_grace > 0.0 {
+                        onset_whole_notes + on_beat_grace
                     } else {
                         onset_whole_notes
                     };
-                    let duration = if grace { 1.0 / 32.0 } else { beat_duration };
+                    let duration = if grace {
+                        1.0 / 32.0
+                    } else {
+                        (beat_duration - on_beat_grace).max(0.0)
+                    };
                     let onset_seconds = bar_start + whole_notes_to_seconds(onset, tempo);
                     let duration_seconds = whole_notes_to_seconds(duration, tempo);
                     let velocity = voice_velocities[velocity_slot];
@@ -236,8 +249,11 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                             message: PerformanceMessage::NoteOff { note: midi },
                         });
                     }
-                    if !grace {
+                    if grace && grace_on_beat {
+                        on_beat_grace += 1.0 / 32.0;
+                    } else if !grace {
                         onset_whole_notes += beat_duration;
+                        on_beat_grace = 0.0;
                     }
                 }
             }

@@ -59,12 +59,24 @@ fn grace_notes_are_marked_without_consuming_measure_duration() {
 
     let xml = write(&doc);
     let grace_note = xml
-        .split_once("<note><grace/>")
+        .split_once("<note><grace")
         .expect("grace note is marked")
         .1
         .split_once("</note>")
         .expect("grace note is closed")
         .0;
-    assert!(grace_note.starts_with("<pitch>"));
+    let pitch = grace_note.find("<pitch>").expect("grace pitch follows");
+    assert!(grace_note[..pitch].ends_with("/>"));
+    assert!(xml.contains("<grace steal-time-previous=\""));
     assert!(!grace_note.contains("<duration>"));
+}
+
+#[test]
+fn on_beat_grace_steals_time_from_the_following_note() {
+    let mut doc = crate::fixtures::power_chords();
+    doc.bars[0].voices[0].beats[1].notes[0]
+        .techniques
+        .push(crate::model::Technique::Grace { on_beat: true });
+
+    assert!(write(&doc).contains("<grace steal-time-following=\""));
 }
