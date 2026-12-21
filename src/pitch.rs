@@ -179,6 +179,9 @@ fn validate_playability(
 
 /// Transposes every pitched note chromatically, preserving its string where possible.
 ///
+/// To retune a track whose frets cannot follow instead of failing, use
+/// [`transpose_with`] with [`OffFretboard::Retune`].
+///
 /// # Errors
 ///
 /// Returns [`PitchError::InvalidSelection`] if the document has no bars, and
@@ -191,6 +194,105 @@ pub fn transpose(doc: &mut Document, semitones: i32) -> Result<(), PitchError> {
         .ok_or_else(|| PitchError::InvalidSelection("empty document".into()))?;
     transpose_selected(doc, None, 0, end, semitones)
 }
+/// What [`transpose_with`] does with a track whose written frets cannot follow
+/// the interval, because a shifted note would land below the nut.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum OffFretboard {
+    /// Refuse the whole edit with [`PitchError::Unplayable`], as [`transpose`] does.
+    #[default]
+    Strict,
+    /// Move every string of that track's tuning by the interval and keep its
+    /// written strings and frets, as a guitarist tuning down would. The capo
+    /// stays. Tracks whose frets can follow are transposed as with [`transpose`].
+    Retune,
+}
+
+/// Transposes every pitched note chromatically and decides with `off` what
+/// happens to a track whose fretting cannot follow.
+///
+/// Returns the zero-based indexes of the tracks that were retuned instead of
+/// refretted (always empty with [`OffFretboard::Strict`]). The document is
+/// changed only when the whole edit succeeds.
+///
+/// ```
+/// use guitar_tabs::{fixtures, pitch::{self, OffFretboard}};
+///
+/// // Power chords on drop B start on the open low string.
+/// let mut doc = fixtures::power_chords();
+/// pitch::retune_preserve_fingering(&mut doc, 0, "Drop B")?;
+/// assert!(pitch::transpose_with(&mut doc.clone(), -2, OffFretboard::Strict).is_err());
+/// assert_eq!(pitch::transpose_with(&mut doc, -2, OffFretboard::Retune)?, vec![0]);
+/// assert_eq!(pitch::preset_name_for_tuning(&doc.tracks[0].tuning), Some("Drop A"));
+/// # Ok::<(), pitch::PitchError>(())
+/// ```
+///
+/// # Errors
+///
+/// Returns [`PitchError::InvalidSelection`] if the document has no bars,
+/// [`PitchError::Unplayable`] if a note ends up off the fretboard (with
+/// [`OffFretboard::Strict`], or on a string the tuning does not have), and
+/// [`PitchError::InvalidTuning`] if retuning would move an open string outside 0..=127.
+pub fn transpose_with(
+    doc: &mut Document,
+    semitones: i32,
+    off: OffFretboard,
+) -> Result<Vec<usize>, PitchError> {
+    let end = doc
+        .master_bars
+        .len()
+        .checked_sub(1)
+        .ok_or_else(|| PitchError::InvalidSelection("empty document".into()))?;
+    let mut retuned = Vec::new();
+    if off == OffFretboard::Retune {
+        for track in 0..doc.tracks.len() {
+            if !doc.tracks[track].is_percussion() && !frets_follow(doc, track, end, semitones)? {
+                retuned.push(track);
+            }
+        }
+    }
+    let mut result = doc.clone();
+    for track in 0..result.tracks.len() {
+        if !retuned.contains(&track) {
+            transpose_selected(&mut result, Some(track), 0, end, semitones)?;
+            continue;
+        }
+        let tuning = &mut result.tracks[track].tuning;
+        for open in tuning.iter_mut() {
+            *open += semitones;
+        }
+        if tuning.iter().any(|open| !(0..=127).contains(open)) {
+            return Err(PitchError::InvalidTuning);
+        }
+        each_note_mut(&mut result, Some(track), 0, end, |_, _, note| {
+            note.midi = note.midi.map(|midi| midi + semitones);
+        })?;
+        validate_playability(&result, Some(track), 0, end)?;
+    }
+    *doc = result;
+    Ok(retuned)
+}
+
+/// Whether every fretted note of `track` stays at or above the nut when its
+/// fret moves by `semitones`, as [`transpose`] moves it.
+fn frets_follow(
+    doc: &Document,
+    track: usize,
+    end: usize,
+    semitones: i32,
+) -> Result<bool, PitchError> {
+    for (_, _, bar, packed) in note_indices(doc, Some(track), 0, end)? {
+        let beat = &doc.bars[bar].voices[packed / 1_000_000].beats[packed % 1_000_000];
+        if beat
+            .notes
+            .iter()
+            .any(|note| note.midi.is_some() && note.fret.is_some_and(|fret| fret + semitones < 0))
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Transposes one track over an inclusive bar range.
 ///
 /// # Errors

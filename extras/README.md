@@ -13,6 +13,18 @@ cargo run --manifest-path extras/Cargo.toml -- from-midi take.mid take.gp --trac
 cargo run --manifest-path extras/Cargo.toml -- tempo-map song.gp --json
 ```
 
+`transpose` moves every pitched note by a number of semitones and re-frets it.
+A note that would fall below the nut (`-2` on drop B, where the low string is
+played open) is an error and nothing is written. With `--retune`, such a track
+keeps its strings and frets and its whole tuning moves by the interval instead
+(drop B becomes drop A); the capo stays. Tracks whose frets can follow are
+re-fretted as usual:
+
+```sh
+$ tabs transpose riff.gp lower.gp -2 --retune
+retuned track 1 by -2 semitones
+```
+
 `from-midi` builds a score from a MIDI transcription, one `--track` per output
 track: `[SOURCE=]NAME:guitar|bass|drums[:TUNING]`. SOURCE is a one-based MIDI
 track number or a MIDI track name and defaults to NAME; TUNING lists note names
@@ -60,6 +72,7 @@ one-based. Errors go to stderr as `{"error": "..."}` with exit status 2.
 | `tab` | `file`, `track`, `start`, `end`, `tab` (the rendered text) |
 | `diff` | `left` and `right` (`file`, `tracks`, `bars`, `notes`); `title`, `artist`, `bar_count`; `tracks[]` (`kind`: added, removed, renamed, retuned); `sections[]`, `meters[]`, `tempo[]` (`bar`, `from`, `to`); `bars[]` (`track`, `bar`, `kind`: added, removed, changed, with `beats`, `notes_added`, `notes_removed`); `changed[]` (`track`, `bar`) |
 | commands that write a score (including `from-midi`) | `command`, `input`, `output`, `tracks`, `bars`, `notes` of the written file |
+| `transpose --retune` | as above, plus `retuned[]`: the track numbers whose tuning moved |
 | `midi` | `command`, `input`, `output`, `bytes` |
 | `tempo-map` | `markers[]` (`bar`, `quarter_notes`, `time_seconds`, `bpm`, `numerator`, `denominator`, `linear`) |
 

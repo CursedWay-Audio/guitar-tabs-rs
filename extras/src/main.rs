@@ -17,6 +17,7 @@ use guitar_tabs::format::midi;
 use guitar_tabs::format::midi_import::{self, Instrument, Options, Source, TrackSpec};
 use guitar_tabs::format::WriteFormat;
 use guitar_tabs::pitch::names::parse_note_name;
+use guitar_tabs::pitch::OffFretboard;
 use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
 
@@ -352,11 +353,48 @@ where
     output(command, &args[0], &args[1], &document)
 }
 
+/// `tabs transpose <input.gp> <output.gp> <semitones> [--retune]`: with
+/// `--retune`, a track whose frets cannot follow keeps them and moves its tuning.
 fn transpose(args: &[String]) -> CliResult<(String, Value)> {
-    transform("transpose", args, |document| {
-        pitch::transpose(document, args[2].parse()?).map_err(debug_error)?;
+    let retune = args.iter().any(|arg| arg == "--retune");
+    let args: Vec<String> = args
+        .iter()
+        .filter(|arg| *arg != "--retune")
+        .cloned()
+        .collect();
+    let off = if retune {
+        OffFretboard::Retune
+    } else {
+        OffFretboard::Strict
+    };
+    let mut retuned = Vec::new();
+    let (mut text, mut value) = transform("transpose", &args, |document| {
+        let semitones = args[2].parse()?;
+        retuned = pitch::transpose_with(document, semitones, off).map_err(|error| {
+            let hint = matches!(error, pitch::PitchError::Unplayable { .. }) && !retune;
+            let hint = if hint {
+                "; pass --retune to retune the track instead"
+            } else {
+                ""
+            };
+            format!("{}{hint}", debug_error(error))
+        })?;
         Ok(())
-    })
+    })?;
+    if retune {
+        let tracks: Vec<usize> = retuned.iter().map(|track| track + 1).collect();
+        if !tracks.is_empty() {
+            let list = tracks
+                .iter()
+                .map(usize::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let noun = if tracks.len() == 1 { "track" } else { "tracks" };
+            text = format!("retuned {noun} {list} by {} semitones", args[2]);
+        }
+        value["retuned"] = json!(tracks);
+    }
+    Ok((text, value))
 }
 
 fn retune(args: &[String]) -> CliResult<(String, Value)> {
