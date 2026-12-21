@@ -159,3 +159,33 @@ fn a_pick_stroke_set_after_reading_is_saved_even_when_notes_are_patched_in_place
         Some(crate::model::PickStroke::Up)
     );
 }
+
+#[test]
+fn a_score_with_chord_diagrams_saves_unchanged_byte_for_byte() {
+    let bytes = Gp::write(&crate::fixtures::chord_diagrams()).unwrap();
+    let doc = Gp::read(&bytes).unwrap();
+    assert!(doc.bars[0].voices[0].beats[0].chord_diagram.is_some());
+    assert_eq!(Gp::write(&doc).unwrap(), bytes);
+}
+
+#[test]
+fn a_note_edit_keeps_diagrams_the_model_does_not_hold() {
+    // A collection item no beat shows has no place in the model; patching in place keeps it.
+    let payload = write::write(&crate::fixtures::chord_diagrams()).replacen(
+        "<Items>",
+        "<Items><Item id=\"40\" name=\"Spare\"/>",
+        1,
+    );
+    let bytes = container::write_entries(&scratch_entries(&payload, 1).unwrap()).unwrap();
+    let mut doc = Gp::read(&bytes).unwrap();
+    doc.bars[0].voices[0].beats[0].notes[0].fret = Some(12);
+    let saved = Gp::write(&doc).unwrap();
+    let saved_payload = container::read_payload(&saved).unwrap();
+    assert!(saved_payload.contains("<Item id=\"40\" name=\"Spare\"/>"));
+    let restored = Gp::read(&saved).unwrap();
+    assert_eq!(restored.bars[0].voices[0].beats[0].notes[0].fret, Some(12));
+    assert_eq!(
+        restored.bars[0].voices[0].beats[0].chord_diagram,
+        doc.bars[0].voices[0].beats[0].chord_diagram
+    );
+}

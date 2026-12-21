@@ -604,3 +604,86 @@ fn a_track_with_two_staves_keeps_its_first_and_counts_the_other() {
         "the first staff's bar stays the track's bar"
     );
 }
+
+/// A staff diagram collection in the spelling Guitar Pro 7 and 8 use: frets relative to the
+/// base fret, fingers as positions, display flags as properties, a chord-theory child the
+/// model does not hold, and an item with a name and no grid.
+const GP_DIAGRAMS: &str = "<Property name=\"DiagramCollection\"><Items>\
+<Item id=\"7\" name=\"Am\"><Diagram stringCount=\"6\" fretCount=\"4\" baseFret=\"0\" barsStates=\"1 1 1 1 1 1\">\
+<Fret string=\"1\" fret=\"0\"/><Fret string=\"2\" fret=\"2\"/><Fret string=\"3\" fret=\"2\"/>\
+<Fret string=\"4\" fret=\"1\"/><Fret string=\"5\" fret=\"0\"/>\
+<Fingering><Position finger=\"Middle\" fret=\"2\" string=\"2\"/><Position finger=\"Rank\" fret=\"2\" string=\"3\"/>\
+<Position finger=\"Index\" fret=\"1\" string=\"4\"/><Position finger=\"None\" fret=\"0\" string=\"5\"/></Fingering>\
+<Property name=\"ShowName\" type=\"bool\" value=\"true\"/><Property name=\"ShowDiagram\" type=\"bool\" value=\"true\"/>\
+<Property name=\"ShowFingering\" type=\"bool\" value=\"false\"/></Diagram>\
+<Chord><KeyNote step=\"A\" accidental=\"Natural\"/></Chord></Item>\
+<Item id=\"9\" name=\"B5\"><Diagram stringCount=\"6\" fretCount=\"5\" baseFret=\"6\">\
+<Fret string=\"1\" fret=\"1\"/><Fret string=\"2\" fret=\"3\"/><Fret string=\"9\" fret=\"3\"/></Diagram></Item>\
+<Item id=\"12\" name=\"N.C.\"/></Items></Property>";
+
+fn with_chords_on_beats(payload: &str) -> String {
+    [7, 9, 12, 99]
+        .iter()
+        .enumerate()
+        .fold(payload.to_string(), |payload, (beat, chord)| {
+            payload.replacen(
+                &format!("<Beat id=\"{beat}\">"),
+                &format!("<Beat id=\"{beat}\"><Chord>{chord}</Chord>"),
+                1,
+            )
+        })
+}
+
+fn read_diagrams(payload: &str) -> Vec<Option<ChordDiagram>> {
+    parse(payload).unwrap().bars[0].voices[0].beats[..4]
+        .iter()
+        .map(|beat| beat.chord_diagram.clone())
+        .collect()
+}
+
+fn expected_gp_diagrams() -> Vec<Option<ChordDiagram>> {
+    let mut am = ChordDiagram::new(
+        "Am",
+        vec![None, Some(0), Some(2), Some(2), Some(1), Some(0)],
+    );
+    am.fret_count = 4;
+    am.fingers[2] = Some(Finger::Middle);
+    am.fingers[3] = Some(Finger::Ring);
+    am.fingers[4] = Some(Finger::Index);
+    am.show_fingering = false;
+    let mut b5 = ChordDiagram::new("B5", vec![None, Some(7), Some(9), None, None, None]);
+    b5.base_fret = 6;
+    let mut no_chord = ChordDiagram::new("N.C.", Vec::new());
+    no_chord.show_diagram = false;
+    no_chord.show_fingering = false;
+    vec![Some(am), Some(b5), Some(no_chord), None]
+}
+
+#[test]
+fn chord_diagrams_are_read_from_the_staff_collection_by_the_beat_chord_id() {
+    let payload = super::super::write::write(&crate::fixtures::repeated_frets()).replacen(
+        "<Staff><Properties>",
+        &format!("<Staff><Properties>{GP_DIAGRAMS}"),
+        1,
+    );
+    assert_eq!(
+        read_diagrams(&with_chords_on_beats(&payload)),
+        expected_gp_diagrams()
+    );
+}
+
+#[test]
+fn guitar_pro_6_chord_diagrams_are_read_from_the_track_properties() {
+    let payload = super::super::write::write(&crate::fixtures::repeated_frets()).replacen(
+        "<Track id=\"0\">",
+        &format!(
+            "<Track id=\"0\"><Properties>{}</Properties>",
+            GP_DIAGRAMS.replace("DiagramCollection", "ChordCollection")
+        ),
+        1,
+    );
+    assert_eq!(
+        read_diagrams(&with_chords_on_beats(&payload)),
+        expected_gp_diagrams()
+    );
+}

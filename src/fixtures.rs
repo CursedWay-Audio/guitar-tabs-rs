@@ -101,6 +101,7 @@ fn beat(ids: &mut Ids, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
         notes,
         dynamic: None,
         pick_stroke: None,
+        chord_diagram: None,
     }
 }
 
@@ -557,6 +558,54 @@ pub fn short_meter_overfull() -> Document {
     )
 }
 
+/// Power chords with chord diagrams above them: open E5 and A5, G5 at the third fret with
+/// its fingers marked, a single note with no diagram, and E5 again. The beats sound what their
+/// diagrams show, and E5 appears twice, so a format that keeps one table of diagrams per track
+/// has to resolve both beats to the same entry.
+pub fn chord_diagrams() -> Document {
+    let mut ids = Ids::default();
+    let tun = TUNING_E_STANDARD;
+    let e5 = ChordDiagram::new("E5", vec![Some(0), Some(2), Some(2), None, None, None]);
+    let a5 = ChordDiagram::new("A5", vec![None, Some(0), Some(2), Some(2), None, None]);
+    let mut g5 = ChordDiagram::new("G5", vec![Some(3), Some(5), Some(5), None, None, None]);
+    g5.base_fret = 2;
+    g5.fingers[..3].copy_from_slice(&[
+        Some(Finger::Index),
+        Some(Finger::Ring),
+        Some(Finger::Pinky),
+    ]);
+    let strum = |ids: &mut Ids, value: NoteValue, diagram: &ChordDiagram| {
+        let notes = (0u32..)
+            .zip(&diagram.frets)
+            .filter_map(|(string, fret)| Some(fretted(ids, string, (*fret)?, &tun, Vec::new())))
+            .collect();
+        Beat {
+            chord_diagram: Some(diagram.clone()),
+            ..beat(ids, Rhythm::new(value), notes)
+        }
+    };
+    let first = vec![
+        strum(&mut ids, NoteValue::Half, &e5),
+        strum(&mut ids, NoteValue::Half, &a5),
+    ];
+    let mut second = vec![strum(&mut ids, NoteValue::Half, &g5)];
+    let single = fretted(&mut ids, 0, 0, &tun, Vec::new());
+    second.push(beat(
+        &mut ids,
+        Rhythm::new(NoteValue::Quarter),
+        vec![single],
+    ));
+    second.push(strum(&mut ids, NoteValue::Quarter, &e5));
+    let bars = vec![bar(&mut ids, "G2", first), bar(&mut ids, "G2", second)];
+    assemble(
+        "chord diagrams",
+        vec![guitar("gtr", &tun)],
+        bars,
+        vec![(4, 4); 2],
+        vec![],
+    )
+}
+
 /// Every fixture, for tests that want to sweep all of them.
 pub fn all() -> Vec<(&'static str, Document)> {
     vec![
@@ -569,6 +618,7 @@ pub fn all() -> Vec<(&'static str, Document)> {
         ("meters_and_sections", meters_and_sections()),
         ("bass_line", bass_line()),
         ("tempo_changes", tempo_changes()),
+        ("chord_diagrams", chord_diagrams()),
     ]
 }
 

@@ -125,13 +125,15 @@ pub(super) fn drum_articulation(track: &Track, note: &crate::model::Note) -> Opt
 }
 
 /// The whole `<Track>` element. `pitched_index` counts the pitched tracks
-/// before this one; name, metadata and lyrics are already XML.
+/// before this one; name, metadata, lyrics and the `<Items>` of the
+/// staff's chord-diagram collections are already XML.
 pub(super) fn track_xml(
     track: &Track,
     pitched_index: usize,
     name: &str,
     metadata: &str,
     lyrics: &str,
+    diagrams: &str,
 ) -> String {
     let template = template(track);
     let percussion = track.is_percussion();
@@ -188,6 +190,7 @@ pub(super) fn track_xml(
             "{{color}}" => out.push_str(&format!("{r} {g} {b}")),
             "{{metadata}}" => out.push_str(metadata),
             "{{lyrics}}" => out.push_str(lyrics),
+            "{{diagrams}}" => out.push_str(diagrams),
             "{{parameters}}" => out.push_str(&parameters.join(" ")),
             "{{flags}}" => out.push_str(&flags),
             "{{program}}" => {

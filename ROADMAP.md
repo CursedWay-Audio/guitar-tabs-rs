@@ -23,7 +23,7 @@ Each item links its issue; the issue holds the details and the discussion.
 ## 0.3 — complete GP coverage
 
 - [ ] Lyrics (#43).
-- [ ] Chord diagrams (#44).
+- [x] Chord diagrams (#44).
 - [ ] Automations: tempo, volume, pan (#45).
 - [ ] Stylesheets and extended properties (#46).
 - [x] A diff API for two versions of a score (#47).

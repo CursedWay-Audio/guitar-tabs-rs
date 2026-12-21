@@ -222,6 +222,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
                     notes: note.into_iter().collect(),
                     dynamic: None,
                     pick_stroke: None,
+                    chord_diagram: None,
                 });
                 event_index += 1;
             }

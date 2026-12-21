@@ -458,6 +458,7 @@ fn finger_bars(
                 notes,
                 dynamic: None,
                 pick_stroke: None,
+                chord_diagram: None,
             });
         }
         generated.push((

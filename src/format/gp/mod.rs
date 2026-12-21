@@ -5,6 +5,7 @@
 //! container layout, the XML tree, the note-value spellings — so the core model
 //! never learns what a file looks like.
 
+mod chords;
 mod container;
 mod dom;
 mod instrument;

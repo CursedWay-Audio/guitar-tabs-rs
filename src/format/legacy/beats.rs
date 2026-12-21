@@ -194,6 +194,7 @@ impl Reader<'_, '_> {
             notes,
             dynamic: dynamic_name(ts.dynamic),
             pick_stroke: fx.pick_stroke,
+            chord_diagram: None,
         }))
     }
 

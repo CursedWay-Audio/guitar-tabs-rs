@@ -338,3 +338,19 @@ fn tempo_changes_survive_round_trip() {
         "re-saving a score with tempo map must be byte-deterministic"
     );
 }
+
+#[test]
+fn chord_diagrams_survive_save_and_load() {
+    let shown = |doc: &Document| {
+        doc.bars
+            .iter()
+            .flat_map(|bar| &bar.voices)
+            .flat_map(|voice| &voice.beats)
+            .map(|beat| beat.chord_diagram.clone())
+            .collect::<Vec<_>>()
+    };
+    let before = fixtures::chord_diagrams();
+    let after = guitar_tabs::load(&guitar_tabs::save(&before).expect("save")).expect("reload");
+    assert!(shown(&before).iter().flatten().count() > 0);
+    assert_eq!(shown(&after), shown(&before));
+}

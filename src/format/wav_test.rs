@@ -52,6 +52,7 @@ fn one_bar_document() -> Document {
             },
             dynamic: if index == 0 { Some("F".into()) } else { None },
             pick_stroke: None,
+            chord_diagram: None,
         })
         .collect();
     Document {

@@ -226,6 +226,35 @@ fn the_secondary_channel_is_never_the_percussion_channel() {
 fn lyrics_are_inserted_once_without_expanding_template_markers_in_text() {
     let song = crate::fixtures::power_chords();
     let lyrics = "<Lyrics><Line><Text><![CDATA[{{id}}]]></Text><Offset>0</Offset></Line></Lyrics>";
-    let track = track_xml(&song.tracks[0], 0, "Track", "", lyrics);
+    let track = track_xml(&song.tracks[0], 0, "Track", "", lyrics, "");
     assert_eq!(track.matches(lyrics).count(), 1);
+}
+
+#[test]
+fn every_template_fills_both_staff_diagram_collections() {
+    let items = "<Items><Item id=\"0\" name=\"E5\"/></Items>";
+    let mut bass = crate::fixtures::bass_line().tracks[0].clone();
+    bass.midi_program = Some(33);
+    let mut clean = crate::fixtures::power_chords().tracks[0].clone();
+    clean.midi_program = Some(25);
+    let tracks = [
+        crate::fixtures::power_chords().tracks[0].clone(),
+        clean,
+        bass,
+        crate::fixtures::drum_patterns().tracks[0].clone(),
+    ];
+    for track in &tracks {
+        let xml = track_xml(track, 0, "Track", "", "", items);
+        for name in ["DiagramCollection", "DiagramWorkingSet"] {
+            let property = format!("<Property name=\"{name}\">{items}</Property>");
+            assert_eq!(
+                xml.matches(&property).count(),
+                1,
+                "{name} of {}",
+                track.name
+            );
+        }
+        let empty = track_xml(track, 0, "Track", "", "", "<Items/>");
+        assert!(empty.contains("<Property name=\"DiagramCollection\"><Items/></Property>"));
+    }
 }

@@ -71,6 +71,7 @@ pub(super) fn build_bass_bar(
                 }],
                 dynamic: (chunk_index == 0 && hit.accent).then(|| "F".to_string()),
                 pick_stroke: None,
+                chord_diagram: None,
             });
         }
         cursor = hit.step.saturating_add(duration);
@@ -92,6 +93,7 @@ fn append_rest_beats(beats: &mut Vec<Beat>, steps: u32) {
         notes: Vec::new(),
         dynamic: None,
         pick_stroke: None,
+        chord_diagram: None,
     }));
 }
 
@@ -144,6 +146,7 @@ fn build_bar(notes: Vec<Vec<Note>>) -> Bar {
                     notes,
                     dynamic: None,
                     pick_stroke: None,
+                    chord_diagram: None,
                 })
                 .collect(),
         }],

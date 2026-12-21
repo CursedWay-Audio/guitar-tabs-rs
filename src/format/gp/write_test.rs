@@ -418,3 +418,80 @@ fn a_tuning_set_after_reading_is_saved_even_when_notes_are_patched_in_place() {
         doc.bars[0].voices[0].beats[0].notes[0].midi
     );
 }
+
+fn shown_diagrams(doc: &Document) -> Vec<Option<ChordDiagram>> {
+    doc.bars
+        .iter()
+        .flat_map(|bar| &bar.voices)
+        .flat_map(|voice| &voice.beats)
+        .map(|beat| beat.chord_diagram.clone())
+        .collect()
+}
+
+#[test]
+fn chord_diagrams_are_written_and_read_back_on_their_beats() {
+    let doc = crate::fixtures::chord_diagrams();
+    let restored = parse(&write(&doc)).unwrap();
+    assert_eq!(shown_diagrams(&restored), shown_diagrams(&doc));
+    assert!(shown_diagrams(&doc)
+        .iter()
+        .flatten()
+        .any(|d| d.base_fret > 0));
+}
+
+#[test]
+fn a_diagram_shown_twice_is_one_item_of_the_staff_collection() {
+    let payload = write(&crate::fixtures::chord_diagrams());
+    let collection = payload
+        .split("<Property name=\"DiagramCollection\"><Items>")
+        .nth(1)
+        .and_then(|rest| rest.split("</Items>").next())
+        .expect("a diagram collection");
+    assert_eq!(collection.matches("<Item ").count(), 3, "E5, A5 and G5");
+    // E5 is item 0, so both of its beats name it.
+    assert_eq!(payload.matches("<Chord>0</Chord>").count(), 2);
+    assert_eq!(payload.matches("<Chord>").count(), 4);
+    // Guitar Pro reads the working set beside the collection; both hold every item.
+    let working_set = payload
+        .split("<Property name=\"DiagramWorkingSet\"><Items>")
+        .nth(1)
+        .and_then(|rest| rest.split("</Items>").next());
+    assert_eq!(working_set, Some(collection));
+}
+
+#[test]
+fn a_track_without_chord_diagrams_writes_empty_collections_and_no_beat_chord() {
+    let payload = write(&crate::fixtures::power_chords());
+    assert!(payload.contains("<Property name=\"DiagramCollection\"><Items/></Property>"));
+    assert!(payload.contains("<Property name=\"DiagramWorkingSet\"><Items/></Property>"));
+    assert!(!payload.contains("<Item "));
+    assert!(!payload.contains("<Chord>"));
+}
+
+#[test]
+fn a_chord_name_with_markup_characters_survives() {
+    let mut doc = crate::fixtures::chord_diagrams();
+    let beat = &mut doc.bars[0].voices[0].beats[0];
+    let diagram = beat.chord_diagram.as_mut().unwrap();
+    diagram.name = "E5 \"<&amp;>\" 'x'".into();
+    diagram.show_name = false;
+    let restored = parse(&write(&doc)).unwrap();
+    assert_eq!(shown_diagrams(&restored), shown_diagrams(&doc));
+}
+
+#[test]
+fn a_chord_diagram_set_after_reading_is_saved_even_when_notes_are_patched_in_place() {
+    use super::super::Gp;
+    use crate::format::{ReadFormat, WriteFormat};
+    let bytes = Gp::write(&crate::fixtures::power_chords()).unwrap();
+    let mut doc = Gp::read(&bytes).unwrap();
+    let diagram = ChordDiagram::new("D5", vec![Some(0), Some(0), Some(0), None, None, None]);
+    doc.bars[0].voices[0].beats[0].chord_diagram = Some(diagram.clone());
+    doc.bars[0].voices[0].beats[0].notes[0].fret = Some(1);
+    let saved = Gp::read(&Gp::write(&doc).unwrap()).unwrap();
+    assert_eq!(
+        saved.bars[0].voices[0].beats[0].chord_diagram,
+        Some(diagram)
+    );
+    assert_eq!(saved.bars[0].voices[0].beats[0].notes[0].fret, Some(1));
+}
