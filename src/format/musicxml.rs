@@ -57,6 +57,7 @@ pub fn write(doc: &Document) -> String {
             if let Some(bar) = doc.bars.iter().find(|bar| bar.id == id as u32) {
                 if let Some(voice) = bar.voices.first() {
                     for (beat_index, beat) in voice.beats.iter().enumerate() {
+                        let grace = crate::inspect::is_grace_beat(beat);
                         let (n, d) = beat.rhythm.as_fraction();
                         let duration = n.saturating_mul(1920) / d;
                         if beat.notes.is_empty() {
@@ -68,6 +69,9 @@ pub fn write(doc: &Document) -> String {
                         } else {
                             for (chord, note) in beat.notes.iter().enumerate() {
                                 xml.push_str("<note>");
+                                if grace {
+                                    xml.push_str("<grace/>");
+                                }
                                 if chord > 0 {
                                     xml.push_str("<chord/>");
                                 }
@@ -80,9 +84,10 @@ pub fn write(doc: &Document) -> String {
                                 } else {
                                     xml.push_str("<rest/>");
                                 }
-                                xml.push_str(&format!(
-                                    "<duration>{duration}</duration><voice>1</voice>"
-                                ));
+                                if !grace {
+                                    xml.push_str(&format!("<duration>{duration}</duration>"));
+                                }
+                                xml.push_str("<voice>1</voice>");
                                 if let (Some(string), Some(fret)) = (note.string, note.fret) {
                                     xml.push_str(&format!(
                                         "<notations><technical><string>{string}</string><fret>{fret}</fret></technical></notations>"

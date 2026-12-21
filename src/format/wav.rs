@@ -146,13 +146,19 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                 }
                 let mut onset_whole_notes = 0.0f64;
                 for beat in &voice.beats {
+                    let grace = inspect::is_grace_beat(beat);
                     if let Some(dynamic) = beat.dynamic.as_deref() {
                         voice_velocities[velocity_slot] = dynamic_velocity(dynamic)?;
                     }
                     let beat_duration = fraction_as_f64(beat.rhythm.as_fraction())?;
-                    let onset_seconds =
-                        bar_start + whole_notes_to_seconds(onset_whole_notes, tempo);
-                    let duration_seconds = whole_notes_to_seconds(beat_duration, tempo);
+                    let onset = if grace {
+                        (onset_whole_notes - 1.0 / 32.0).max(0.0)
+                    } else {
+                        onset_whole_notes
+                    };
+                    let duration = if grace { 1.0 / 32.0 } else { beat_duration };
+                    let onset_seconds = bar_start + whole_notes_to_seconds(onset, tempo);
+                    let duration_seconds = whole_notes_to_seconds(duration, tempo);
                     let velocity = voice_velocities[velocity_slot];
                     for note in &beat.notes {
                         let midi = if channel == 9 {
@@ -230,7 +236,9 @@ pub fn compile_performance_events(document: &Document) -> Result<CompiledPerform
                             message: PerformanceMessage::NoteOff { note: midi },
                         });
                     }
-                    onset_whole_notes += beat_duration;
+                    if !grace {
+                        onset_whole_notes += beat_duration;
+                    }
                 }
             }
         }
