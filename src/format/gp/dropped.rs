@@ -9,11 +9,14 @@ use crate::error::Result;
 use crate::format::Dropped;
 
 /// Counts what the reader recognises but drops, in a stable order.
-pub(super) fn dropped(root: &Element, entries: &[String]) -> Result<Vec<Dropped>> {
+pub(super) fn dropped(root: &Element, entries: &[(String, Vec<u8>)]) -> Result<Vec<Dropped>> {
     let (_, automations) = super::automations::read(root)?;
     let stylesheets = entries
         .iter()
-        .filter(|name| name.contains("Stylesheet"))
+        .filter(|(name, data)| {
+            name.contains("Stylesheet")
+                && !(name == super::stylesheet::ENTRY && super::stylesheet::decode(data).is_some())
+        })
         .count();
     Ok([("automations", automations), ("stylesheets", stylesheets)]
         .into_iter()

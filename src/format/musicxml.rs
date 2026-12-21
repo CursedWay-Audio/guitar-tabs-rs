@@ -568,6 +568,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             .map(|(track, lyrics)| (track as u32, lyrics))
             .collect(),
         automations: Vec::new(),
+        stylesheet: None,
         extra_staves: Default::default(),
         source: None,
     };

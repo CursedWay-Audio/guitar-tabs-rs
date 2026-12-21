@@ -30,6 +30,7 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
         payload,
         entries,
         lyrics: Default::default(),
+        stylesheet: None,
     });
 
     crate::edits::remove_track(&mut doc, 4).unwrap();

@@ -157,6 +157,7 @@ fn assemble(
         tempo_map: vec![],
         key: None,
         automations: Vec::new(),
+        stylesheet: None,
         extra_staves: Default::default(),
         lyrics: Default::default(),
         source: None,

@@ -34,7 +34,7 @@ fn counts_stylesheet_entries() {
         "Content/score.gpif",
         "Content/Stylesheets/0",
     ]
-    .map(String::from);
+    .map(|name| (name.to_string(), Vec::new()));
     assert_eq!(
         dropped(&root("<GPIF/>"), &entries).expect("reads"),
         [Dropped {

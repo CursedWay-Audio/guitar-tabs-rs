@@ -18,9 +18,11 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) mod automation;
 mod chord;
+mod stylesheet;
 mod track;
 pub use automation::{tempo_map_of, Automation, AutomationValue, BeatUnit};
 pub use chord::{ChordDiagram, Finger, DEFAULT_DIAGRAM_FRETS};
+pub use stylesheet::{StyleValue, Stylesheet};
 
 /// Written note value. `Sixteenth` serialises as `16th`, which is what Guitar
 /// Pro itself writes -- a writer that emits `Sixteenth` produces a file Guitar
@@ -439,6 +441,8 @@ pub struct Document {
     // Read through `automations`, which keeps the tempo entries in step with `tempo_map`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) automations: Vec<Automation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) stylesheet: Option<Stylesheet>,
     /// Initial key signature, when present in the source.
     pub key: Option<KeySignature>,
     // Staves beyond the first of a track, by track id: the model keeps one staff per track.
@@ -461,6 +465,7 @@ pub(crate) struct SourceState {
     pub baseline: String,
     pub entries: Vec<(String, Vec<u8>)>,
     pub lyrics: BTreeMap<u32, TrackLyrics>,
+    pub stylesheet: Option<Stylesheet>,
 }
 
 impl Document {
