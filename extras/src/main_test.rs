@@ -207,6 +207,53 @@ fn transpose_with_retune_moves_the_tuning_and_keeps_the_frets() {
 }
 
 #[test]
+fn restring_moves_a_track_to_seven_strings_in_either_mode() {
+    let scratch = Scratch::new("restring");
+    let song = scratch.score("song.gp", &fixtures::power_chords());
+    let tuning = "35,40,45,50,55,59,64";
+
+    let shapes = scratch.path("shapes.gp");
+    let report = json(&["restring", &song, &shapes, tuning]);
+    assert_eq!(report["command"], "restring");
+    let written = score(&shapes).expect("readable");
+    assert_eq!(written.tracks[0].tuning.len(), 7);
+
+    let adapted = scratch.path("adapted.gp");
+    json(&[
+        "restring", &song, &adapted, tuning, "--adapt", "--track", "1",
+    ]);
+    let original = fixtures::power_chords();
+    let pitches = |document: &guitar_tabs::Document| {
+        document
+            .bars
+            .iter()
+            .flat_map(|bar| &bar.voices)
+            .flat_map(|voice| &voice.beats)
+            .flat_map(|beat| &beat.notes)
+            .map(|note| note.midi)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        pitches(&score(&adapted).expect("readable")),
+        pitches(&original)
+    );
+}
+
+#[test]
+fn restring_reports_bad_arguments_and_writes_nothing() {
+    let scratch = Scratch::new("restring-bad");
+    let song = scratch.score("song.gp", &fixtures::power_chords());
+    let out = scratch.path("out.gp");
+    for extra in [vec!["--track", "9"], vec!["--octave-up"], vec!["--track"]] {
+        let mut args = vec!["restring", &song, &out, "35,40,45,50,55,59,64"];
+        args.extend(extra);
+        let result = execute(args.iter().map(|arg| arg.to_string()).collect());
+        assert!(result.is_err(), "{args:?}");
+    }
+    assert!(!Path::new(&out).exists(), "nothing is written");
+}
+
+#[test]
 fn diff_text_shows_what_changed_and_where() {
     let scratch = Scratch::new("diff-text");
     let original = fixtures::power_chords();
