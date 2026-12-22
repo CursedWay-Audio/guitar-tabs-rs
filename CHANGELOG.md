@@ -3,6 +3,15 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.13.0 - 2026-12-22
+
+### Features
+- Read and write chord diagrams (#187) (a31e108)
+- Restring command and file facade (#188) (86bd71d)
+- Report automations and stylesheets the .gp reader drops (#189) (dcb4ee4)
+- Report elements the reader drops (#190) (6857df7)
+- Read and write automations, stylesheets and extended properties (#192) (01a2018)
+
 ## v0.12.0 - 2026-12-21
 
 ### Bug Fixes
