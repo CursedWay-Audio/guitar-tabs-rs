@@ -24,14 +24,15 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
     ];
     let payload = write::write(&doc);
     let container = container::write_payload_with_entries(&payload, &entries).unwrap();
-    doc.source = Some(SourceState {
+    doc.source = Some(std::sync::Arc::new(SourceState {
+        id: 0,
         container,
         baseline: payload.clone(),
         payload,
         entries,
         lyrics: Default::default(),
         stylesheet: None,
-    });
+    }));
 
     crate::edits::remove_track(&mut doc, 4).unwrap();
     crate::edits::remove_track(&mut doc, 3).unwrap();

@@ -7,6 +7,7 @@ fn add_empty_drum_track(doc: &mut Document) -> usize {
     let track_index = crate::edits::create_track(
         doc,
         crate::model::Track {
+            origin: None,
             id: 0,
             name: "Drums".into(),
             color: None,
@@ -27,6 +28,7 @@ fn add_empty_drum_track(doc: &mut Document) -> usize {
         let id = first_id + u32::try_from(bar_index).unwrap();
         master.bar_ids[track_index] = i32::try_from(id).unwrap();
         doc.bars.push(crate::model::Bar {
+            origin: None,
             extended_properties: Vec::new(),
             id,
             clef: Some("Neutral".into()),
@@ -34,6 +36,7 @@ fn add_empty_drum_track(doc: &mut Document) -> usize {
                 id,
                 beats: (0..16)
                     .map(|beat_id| Beat {
+                        origin: None,
                         extended_properties: Vec::new(),
                         id: beat_id,
                         rhythm: Rhythm::new(NoteValue::Sixteenth),

@@ -97,6 +97,7 @@ fn gcd(mut left: u32, mut right: u32) -> u32 {
 }
 fn rest_beat(id: &mut u32, ticks: u32, division: u32) -> Result<Beat> {
     let beat = Beat {
+        origin: None,
         extended_properties: Vec::new(),
         id: *id,
         rhythm: rhythm_from_ticks(ticks, division)?,
@@ -544,6 +545,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         let last = notes.partition_point(|(tick, _, _)| *tick < bar_end);
         for (tick, pitch, note_id) in &notes[first..last] {
             events.entry(*tick).or_default().push(Note {
+                origin: None,
                 id: *note_id,
                 midi: Some(i32::from(*pitch)),
                 string: None,
@@ -563,6 +565,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             let next_tick = event_ticks.get(event_index + 1).copied().unwrap_or(bar_end);
             let rhythm = rhythm_from_ticks(next_tick - tick, division)?;
             beats.push(Beat {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: beat_id,
                 rhythm,
@@ -581,6 +584,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             i32::try_from(b).map_err(|_| Error::Malformed("MIDI bar id is too large".into()))?,
         );
         bar_values.push(Bar {
+            origin: None,
             extended_properties: Vec::new(),
             id: u32::try_from(b)
                 .map_err(|_| Error::Malformed("MIDI bar id is too large".into()))?,
@@ -593,9 +597,11 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         });
     }
     let document = Document {
+        donors: Vec::new(),
         title: "MIDI import".into(),
         artist: String::new(),
         tracks: vec![Track {
+            origin: None,
             id: 0,
             name: "MIDI".into(),
             color: None,
@@ -612,6 +618,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         }],
         master_bars: (0..bars)
             .map(|i| MasterBar {
+                origin: None,
                 extended_properties: Vec::new(),
                 index: i,
                 time: (4, 4),

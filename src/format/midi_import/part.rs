@@ -153,6 +153,7 @@ impl Part {
             .map(|beats| {
                 let id = Ids::next(&mut ids.bar);
                 Bar {
+                    origin: None,
                     extended_properties: Vec::new(),
                     id,
                     clef: Some(clef.into()),
@@ -166,6 +167,7 @@ impl Part {
     /// the drum pitch as articulation for drums. Ids are set when written.
     fn notes(&self, layout: &Layout, spec: &TrackSpec) -> Result<Vec<Vec<Note>>> {
         let note = |midi: i32| Note {
+            origin: None,
             id: 0,
             midi: Some(midi),
             string: None,
@@ -327,6 +329,7 @@ impl Part {
                 })
                 .collect();
             beats[bar].push(Beat {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: Ids::next(&mut ids.beat),
                 rhythm,

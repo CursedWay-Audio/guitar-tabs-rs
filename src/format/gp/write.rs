@@ -93,6 +93,23 @@ fn track_lyrics_xml(lines: &[LyricLine]) -> String {
     xml
 }
 
+/// The `<Rhythm>` element of a written value.
+pub(super) fn rhythm_xml(id: usize, r: Rhythm) -> String {
+    let dot = if r.dots > 0 {
+        format!("<AugmentationDot count=\"{}\"/>", r.dots)
+    } else {
+        String::new()
+    };
+    let tup = r
+        .tuplet
+        .map(|(n, d)| format!("<PrimaryTuplet num=\"{n}\" den=\"{d}\"/>"))
+        .unwrap_or_default();
+    format!(
+        "<Rhythm id=\"{id}\"><NoteValue>{}</NoteValue>{dot}{tup}</Rhythm>",
+        super::note_value::spell(r.value)
+    )
+}
+
 /// Serialises a [`Document`] to a GPIF payload.
 pub(crate) fn write(doc: &Document) -> String {
     // one entry per distinct rhythm, addressed by id
@@ -409,21 +426,7 @@ pub(crate) fn write(doc: &Document) -> String {
     let rhythms: String = table
         .iter()
         .enumerate()
-        .map(|(i, r)| {
-            let dot = if r.dots > 0 {
-                format!("<AugmentationDot count=\"{}\"/>", r.dots)
-            } else {
-                String::new()
-            };
-            let tup = r
-                .tuplet
-                .map(|(n, d)| format!("<PrimaryTuplet num=\"{n}\" den=\"{d}\"/>"))
-                .unwrap_or_default();
-            format!(
-                "<Rhythm id=\"{i}\"><NoteValue>{}</NoteValue>{dot}{tup}</Rhythm>",
-                super::note_value::spell(r.value)
-            )
-        })
+        .map(|(i, r)| rhythm_xml(i, *r))
         .collect();
 
     let master: String = doc
@@ -512,133 +515,6 @@ pub(crate) fn write(doc: &Document) -> String {
         cdata(&doc.title),
         cdata(&doc.artist)
     )
-}
-
-fn replace_value(region: &str, property: &str, child: &str, value: &str) -> Option<String> {
-    let marker = format!("<Property name=\"{property}\">");
-    let start = region.find(&marker)? + marker.len();
-    let open = format!("<{child}>");
-    let close = format!("</{child}>");
-    let child_start = region[start..].find(&open)? + start + open.len();
-    let child_end = region[child_start..].find(&close)? + child_start;
-    let mut out = region.to_string();
-    out.replace_range(child_start..child_end, value);
-    Some(out)
-}
-
-/// Patches model-owned scalar note fields into retained GPIF, preserving all
-/// elements the model does not own. Structural edits fall back to regeneration.
-pub(crate) fn patch_source(doc: &Document, source: &str) -> Option<String> {
-    if source.contains("name=\"GeneratorMetadata\"")
-        || doc
-            .tracks
-            .iter()
-            .any(|track| track.generator_metadata.is_some())
-    {
-        return None;
-    }
-    // The capo, the tuning and the pick strokes live outside the notes, so a
-    // change to any of them needs regeneration.
-    let source_doc = super::parse::parse(source).ok()?;
-    if !source_doc
-        .tracks
-        .iter()
-        .map(|t| &t.tuning)
-        .eq(doc.tracks.iter().map(|t| &t.tuning))
-    {
-        return None;
-    }
-    if !source_doc
-        .tracks
-        .iter()
-        .map(|t| t.capo)
-        .eq(doc.tracks.iter().map(|t| t.capo.max(0)))
-    {
-        return None;
-    }
-    if !pick_strokes(&source_doc).eq(pick_strokes(doc)) {
-        return None;
-    }
-    // A beat's diagram lives in its staff's collection, outside the notes too.
-    if !chord_diagrams(&source_doc).eq(chord_diagrams(doc)) {
-        return None;
-    }
-    if extended_properties(&source_doc) != extended_properties(doc) {
-        return None;
-    }
-    let ids = source
-        .match_indices("<Note id=\"")
-        .filter_map(|(start, _)| {
-            let begin = start + 10;
-            let end = source[begin..].find('\"')? + begin;
-            source[begin..end].parse::<u32>().ok()
-        })
-        .collect::<Vec<_>>();
-    let notes = doc
-        .bars
-        .iter()
-        .flat_map(|bar| bar.voices.iter())
-        .flat_map(|voice| voice.beats.iter())
-        .flat_map(|beat| beat.notes.iter())
-        .collect::<Vec<_>>();
-    if ids.len() != notes.len() {
-        return None;
-    }
-    let mut output = source.to_string();
-    for (id, note) in ids.into_iter().zip(notes) {
-        let marker = format!("<Note id=\"{id}\"");
-        let start = output.find(&marker)?;
-        let end = output[start..].find("</Note>")? + start + "</Note>".len();
-        let mut region = output[start..end].to_string();
-        if let Some(midi) = note.midi {
-            if let Some(next) = replace_value(&region, "Midi", "Number", &midi.to_string()) {
-                region = next;
-            }
-        }
-        if let Some(fret) = note.fret {
-            if let Some(next) = replace_value(&region, "Fret", "Fret", &fret.to_string()) {
-                region = next;
-            }
-        }
-        if let Some(string) = note.string {
-            if let Some(next) = replace_value(&region, "String", "String", &string.to_string()) {
-                region = next;
-            }
-        }
-        output.replace_range(start..end, &region);
-    }
-    super::automations::patch(&output, &source_doc, doc)
-}
-
-/// Every master bar's, bar's and beat's settings, in document order.
-fn extended_properties(doc: &Document) -> Vec<&[ExtendedProperty]> {
-    let master = doc.master_bars.iter().map(|m| &m.extended_properties);
-    let bars = doc.bars.iter().map(|bar| &bar.extended_properties);
-    let beats = doc
-        .bars
-        .iter()
-        .flat_map(|bar| &bar.voices)
-        .flat_map(|voice| &voice.beats)
-        .map(|beat| &beat.extended_properties);
-    master.chain(bars).chain(beats).map(Vec::as_slice).collect()
-}
-
-/// Every beat's pick stroke, in document order.
-fn pick_strokes(doc: &Document) -> impl Iterator<Item = Option<PickStroke>> + '_ {
-    doc.bars
-        .iter()
-        .flat_map(|bar| &bar.voices)
-        .flat_map(|voice| &voice.beats)
-        .map(|beat| beat.pick_stroke)
-}
-
-/// Every beat's chord diagram, in document order.
-fn chord_diagrams(doc: &Document) -> impl Iterator<Item = Option<&ChordDiagram>> + '_ {
-    doc.bars
-        .iter()
-        .flat_map(|bar| &bar.voices)
-        .flat_map(|voice| &voice.beats)
-        .map(|beat| beat.chord_diagram.as_ref())
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ pub(super) fn build_drum_bar(steps: u32, hits: &[DrumHit]) -> Bar {
     for hit in hits {
         if let Some(slot) = notes.get_mut(hit.step as usize) {
             slot.push(Note {
+                origin: None,
                 id: 0,
                 midi: Some(i32::from(hit.midi)),
                 string: None,
@@ -57,10 +58,12 @@ pub(super) fn build_bass_bar(
                 techniques.push(crate::model::Technique::TieOrigin);
             }
             beats.push(Beat {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: 0,
                 rhythm,
                 notes: vec![Note {
+                    origin: None,
                     id: 0,
                     midi: Some(i32::from(hit.midi)),
                     string: Some(position.string),
@@ -81,6 +84,7 @@ pub(super) fn build_bass_bar(
         append_rest_beats(&mut beats, steps - cursor);
     }
     Ok(Bar {
+        origin: None,
         extended_properties: Vec::new(),
         id: 0,
         clef: Some("F4".into()),
@@ -90,6 +94,7 @@ pub(super) fn build_bass_bar(
 
 fn append_rest_beats(beats: &mut Vec<Beat>, steps: u32) {
     beats.extend(rhythm_chunks(steps).into_iter().map(|rhythm| Beat {
+        origin: None,
         extended_properties: Vec::new(),
         id: 0,
         rhythm,
@@ -137,6 +142,7 @@ fn rhythm_chunks(mut steps: u32) -> Vec<Rhythm> {
 
 fn build_bar(notes: Vec<Vec<Note>>) -> Bar {
     Bar {
+        origin: None,
         extended_properties: Vec::new(),
         id: 0,
         clef: Some("Neutral".into()),
@@ -145,6 +151,7 @@ fn build_bar(notes: Vec<Vec<Note>>) -> Bar {
             beats: notes
                 .into_iter()
                 .map(|notes| Beat {
+                    origin: None,
                     extended_properties: Vec::new(),
                     id: 0,
                     rhythm: Rhythm::new(NoteValue::Sixteenth),

@@ -8,11 +8,12 @@
 //! An item's `<Diagram>` gives its frets relative to `baseFret`, its fingers as `<Position>`
 //! elements and its display flags as boolean properties. An item without a `<Diagram>` is a chord
 //! shown by name only. The `<Chord>` child of an item (key note, bass note, degrees) is not
-//! modelled; the in-place patch path keeps it, a regenerated file does not write it.
+//! modelled; writing into the source file keeps it, a new file does not have it.
 
 use std::collections::HashMap;
 
 use super::dom::Element;
+use super::tree::{self, Node};
 use crate::model::{Beat, ChordDiagram, Document, Finger, DEFAULT_DIAGRAM_FRETS};
 
 /// The properties a reader takes diagrams from, the first one naming an id winning.
@@ -205,6 +206,46 @@ pub(super) fn beat_xml(beat: &Beat, diagrams: Option<&Vec<&ChordDiagram>>) -> St
         .unwrap_or_default()
 }
 
+/// The id under which `track` holds `diagram`, adding it to the track's
+/// collections when it does not hold it yet.
+pub(super) fn item_id(track: &mut Node, diagram: &ChordDiagram) -> Option<String> {
+    let dom = super::dom::parse_xml(&format!("<GPIF>{}</GPIF>", track.xml())).ok()?;
+    let held = collection(dom.child("Track")?);
+    let number = |id: &String| id.parse::<u64>().ok();
+    let found = held
+        .iter()
+        .filter(|(_, other)| *other == diagram)
+        .map(|(id, _)| id)
+        .min_by_key(|id| number(id));
+    if let Some(id) = found {
+        return Some(id.clone());
+    }
+    let id = held.keys().filter_map(number).max().map_or(0, |id| id + 1);
+    let item = tree::parse(&item_xml(id, diagram))
+        .ok()?
+        .child("Item")?
+        .clone();
+    let staff = track.child_mut("Staves")?.child_mut("Staff")?;
+    if staff.child("Properties").is_none() {
+        staff.insert(None, Node::leaf("Properties", ""));
+    }
+    let properties = staff.child_mut("Properties")?;
+    for name in &COLLECTIONS[..2] {
+        let has = |node: &Node| node.attr("name") == Some(*name);
+        if !properties.nodes().any(has) {
+            let mut property = Node::leaf("Property", "");
+            property.set_attr("name", name);
+            properties.insert(None, property);
+        }
+        let property = properties.nodes_mut().find(|node| has(node))?;
+        if property.child("Items").is_none() {
+            property.insert(None, Node::leaf("Items", ""));
+        }
+        property.child_mut("Items")?.insert(None, item.clone());
+    }
+    Some(id.to_string())
+}
+
 /// The `<Items>` of the staff's `DiagramCollection` and `DiagramWorkingSet` properties: `<Items/>`
 /// when there are no diagrams, as the track templates hold it, so a track without diagrams is
 /// written exactly as before. Both properties get every item.
@@ -220,7 +261,7 @@ pub(super) fn items_xml(diagrams: &[&ChordDiagram]) -> String {
     format!("<Items>{items}</Items>")
 }
 
-fn item_xml(id: usize, diagram: &ChordDiagram) -> String {
+fn item_xml(id: impl std::fmt::Display, diagram: &ChordDiagram) -> String {
     let name = escape(&diagram.name);
     let name_only = diagram.frets.is_empty()
         && diagram.show_name

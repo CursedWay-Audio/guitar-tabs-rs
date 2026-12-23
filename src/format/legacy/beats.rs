@@ -88,6 +88,7 @@ pub(crate) fn read_measures(
         for (t, track) in tracks.iter().enumerate() {
             let voices = if v.major >= 5 { 2 } else { 1 };
             let mut bar = Bar {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: 0,
                 clef: None,
@@ -190,6 +191,7 @@ impl Reader<'_, '_> {
         self.ids.beat += 1;
         let notes = if status == 1 { notes } else { Vec::new() };
         Ok(Some(Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id,
             rhythm,
@@ -466,6 +468,7 @@ impl Reader<'_, '_> {
     ) -> Note {
         if track.percussion {
             return Note {
+                origin: None,
                 id,
                 midi: Some(fret),
                 string: None,
@@ -476,6 +479,7 @@ impl Reader<'_, '_> {
         }
         let strings = track.tuning.len();
         Note {
+            origin: None,
             id,
             midi: Some(
                 track.tuning[i]

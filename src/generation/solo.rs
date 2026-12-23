@@ -208,6 +208,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
                     previous_pitch = Some(chosen.midi);
                     note_count += 1;
                     Some(Note {
+                        origin: None,
                         id: 0,
                         midi: Some(chosen.midi),
                         string: Some(chosen.string),
@@ -217,6 +218,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
                     })
                 };
                 beats.push(Beat {
+                    origin: None,
                     extended_properties: Vec::new(),
                     id: 0,
                     rhythm: *rhythm,
@@ -230,6 +232,7 @@ pub fn generate_solo(doc: &mut Document, config: &SoloConfig) -> Result<Generate
             generated_bars.push((
                 plan.bar_index,
                 Bar {
+                    origin: None,
                     extended_properties: Vec::new(),
                     id: 0,
                     clef: Some("G2".into()),
@@ -471,6 +474,7 @@ fn append_solo_track(
     let track_index = edits::create_track(
         doc,
         Track {
+            origin: None,
             id: 0,
             name: config.track_name.clone(),
             color: None,

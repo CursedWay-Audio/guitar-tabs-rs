@@ -314,6 +314,7 @@ fn refill_voice(
             source.dynamic.clone()
         };
         out.push(Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: ids.0,
             rhythm: Rhythm::new(value),

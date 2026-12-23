@@ -12,6 +12,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
                 .iter()
                 .enumerate()
                 .map(|(n_idx, &(string, fret))| Note {
+                    origin: None,
                     id: (b_idx * 10 + n_idx) as u32 + 1,
                     midi: None,
                     string: Some(string),
@@ -21,6 +22,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
                 })
                 .collect();
             Beat {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: b_idx as u32 + 1,
                 rhythm: Rhythm::new(NoteValue::Quarter),
@@ -33,6 +35,7 @@ fn make_bar(notes_per_beat: &[Vec<(u32, i32)>]) -> Bar {
         .collect();
 
     Bar {
+        origin: None,
         extended_properties: Vec::new(),
         id: 1,
         clef: None,

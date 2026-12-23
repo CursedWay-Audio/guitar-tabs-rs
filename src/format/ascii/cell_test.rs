@@ -2,6 +2,7 @@ use super::*;
 
 fn note(fret: i32, techniques: Vec<Technique>) -> Note {
     Note {
+        origin: None,
         id: 1,
         midi: Some(40 + fret),
         string: Some(0),
@@ -108,6 +109,7 @@ fn annotations_collect_row_techniques_only() {
 #[test]
 fn drum_hits_distinguish_metal_and_skins() {
     let hit = Note {
+        origin: None,
         id: 1,
         midi: Some(42),
         string: None,

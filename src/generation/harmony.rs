@@ -234,6 +234,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
                     prior_voice[slot] = Some(chosen);
                     used_strings.push(chosen.string);
                     notes.push(Note {
+                        origin: None,
                         id: 0,
                         midi: Some(chosen.midi),
                         string: Some(chosen.string),
@@ -247,6 +248,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
                     note_count += notes.len();
                 }
                 beats.push(Beat {
+                    origin: None,
                     extended_properties: Vec::new(),
                     id: 0,
                     rhythm: source_beat.rhythm,
@@ -259,6 +261,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
             voices.push(Voice { id: 0, beats });
         }
         generated_bars.push(Some(Bar {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             clef: source.clef.clone(),
@@ -268,6 +271,7 @@ pub fn generate_harmony(doc: &mut Document, config: &HarmonyConfig) -> Result<Ge
 
     let source_track = &doc.tracks[config.source_track];
     let track = Track {
+        origin: None,
         id: 0,
         name: config.track_name.clone(),
         color: source_track.color,

@@ -36,11 +36,13 @@ impl SynthBackend for MockSynth {
 fn one_bar_document() -> Document {
     let beats = (0..4)
         .map(|index| Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: index,
             rhythm: Rhythm::new(NoteValue::Quarter),
             notes: if index == 0 {
                 vec![Note {
+                    origin: None,
                     id: 1,
                     midi: Some(60),
                     string: Some(0),
@@ -57,9 +59,11 @@ fn one_bar_document() -> Document {
         })
         .collect();
     Document {
+        donors: Vec::new(),
         title: String::new(),
         artist: String::new(),
         tracks: vec![Track {
+            origin: None,
             id: 1,
             name: "Guitar".into(),
             color: None,
@@ -75,6 +79,7 @@ fn one_bar_document() -> Document {
             capo: 0,
         }],
         master_bars: vec![MasterBar {
+            origin: None,
             extended_properties: Vec::new(),
             index: 0,
             time: (4, 4),
@@ -87,6 +92,7 @@ fn one_bar_document() -> Document {
             direction: None,
         }],
         bars: vec![Bar {
+            origin: None,
             extended_properties: Vec::new(),
             id: 1,
             clef: Some("G2".into()),
@@ -266,6 +272,7 @@ fn on_beat_grace_does_not_borrow_from_pitchless_following_beats() {
         .push(Technique::Grace { on_beat: true });
     beats[2..].iter_mut().for_each(|beat| {
         beat.notes = vec![Note {
+            origin: None,
             id: 99,
             midi: None,
             string: Some(0),
@@ -361,6 +368,7 @@ fn grace_at_next_bar_start_steals_from_previous_bar_note() {
         .push(Technique::Grace { on_beat: false });
     document.bars.push(second_bar);
     document.master_bars.push(MasterBar {
+        origin: None,
         extended_properties: Vec::new(),
         index: 1,
         time: (4, 4),
@@ -402,6 +410,7 @@ fn on_beat_grace_at_bar_end_delays_next_bars_first_note() {
     second_bar.voices[0].beats[0].notes[0].midi = Some(62);
     document.bars.push(second_bar);
     document.master_bars.push(MasterBar {
+        origin: None,
         extended_properties: Vec::new(),
         index: 1,
         time: (4, 4),
@@ -503,6 +512,7 @@ fn compiler_expands_repeats_and_applies_tempo_changes() {
 
     let mut changed_tempo = one_bar_document();
     changed_tempo.master_bars.push(MasterBar {
+        origin: None,
         extended_properties: Vec::new(),
         index: 1,
         time: (4, 4),

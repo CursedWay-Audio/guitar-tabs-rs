@@ -12,10 +12,15 @@ mod dom;
 mod dropped;
 mod instrument;
 mod key;
+mod merge;
 mod note_value;
 mod parse;
+mod patch;
+mod patch_source;
 mod restyle;
 mod stylesheet;
+mod tables;
+mod tree;
 mod write;
 mod xml;
 mod xproperties;
@@ -23,6 +28,8 @@ mod xproperties;
 pub use container::{ContainerLimits, DEFAULT_CONTAINER_LIMITS};
 pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_LIMITS};
 pub use restyle::{opening_tempo, restyle, Restyle, VolumeDb};
+
+use std::sync::Arc;
 
 use crate::error::{Error, Result};
 use crate::format::{Dropped, ReadFormat, WriteFormat};
@@ -70,14 +77,15 @@ impl Gp {
         let mut doc = parse::parse_with_limits(&payload, xml_limits)?;
         let dropped = dropped::dropped(&parse_xml_with_limits(&payload, xml_limits)?, &entries)?;
         doc.stylesheet = stylesheet::read(&entries);
-        doc.source = Some(SourceState {
+        doc.source = Some(Arc::new(SourceState {
+            id: parse::fingerprint(&payload),
             container: bytes.to_vec(),
             baseline: write::write(&doc),
             payload,
             entries,
             lyrics: doc.lyrics.clone(),
             stylesheet: doc.stylesheet.clone(),
-        });
+        }));
         Ok((doc, dropped))
     }
 }
@@ -101,7 +109,6 @@ impl WriteFormat for Gp {
     const NAME: &'static str = "gp";
 
     fn write(doc: &Document) -> Result<Vec<u8>> {
-        let generated = write::write(doc);
         if let Some(source) = &doc.source {
             let mut entries = source.entries.clone();
             stylesheet::apply(
@@ -109,19 +116,20 @@ impl WriteFormat for Gp {
                 source.stylesheet.as_ref(),
                 doc.stylesheet.as_ref(),
             )?;
-            if source.baseline == generated && entries == source.entries {
+            let donors: Vec<&SourceState> = doc.donors.iter().map(Arc::as_ref).collect();
+            let patched = patch::patch(doc, source, &donors)?;
+            if patched == source.payload && entries == source.entries {
                 return Ok(source.container.clone());
             }
-            let entries = entries_for_tracks(&entries, doc.tracks.len())?;
-            let patched = (source.lyrics == doc.lyrics
-                && source.baseline.matches("<Track id=").count() == doc.tracks.len())
-            .then(|| write::patch_source(doc, &source.payload))
-            .flatten();
-            if let Some(patched) = patched {
-                return container::write_payload_with_entries(&patched, &entries);
-            }
-            return container::write_payload_with_entries(&generated, &entries);
+            // Views of an unchanged set of tracks stay as the file had them.
+            let entries = if source.baseline.matches("<Track id=").count() == doc.tracks.len() {
+                entries
+            } else {
+                entries_for_tracks(&entries, doc.tracks.len())?
+            };
+            return container::write_payload_with_entries(&patched, &entries);
         }
+        let generated = write::write(doc);
         let mut entries = scratch_entries(&generated, doc.tracks.len())?;
         stylesheet::apply(&mut entries, None, doc.stylesheet.as_ref())?;
         container::write_entries(&entries)

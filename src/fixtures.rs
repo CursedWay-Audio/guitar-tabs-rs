@@ -74,6 +74,7 @@ fn fretted(
 ) -> Note {
     let open = crate::model::open_pitch(tuning, string).expect("string within the tuning");
     Note {
+        origin: None,
         id: ids.note(),
         midi: Some(open + fret),
         string: Some(string),
@@ -85,6 +86,7 @@ fn fretted(
 
 fn hit(ids: &mut Ids, midi: i32) -> Note {
     Note {
+        origin: None,
         id: ids.note(),
         midi: Some(midi),
         string: None,
@@ -96,6 +98,7 @@ fn hit(ids: &mut Ids, midi: i32) -> Note {
 
 fn beat(ids: &mut Ids, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
     Beat {
+        origin: None,
         extended_properties: Vec::new(),
         id: ids.beat(),
         rhythm,
@@ -108,6 +111,7 @@ fn beat(ids: &mut Ids, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
 
 fn bar(ids: &mut Ids, clef: &str, beats: Vec<Beat>) -> Bar {
     Bar {
+        origin: None,
         extended_properties: Vec::new(),
         id: ids.bar(),
         clef: Some(clef.to_string()),
@@ -132,6 +136,7 @@ fn assemble(
     };
     let master_bars = (0..per.max(bars.len().min(meters.len().max(1))))
         .map(|i| MasterBar {
+            origin: None,
             extended_properties: Vec::new(),
             index: i,
             time: *meters.get(i).unwrap_or(meters.first().unwrap_or(&(4, 4))),
@@ -152,6 +157,7 @@ fn assemble(
         })
         .collect();
     Document {
+        donors: Vec::new(),
         title: title.to_string(),
         artist: "test".into(),
         tracks,
@@ -169,6 +175,7 @@ fn assemble(
 
 fn guitar(name: &str, tuning: &[i32]) -> Track {
     Track {
+        origin: None,
         id: 0,
         name: name.to_string(),
         color: Some((255, 0, 0)),
@@ -429,6 +436,7 @@ pub fn drum_patterns() -> Document {
     bars.push(bar(&mut ids, "Neutral", beats));
 
     let drums = Track {
+        origin: None,
         id: 0,
         name: "drums".into(),
         color: Some((0, 0, 255)),
@@ -498,6 +506,7 @@ pub fn bass_line() -> Document {
         bars.push(bar(&mut ids, "F4", beats));
     }
     let track = Track {
+        origin: None,
         id: 0,
         name: "bass".into(),
         color: Some((0, 255, 0)),
