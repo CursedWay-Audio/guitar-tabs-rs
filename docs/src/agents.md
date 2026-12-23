@@ -29,8 +29,9 @@ with an index in [`llms.txt`](llms.txt); the rustdoc is under
   resolves it through `Track::percussion_articulations`, then the note's own
   pitch, and treats the index as a General MIDI key only on a track with no
   kit table. An index the kit does not map resolves to `None`.
-- **Guitar Pro output.** A structural edit regenerates the file from Guitar Pro
-  track templates; settings the document leaves open come back as Guitar Pro
+- **Guitar Pro output.** A document read from `.gp` is written into that file,
+  so keep its nodes' `origin`; a document built in code is generated from Guitar
+  Pro track templates, and settings it leaves open come back as Guitar Pro
   defaults. See [Guitar Pro compatibility](formats.md#guitar-pro-compatibility).
 
 ## Task map
