@@ -257,20 +257,21 @@ fn long_score(bars: usize, notes: usize) -> Document {
     bar.voices[0].beats = vec![beat; 4];
     let master = doc.master_bars[0].clone();
     doc.tracks.truncate(1);
-    doc.bars = (0..bars as u32).map(|id| crate::model::Bar { id, ..bar.clone() }).collect();
+    doc.bars = (0..bars as u32)
+        .map(|id| crate::model::Bar { id, ..bar.clone() })
+        .collect();
     doc.master_bars = (0..bars)
         .map(|id| MasterBar {
             bar_ids: vec![id as _],
             ..master.clone()
         })
         .collect();
-    let mut id = 0;
-    for beat in doc.bars.iter_mut().flat_map(|bar| &mut bar.voices[0].beats) {
+    let beats = doc.bars.iter_mut().flat_map(|bar| &mut bar.voices[0].beats);
+    for (id, beat) in (0..).zip(beats) {
         beat.id = id;
         for note in &mut beat.notes {
             note.id = id * 8 + note.id % 8;
         }
-        id += 1;
     }
     Gp::read(&Gp::write(&doc).unwrap()).unwrap()
 }

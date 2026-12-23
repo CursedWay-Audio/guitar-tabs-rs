@@ -110,3 +110,7 @@ impl Patch<'_> {
         self.bars.emit(None, bar.xml())
     }
 }
+
+#[cfg(test)]
+#[path = "patch_staves_test.rs"]
+mod tests;

@@ -163,11 +163,6 @@ impl Node {
         }
     }
 
-    /// The text of an element [`parse_score`] left unparsed.
-    pub fn unparsed(&self) -> &str {
-        &self.open
-    }
-
     pub fn write(&self, out: &mut String) {
         out.push_str(&self.open);
         for item in &self.items {

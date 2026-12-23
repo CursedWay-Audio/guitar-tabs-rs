@@ -80,9 +80,7 @@ impl Table {
             let xml = with_id(&xml, id);
             let shared = self.shared.contains(&id);
             match self.out.get(&id) {
-                None if !shared || self.source.get(&id) == Some(&xml) => {
-                    return self.keep(id, xml)
-                }
+                None if !shared || self.source.get(&id) == Some(&xml) => return self.keep(id, xml),
                 Some(written) if shared && *written == xml => return id,
                 _ => {}
             }
