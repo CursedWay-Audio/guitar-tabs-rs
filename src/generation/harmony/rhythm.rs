@@ -103,6 +103,7 @@ pub(super) fn clamp_source_beats(beats: &[Beat], bpm: f64) -> Vec<Beat> {
     for accum in accumulated {
         if let Some(rhythm) = accum.rhythm {
             out_beats.push(Beat {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: 0,
                 rhythm,
@@ -120,6 +121,7 @@ pub(super) fn clamp_source_beats(beats: &[Beat], bpm: f64) -> Vec<Beat> {
                     (Vec::new(), None)
                 };
                 out_beats.push(Beat {
+                    origin: None,
                     extended_properties: Vec::new(),
                     id: 0,
                     rhythm,

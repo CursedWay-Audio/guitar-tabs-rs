@@ -153,6 +153,7 @@ pub fn generate_drums_from_midi_index(
         bars.push(build_drum_bar(steps, &hits));
     }
     let track = Track {
+        origin: None,
         id: 0,
         name: "Drums".into(),
         color: None,
@@ -249,6 +250,7 @@ fn generate_drums_with_profiles(
         bars.push(build_drum_bar(steps, &hits));
     }
     let track = Track {
+        origin: None,
         id: 0,
         name: "Drums".into(),
         color: None,
@@ -437,6 +439,7 @@ pub fn generate_bass_with_groupings(
         position_cursor = end;
     }
     let track = Track {
+        origin: None,
         id: 0,
         name: "Bass".into(),
         color: None,

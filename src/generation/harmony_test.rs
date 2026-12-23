@@ -51,10 +51,12 @@ fn playable_positions_obey_string_and_fret_limits() {
 #[test]
 fn clamp_source_beats_floors_fast_subdivisions_above_tempo_threshold() {
     let fast_beat = Beat {
+        origin: None,
         extended_properties: Vec::new(),
         id: 0,
         rhythm: Rhythm::new(NoteValue::ThirtySecond),
         notes: vec![Note {
+            origin: None,
             id: 0,
             midi: Some(60),
             string: Some(0),
@@ -81,6 +83,7 @@ fn clamp_source_beats_floors_fast_subdivisions_above_tempo_threshold() {
 #[test]
 fn clamp_source_beats_absorbs_trailing_short_rests_into_preceding_note() {
     let dotted_sixteenth = Beat {
+        origin: None,
         extended_properties: Vec::new(),
         id: 0,
         rhythm: Rhythm {
@@ -89,6 +92,7 @@ fn clamp_source_beats_absorbs_trailing_short_rests_into_preceding_note() {
             tuplet: None,
         },
         notes: vec![Note {
+            origin: None,
             id: 0,
             midi: Some(60),
             string: Some(0),
@@ -101,6 +105,7 @@ fn clamp_source_beats_absorbs_trailing_short_rests_into_preceding_note() {
         chord_diagram: None,
     };
     let thirty_second_rest = Beat {
+        origin: None,
         extended_properties: Vec::new(),
         id: 0,
         rhythm: Rhythm::new(NoteValue::ThirtySecond),
@@ -126,6 +131,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
     let bar_id = doc.master_bars[0].bar_ids[0];
     let bar = doc.bars.iter_mut().find(|b| b.id == bar_id as u32).unwrap();
     let note = Note {
+        origin: None,
         id: 0,
         midi: Some(50),
         string: Some(2),
@@ -135,6 +141,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
     };
     bar.voices[0].beats = vec![
         Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: Rhythm::new(NoteValue::Quarter),
@@ -144,6 +151,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
             chord_diagram: None,
         },
         Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: Rhythm::new(NoteValue::Eighth),
@@ -153,6 +161,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
             chord_diagram: None,
         },
         Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: Rhythm::new(NoteValue::ThirtySecond),
@@ -162,6 +171,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
             chord_diagram: None,
         },
         Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: Rhythm::new(NoteValue::ThirtySecond),
@@ -171,6 +181,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
             chord_diagram: None,
         },
         Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: Rhythm::new(NoteValue::Sixteenth),
@@ -180,6 +191,7 @@ fn generated_harmony_clamps_fast_subdivisions_and_adds_zero_violations() {
             chord_diagram: None,
         },
         Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: Rhythm::new(NoteValue::Half),

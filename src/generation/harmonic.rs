@@ -453,6 +453,7 @@ pub fn write_harmonic_riff(
     let mut document = Document {
         title: config.name.clone(),
         tracks: vec![Track {
+            origin: None,
             id: 1,
             name: config.name.clone(),
             color: None,
@@ -477,6 +478,7 @@ pub fn write_harmonic_riff(
             .ok_or(HarmonicError::NoVoicing)?;
         for repeat in 0..config.bars_per_chord {
             let mut bar = Bar {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: bar_id,
                 clef: None,
@@ -505,6 +507,7 @@ pub fn write_harmonic_riff(
                 .push(new_beat(beat_id, Rhythm::new(NoteValue::Whole), notes));
             document.bars.push(bar);
             document.master_bars.push(MasterBar {
+                origin: None,
                 extended_properties: Vec::new(),
                 index: document.master_bars.len(),
                 time: (4, 4),

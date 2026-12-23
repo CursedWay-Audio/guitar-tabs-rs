@@ -51,6 +51,7 @@ fn a_mapped_articulation_resolves_through_the_track_table() {
         role: DrumRole::Snare,
     }];
     let note = crate::model::Note {
+        origin: None,
         id: 1,
         midi: None,
         string: None,

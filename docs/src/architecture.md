@@ -127,9 +127,10 @@ only reads `.gp` should not compile a PDF writer.
 `thiserror` as the only dependency. Every adapter module is opt-in through its
 feature. The `gp` adapter retains the original container entries and GPIF
 payload on read so an unedited load/save can return it byte-for-byte;
-model-owned scalar note changes are patched into that retained payload, while
-structural changes fall back to deterministic regeneration, which writes
-each track from a template Guitar Pro produced (see
+edits are merged into that payload element by element (see [Keeping what the
+model does not hold](formats.md#keeping-what-the-model-does-not-hold)). A
+document without a source is generated, each track from a template Guitar Pro
+produced (see
 [Guitar Pro compatibility](formats.md#guitar-pro-compatibility)). The MIDI and
 MusicXML adapters provide read/write conversion; `ascii`, `html`, `pdf` and
 `wav` are write-only views.

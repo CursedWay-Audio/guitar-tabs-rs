@@ -2,6 +2,7 @@ use super::super::*;
 
 fn drum_note(articulation: Option<i32>, midi: Option<i32>) -> Note {
     Note {
+        origin: None,
         id: 0,
         midi,
         string: None,

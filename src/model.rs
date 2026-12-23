@@ -13,17 +13,22 @@
 //!    `previous` links. Ownership stays a tree and edits stay value-shaped.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 pub(crate) mod automation;
 mod chord;
 mod extended;
+mod origin;
+mod source;
 mod stylesheet;
 mod track;
 pub use automation::{tempo_map_of, Automation, AutomationValue, BeatUnit};
 pub use chord::{ChordDiagram, Finger, DEFAULT_DIAGRAM_FRETS};
 pub use extended::{ExtendedProperty, ExtendedValue};
+pub use origin::Origin;
+pub(crate) use source::SourceState;
 pub use stylesheet::{StyleValue, Stylesheet};
 
 /// Written note value. `Sixteenth` serialises as `16th`, which is what Guitar
@@ -262,6 +267,9 @@ pub struct Note {
     pub articulation: Option<i32>,
     /// Playing techniques applied to this note.
     pub techniques: Vec<Technique>,
+    /// The element of the opened file this stands for, when it was read from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -284,6 +292,9 @@ pub struct Beat {
     /// Guitar Pro settings of the beat.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extended_properties: Vec<ExtendedProperty>,
+    /// The element of the opened file this stands for, when it was read from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
 }
 
 /// Picking direction of a beat: a downstroke or an upstroke.
@@ -316,6 +327,9 @@ pub struct Bar {
     /// Guitar Pro settings of the bar.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extended_properties: Vec<ExtendedProperty>,
+    /// The element of the opened file this stands for, when it was read from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -342,6 +356,9 @@ pub struct MasterBar {
     /// Guitar Pro settings of the bar position.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extended_properties: Vec<ExtendedProperty>,
+    /// The element of the opened file this stands for, when it was read from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -375,6 +392,9 @@ pub struct Track {
     /// the sounding pitch is the tuning plus this plus the fret.
     #[serde(default)]
     pub capo: i32,
+    /// The element of the opened file this stands for, when it was read from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
 }
 
 /// Stable provenance and settings for a generated track.
@@ -465,18 +485,11 @@ pub struct Document {
     /// Retained source representation for adapters that can patch in place.
     #[doc(hidden)]
     #[serde(skip)]
-    pub(crate) source: Option<SourceState>,
-}
-
-/// Opaque source data retained by a format adapter for loss-preserving writes.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct SourceState {
-    pub container: Vec<u8>,
-    pub payload: String,
-    pub baseline: String,
-    pub entries: Vec<(String, Vec<u8>)>,
-    pub lyrics: BTreeMap<u32, TrackLyrics>,
-    pub stylesheet: Option<Stylesheet>,
+    pub(crate) source: Option<Arc<SourceState>>,
+    // Sources of nodes pasted from other documents.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub(crate) donors: Vec<Arc<SourceState>>,
 }
 
 impl Document {

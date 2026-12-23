@@ -173,7 +173,7 @@ fn track_channel(track: &Element) -> Option<i32> {
 /// `<Rhythm ref="N"/>`. Writing the index as element text instead produces a
 /// file neither Guitar Pro nor a correct reader can resolve, and every note
 /// silently becomes a quarter.
-fn rhythm_table(root: &Element) -> Vec<(u32, Rhythm)> {
+pub(super) fn rhythm_table(root: &Element) -> Vec<(u32, Rhythm)> {
     root.child("Rhythms")
         .into_iter()
         .flat_map(|r| r.children_named("Rhythm"))
@@ -243,6 +243,8 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         return Err(Error::Malformed("root element is not <GPIF>".into()));
     }
     let score = root.child("Score");
+    let source = fingerprint(xml);
+    let origin = |id: u32| Some(Origin { source, id });
 
     let mut doc = Document {
         title: score
@@ -299,6 +301,11 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             .unwrap_or(0)
             .max(0);
         doc.tracks.push(Track {
+            origin: origin(
+                t.attr("id")
+                    .and_then(|a| a.parse().ok())
+                    .unwrap_or(i as u32),
+            ),
             id: t
                 .attr("id")
                 .and_then(|a| a.parse().ok())
@@ -366,6 +373,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             None => (4, 4),
         };
         doc.master_bars.push(MasterBar {
+            origin: origin(i as u32),
             index: i,
             time,
             section: m
@@ -467,6 +475,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
     let build_note = |id: i32| -> Option<Note> {
         let n = note_els[*note_ix.get(&id)?];
         Some(Note {
+            origin: origin(id as u32),
             id: id as u32,
             midi: n.property("Midi").and_then(|p| num(p.child("Number"))),
             string: n
@@ -489,6 +498,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         let pick_stroke = techniques::pick_stroke_of(b);
         let let_ring = b.child("LetRing").is_some() || b.has_property("LetRing");
         Some(Beat {
+            origin: origin(id as u32),
             id: id as u32,
             rhythm: rhythm_ix
                 .get(&r)
@@ -548,6 +558,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         .flat_map(|b| b.children_named("Bar"))
     {
         doc.bars.push(Bar {
+            origin: b.attr("id").and_then(|a| a.parse().ok()).and_then(origin),
             id: b.attr("id").and_then(|a| a.parse().ok()).unwrap_or(0),
             clef: b.child_text("Clef").map(str::to_string),
             voices: b
@@ -629,6 +640,15 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
         }
     }
     Ok(doc)
+}
+
+/// The identity of a score, which the origins of its nodes carry.
+pub(super) fn fingerprint(xml: &str) -> u64 {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(xml.as_bytes());
+    let mut first = [0; 8];
+    first.copy_from_slice(&digest[..8]);
+    u64::from_be_bytes(first)
 }
 
 /// The alternate-ending passes of a master bar as a mask (pass 1 is bit zero). Guitar Pro 7 and 8

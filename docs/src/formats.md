@@ -172,11 +172,28 @@ importer can report them. This includes trill, wide
 vibrato, whammy bar, and a pick stroke on a note or with a direction other than
 `Down` or `Up` (a beat's `Down` or `Up` stroke is `Beat::pick_stroke`, written back as
 the beat's `PickStroke` property). Regenerated files do not write these markers;
-an unchanged source file can retain its original GPIF through the in-place patch path.
+a document read from a `.gp` file keeps them in the source it is written back into.
 
-Unknown GP container entries and unmodelled GPIF content are retained where the
-adapter can patch the edited model in place; structural edits fall back to
-deterministic regeneration.
+### Keeping what the model does not hold
+
+A document read from a `.gp` file keeps that file, and `Gp::write` writes the
+edits into it rather than regenerating it. Each track, master bar, bar, beat and
+note carries a `model::Origin` naming the element it was read from. The writer
+compares what it would write for the node as read with what it would write for
+it now, and changes only what differs in the source element. So unknown elements
+and attributes, extra staves and container entries stay; content moves and is
+copied with its node, and goes when the node is deleted. An unchanged document
+is written back byte for byte. A node without an origin is written as for a new
+file.
+
+- `Document::source_bytes` returns the opened file. To restore a saved state,
+  read those bytes again and set the saved nodes, with their origins, on the
+  result.
+- Before pasting nodes from another document, call `Document::add_source` with
+  it; without that they are written from the model alone.
+- The kept source is not part of the native JSON format.
+- `.gpx`, `.gp3`, `.gp4` and `.gp5` files are not kept: saving one writes a new
+  `.gp` from the model.
 
 ### Chord diagrams
 
@@ -192,9 +209,9 @@ Guitar Pro keeps one table of diagrams per staff (`DiagramCollection`, with a
 `ChordCollection`) and a beat names an entry by id in its `<Chord>`. The reader
 resolves the ids; the writer builds both tables back from the beats, one item per
 distinct diagram in the order the bars show them. Two things the model does not
-hold are kept only by the in-place patch path: an item no beat shows, and an
-item's chord analysis (key note, bass note, degrees). A diagram set or changed
-after reading makes the writer regenerate rather than patch. The legacy GP3 to
+hold are kept only when the document keeps its source: an item no beat shows,
+and an item's chord analysis (key note, bass note, degrees). A diagram set or
+changed after reading takes a matching item of the track's table or adds one. The legacy GP3 to
 GP5 readers still report chord diagrams as dropped.
 
 ### Automations, stylesheet and extended properties
@@ -209,16 +226,15 @@ only, not against a file from Guitar Pro.
 
 `format::gp::Gp::read_with_report` reports what a `.gp` file holds that the model
 does not: `automations` and `stylesheets` it cannot decode, and `extended
-properties` elsewhere or with another value type. The in-place patch path keeps
-them; regeneration does not.
+properties` elsewhere or with another value type. A document that keeps its
+source writes them back; a new file does not have them.
 
 ## Guitar Pro compatibility
 
-Two write paths exist. An edit that keeps every note (a transposition, a refret)
-patches the original GPIF in place and keeps everything Guitar Pro wrote. Any
-structural edit (`slice`, `append`, `remove_track`, generated tracks), and a
-change to a track's tuning, capo or a beat's pick stroke, regenerates the whole
-payload. A regenerated file must still open in Guitar Pro 8; these are
+Two write paths exist. A document read from a `.gp` file is written into its
+source, as described in [Keeping what the model does not
+hold](#keeping-what-the-model-does-not-hold). A document without a source is
+generated whole. A regenerated file must still open in Guitar Pro 8; these are
 the rules it enforces, each found by opening regenerated files in Guitar Pro
 8.1.5. Unit tests cannot prove that Guitar Pro accepts a file: after changing the
 writer, open a regenerated file with a guitar, a bass and a drum track in
@@ -271,8 +287,7 @@ How the writer meets them:
 - **Pick strokes.** `Beat::pick_stroke` is written as the beat's
   `<Properties><Property name="PickStroke"><Direction>Down</Direction></Property></Properties>`
   (or `Up`) after `<Notes>`; a beat without one has no `<Properties>`. A pick
-  stroke set or changed after reading makes the writer regenerate rather than
-  patch the source. This spelling has not yet been checked by opening a
+  stroke set or changed after reading is written into the beat of the source. This spelling has not yet been checked by opening a
   regenerated file in Guitar Pro.
 - **Chord diagrams.** The templates' empty `DiagramCollection` and
   `DiagramWorkingSet` staff properties get one `<Item id=".." name="..">` per

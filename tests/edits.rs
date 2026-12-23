@@ -7,6 +7,7 @@ use guitar_tabs::model::Track;
 
 fn extra_track(name: &str) -> Track {
     Track {
+        origin: None,
         id: 99,
         name: name.into(),
         color: None,

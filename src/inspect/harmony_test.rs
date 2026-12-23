@@ -134,6 +134,7 @@ fn score_beat_triad(beat: &mut crate::model::Beat, pitches: [i32; 3]) {
         .first()
         .cloned()
         .unwrap_or_else(|| crate::model::Note {
+            origin: None,
             id: 999,
             midi: Some(60),
             string: None,

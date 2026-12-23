@@ -1,0 +1,476 @@
+//! Writes a document back into the score it was read from. Each node with an
+//! origin keeps its source element, changed only where the node changed; the
+//! rest is written as for a new file.
+
+use std::collections::BTreeMap;
+
+use super::dom::XmlLimits;
+use super::merge::merge;
+use super::patch_source::{rows, slots, BeatAt, Generated, NoteAt, Source};
+use super::tables::Table;
+use super::tree::{self, Node};
+use crate::error::{Error, Result};
+use crate::model::{Beat, Document, Note, Origin, Rhythm, SourceState, Technique};
+
+/// Children that the patch writes itself, or `automations::patch` does.
+const SKIP: [&str; 8] = [
+    "Notes",
+    "Rhythm",
+    "Beats",
+    "Voices",
+    "Bars",
+    "Automations",
+    "Items",
+    "Chord",
+];
+
+/// A score already validated when it was opened, so read without limits.
+pub(super) const UNLIMITED: XmlLimits = XmlLimits {
+    max_xml_bytes: usize::MAX,
+    max_depth: usize::MAX,
+    max_nodes: usize::MAX,
+};
+
+#[path = "patch_staves.rs"]
+mod staves;
+
+struct Patch<'a> {
+    doc: &'a Document,
+    sources: Vec<Source>,
+    new: Generated,
+    lyrics_kept: bool,
+    tracks: Vec<Node>,
+    bars: Table,
+    voices: Table,
+    beats: Table,
+    notes: Table,
+    rhythms: Table,
+}
+
+/// Where a beat stands in the current document.
+struct Place {
+    at: BeatAt,
+    track: Option<usize>,
+}
+
+impl<'a> Patch<'a> {
+    fn source(&self, origin: Option<Origin>) -> Option<(&Source, i64)> {
+        let origin = origin?;
+        let source = self.sources.iter().find(|s| s.id == origin.source)?;
+        Some((source, i64::from(origin.id)))
+    }
+
+    fn primary(&self) -> &Source {
+        &self.sources[0]
+    }
+
+    fn tracks(&self) -> Vec<Node> {
+        let lyrics: &[&str] = if self.lyrics_kept { &["Lyrics"] } else { &[] };
+        let skip = [&SKIP[..], lyrics].concat();
+        self.doc
+            .tracks
+            .iter()
+            .enumerate()
+            .map(|(t, track)| {
+                let written = self.new.tracks[t].clone();
+                let patched = self.source(track.origin).and_then(|(source, id)| {
+                    let index = *source.tracks.get(&u32::try_from(id).ok()?)?;
+                    let mut node = source
+                        .tree
+                        .child("Tracks")?
+                        .named("Track")
+                        .nth(index)?
+                        .clone();
+                    merge(&mut node, source.base.tracks.get(index)?, &written, &skip);
+                    Some(node)
+                });
+                let mut node = patched.unwrap_or(written);
+                node.set_attr("id", &track.id.to_string());
+                node
+            })
+            .collect()
+    }
+
+    fn rhythm(&mut self, value: Rhythm, own: Option<(u64, i64)>) -> i64 {
+        let primary = &self.sources[0];
+        let holds = |id: i64| {
+            primary
+                .rhythms
+                .iter()
+                .any(|(other, r)| i64::from(*other) == id && *r == value)
+        };
+        let kept = own
+            .filter(|(source, id)| *source == primary.id && holds(*id))
+            .map(|(_, id)| id)
+            .or_else(|| {
+                primary
+                    .rhythms
+                    .iter()
+                    .find(|(_, r)| *r == value)
+                    .map(|(id, _)| i64::from(*id))
+            });
+        match kept.and_then(|id| Some((id, primary.row("Rhythms", id)?.clone()))) {
+            Some((id, node)) => self.rhythms.keep(id, node),
+            None => {
+                let xml = super::write::rhythm_xml(0, value);
+                let written = tree::parse(&xml).ok();
+                let node = written.and_then(|root| root.child("Rhythm").cloned());
+                self.rhythms.shared(node.unwrap_or_default())
+            }
+        }
+    }
+
+    /// The beats of an empty bar.
+    fn rest_beats(&mut self, time: (u32, u32)) -> Vec<i64> {
+        super::write::bar_rest(time)
+            .into_iter()
+            .map(|rest| {
+                let rhythm = self.rhythm(rest, None);
+                let mut child = Node::leaf("Rhythm", "");
+                child.set_attr("ref", &rhythm.to_string());
+                let mut beat = Node::leaf("Beat", "");
+                beat.items = vec![tree::Item::Node(child)];
+                self.beats.emit(None, beat)
+            })
+            .collect()
+    }
+
+    fn note(&mut self, note: &Note, at: NoteAt, ring: bool) -> i64 {
+        let written = self.new.note(at).cloned().unwrap_or_default();
+        let patched = self.source(note.origin).and_then(|(source, id)| {
+            let mut node = source.row("Notes", id)?.clone();
+            let base = source
+                .base
+                .note(*source.notes.get(&u32::try_from(id).ok()?)?)?;
+            merge(&mut node, base, &written, &SKIP);
+            Some((node, source.keep(id)))
+        });
+        let (mut node, keep) = patched.unwrap_or((written, None));
+        if ring && note.techniques.contains(&Technique::LetRing) && node.child("LetRing").is_none()
+        {
+            node.insert(None, Node::leaf("LetRing", ""));
+        }
+        self.notes.emit(keep, node)
+    }
+
+    fn beat(&mut self, beat: &Beat, place: &Place) -> i64 {
+        let written = self.new.beat(place.at).cloned().unwrap_or_default();
+        let lyrics: &[&str] = if self.lyrics_kept { &["Lyrics"] } else { &[] };
+        let skip = [&SKIP[..], lyrics].concat();
+        let found = self.source(beat.origin).and_then(|(source, id)| {
+            let at = *source.beats.get(&u32::try_from(id).ok()?)?;
+            let mut node = source.row("Beats", id)?.clone();
+            merge(&mut node, source.base.beat(at)?, &written, &skip);
+            let was = &source.imported.bars[at.0].voices[at.1].beats[at.2];
+            let rings = |beat: &Beat| {
+                beat.notes
+                    .iter()
+                    .filter(|n| n.techniques.contains(&Technique::LetRing))
+                    .count()
+            };
+            // A let ring of the whole beat cannot stay when a note lost it.
+            let beat_ring = node.child("LetRing").is_some() && rings(beat) < beat.notes.len();
+            let ring = beat_ring && rings(was) > 0;
+            let own = node
+                .child("Rhythm")
+                .and_then(|r| Some((source.id, r.attr("ref")?.parse().ok()?)));
+            let chord = (
+                was.chord_diagram.clone(),
+                source.imported.tracks.iter().position(|track| {
+                    place.track.and_then(|t| self.doc.tracks[t].origin) == track.origin
+                }),
+            );
+            Some((node, source.keep(id), own, ring, chord))
+        });
+        let (mut node, keep, own, ring, chord) = match found {
+            Some((mut node, keep, own, ring, (was, same_track))) => {
+                if ring {
+                    node.items
+                        .retain(|item| !matches!(item, tree::Item::Node(n) if n.name == "LetRing"));
+                }
+                let changed = was != beat.chord_diagram || same_track.is_none();
+                (node, keep, own, ring, changed)
+            }
+            None => {
+                let mut node = written.clone();
+                if self.lyrics_kept {
+                    node.replace_all("Lyrics", Vec::new());
+                }
+                node.replace_all("Chord", Vec::new());
+                (node, None, None, false, true)
+            }
+        };
+        if chord {
+            self.chord(&mut node, beat, place.track);
+        }
+        let ids: Vec<i64> = beat
+            .notes
+            .iter()
+            .enumerate()
+            .map(|(w, note)| {
+                let (x, y, z) = place.at;
+                self.note(note, (x, y, z, w), ring)
+            })
+            .collect();
+        let rhythm = self.rhythm(beat.rhythm, own).to_string();
+        match node.child_mut("Rhythm") {
+            Some(child) => child.set_attr("ref", &rhythm),
+            None => {
+                let mut child = written.child("Rhythm").cloned().unwrap_or_default();
+                child.set_attr("ref", &rhythm);
+                node.insert(None, child);
+            }
+        }
+        if ids.is_empty() {
+            if !node.refs("Notes").is_empty() {
+                node.replace_all("Notes", Vec::new());
+            }
+        } else {
+            if node.child("Notes").is_none() {
+                let after = node.position(|n| n.name == "Rhythm", 0).map(|at| at + 1);
+                node.insert(after, Node::leaf("Notes", ""));
+            }
+            node.set_refs("Notes", &ids);
+        }
+        self.beats.emit(keep, node)
+    }
+
+    fn chord(&mut self, node: &mut Node, beat: &Beat, track: Option<usize>) {
+        let id = beat.chord_diagram.as_ref().and_then(|diagram| {
+            let track = self.tracks.get_mut(track?)?;
+            super::chords::item_id(track, diagram)
+        });
+        match id {
+            Some(id) => match node.child_mut("Chord") {
+                Some(chord) => *chord = Node::leaf("Chord", &id),
+                None => {
+                    let before = node.position(|n| n.name == "Rhythm", 0);
+                    node.insert(before, Node::leaf("Chord", &id));
+                }
+            },
+            None => node.replace_all("Chord", Vec::new()),
+        }
+    }
+
+    fn bar(&mut self, index: usize, track: Option<usize>) -> i64 {
+        let bar = &self.doc.bars[index];
+        let written = self.new.bars[index].clone();
+        let found = self.source(bar.origin).and_then(|(source, id)| {
+            let at = *source.bars.get(&u32::try_from(id).ok()?)?;
+            let mut node = source.row("Bars", id)?.clone();
+            merge(&mut node, source.base.bars.get(at)?, &written, &SKIP);
+            let voices: Vec<_> = slots(&node, "Voices")
+                .into_iter()
+                .map(|voice| Some((source.row("Voices", voice)?.clone(), source.keep(voice))))
+                .collect();
+            let empty = source.imported.bars[at].voices.is_empty();
+            Some((node, source.keep(id), voices, empty))
+        });
+        let (mut node, keep, mut voices, empty) =
+            found.unwrap_or_else(|| (written.clone(), None, Vec::new(), false));
+        let old = node.refs("Voices");
+        // A bar without voices was written with a rest, which the file did not have.
+        if !(bar.voices.is_empty() && empty) {
+            let count = if bar.voices.is_empty() {
+                slots(&written, "Voices").len()
+            } else {
+                bar.voices.len()
+            };
+            let ids: Vec<i64> = (0..count)
+                .map(|y| {
+                    let source = voices.get_mut(y).and_then(Option::take);
+                    self.voice(index, y, track, source)
+                })
+                .collect();
+            let list = if old.iter().filter(|id| **id >= 0).count() == ids.len() {
+                let mut ids = ids.into_iter();
+                old.iter()
+                    .map(|slot| match slot {
+                        0.. => ids.next().unwrap_or(-1),
+                        _ => *slot,
+                    })
+                    .collect()
+            } else {
+                let mut list = ids;
+                list.resize(list.len().max(4), -1);
+                list
+            };
+            node.set_refs("Voices", &list);
+        }
+        self.bars.emit(keep, node)
+    }
+
+    fn voice(
+        &mut self,
+        bar: usize,
+        voice: usize,
+        track: Option<usize>,
+        source: Option<(Node, Option<i64>)>,
+    ) -> i64 {
+        let written = self.new.voice(bar, voice).cloned().unwrap_or_default();
+        let (mut node, keep) = source.unwrap_or_else(|| (written.clone(), None));
+        let ids: Vec<i64> = match self.doc.bars[bar].voices.get(voice) {
+            Some(current) => current
+                .beats
+                .iter()
+                .enumerate()
+                .map(|(z, beat)| {
+                    let at = (bar, voice, z);
+                    self.beat(beat, &Place { at, track })
+                })
+                .collect(),
+            // A bar without voices gets a rest, as the writer gives it.
+            None => {
+                let id = i64::from(self.doc.bars[bar].id);
+                let time = self
+                    .doc
+                    .master_bars
+                    .iter()
+                    .find(|m| m.bar_ids.iter().any(|b| i64::from(*b) == id))
+                    .map_or((4, 4), |m| m.time);
+                self.rest_beats(time)
+            }
+        };
+        node.set_refs("Beats", &ids);
+        self.voices.emit(keep, node)
+    }
+
+    fn master_bars(&mut self) -> Vec<Node> {
+        (0..self.doc.master_bars.len())
+            .map(|x| {
+                let written = self.new.master_bars[x].clone();
+                let patched =
+                    self.source(self.doc.master_bars[x].origin)
+                        .and_then(|(source, id)| {
+                            let mut node = source.master_bar(u32::try_from(id).ok()?)?.clone();
+                            let base = source.base.master_bars.get(usize::try_from(id).ok()?)?;
+                            merge(&mut node, base, &written, &SKIP);
+                            Some(node)
+                        });
+                let mut node = patched.unwrap_or(written);
+                let list = self.bar_list(x);
+                node.set_refs("Bars", &list);
+                node
+            })
+            .collect()
+    }
+}
+
+/// Every element the master bars of a score lead to, by table.
+fn reachable(source: &Source) -> BTreeMap<&'static str, Vec<i64>> {
+    let mut found: BTreeMap<&'static str, Vec<i64>> = BTreeMap::new();
+    for master in rows(&source.tree, "MasterBars") {
+        found.entry("Bars").or_default().extend(master.refs("Bars"));
+    }
+    for (table, list, next) in [
+        ("Bars", "Voices", "Voices"),
+        ("Voices", "Beats", "Beats"),
+        ("Beats", "Notes", "Notes"),
+    ] {
+        let children: Vec<i64> = found
+            .get(table)
+            .into_iter()
+            .flatten()
+            .filter_map(|&id| source.row(table, id))
+            .flat_map(|node| node.refs(list))
+            .collect();
+        found.insert(next, children);
+    }
+    let rhythms = found
+        .get("Beats")
+        .into_iter()
+        .flatten()
+        .filter_map(|&id| source.row("Beats", id))
+        .filter_map(|beat| beat.child("Rhythm")?.attr("ref")?.parse().ok())
+        .collect();
+    found.insert("Rhythms", rhythms);
+    found
+}
+
+/// The score of `doc`, written into the score of `primary`.
+pub(super) fn patch(
+    doc: &Document,
+    primary: &SourceState,
+    donors: &[&SourceState],
+) -> Result<String> {
+    let mut sources = vec![Source::new(primary, true)?];
+    for donor in donors {
+        sources.push(Source::new(donor, false)?);
+    }
+    let used = reachable(&sources[0]);
+    let table = |name: &'static str| {
+        let ids = used.get(name).map(Vec::as_slice).unwrap_or_default();
+        Table::new(name, sources[0].tree.child(name), ids)
+    };
+    let (bars, voices, beats, notes, rhythms) = (
+        table("Bars"),
+        table("Voices"),
+        table("Beats"),
+        table("Notes"),
+        table("Rhythms"),
+    );
+    let mut patch = Patch {
+        doc,
+        new: Generated::new(&super::write::write(doc))?,
+        lyrics_kept: doc.lyrics == sources[0].imported.lyrics,
+        sources,
+        tracks: Vec::new(),
+        bars,
+        voices,
+        beats,
+        notes,
+        rhythms,
+    };
+    patch.tracks = patch.tracks();
+    let master_bars = patch.master_bars();
+
+    let mut root = patch.primary().tree.clone();
+    if let Some(score) = root.child_mut("Score") {
+        let base = patch.primary().base.root.child("Score");
+        if let (Some(base), Some(new)) = (base, patch.new.root.child("Score")) {
+            merge(score, base, new, &SKIP);
+        }
+    }
+    let ids = |doc: &Document| doc.tracks.iter().map(|t| t.id).collect::<Vec<_>>();
+    if ids(doc) != ids(&patch.primary().imported) {
+        let list: Vec<i64> = doc.tracks.iter().map(|t| i64::from(t.id)).collect();
+        if let Some(master) = root.child_mut("MasterTrack") {
+            if master.child("Tracks").is_some() {
+                master.set_refs("Tracks", &list);
+            }
+        }
+    }
+    if root.child("MasterTrack").is_none() {
+        if let Some(master) = patch.new.root.child("MasterTrack") {
+            let before = root.position(|n| n.name == "Tracks", 0);
+            root.insert(before, master.clone());
+        }
+    }
+    if let Some(tracks) = root.child_mut("Tracks") {
+        tracks.replace_all("Track", std::mem::take(&mut patch.tracks));
+    }
+    if let Some(list) = root.child_mut("MasterBars") {
+        list.replace_all("MasterBar", master_bars);
+    }
+    for table in [
+        patch.bars,
+        patch.voices,
+        patch.beats,
+        patch.notes,
+        patch.rhythms,
+    ] {
+        table.write_into(&mut root);
+    }
+
+    // The declaration and whatever else surrounds the root stays as it was.
+    let mut document = tree::parse(&primary.payload)?;
+    if let Some(old) = document.child_mut("GPIF") {
+        *old = root;
+    }
+    super::automations::patch(&document.xml(), &patch.sources[0].imported, doc)
+        .ok_or_else(|| Error::Malformed("the score has no place for an automation".into()))
+}
+
+#[cfg(test)]
+#[path = "patch_test.rs"]
+mod tests;

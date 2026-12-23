@@ -208,6 +208,7 @@ pub fn apply_transitions(
                     if beat.notes.is_empty() {
                         let midi = toms[(offset - tail) % toms.len()];
                         beat.notes.push(Note {
+                            origin: None,
                             id: next_note_id,
                             midi: Some(midi),
                             string: None,
@@ -273,6 +274,7 @@ pub fn apply_transitions(
                         None => continue,
                     };
                     beat.notes.push(Note {
+                        origin: None,
                         id: next_note_id,
                         midi: Some(midi),
                         string: (!percussion).then_some(string),

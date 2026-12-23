@@ -442,6 +442,7 @@ fn finger_bars(
                     })?;
                 notes_written += 1;
                 vec![Note {
+                    origin: None,
                     id: 0,
                     midi: Some(pitch),
                     string: Some(pos.string),
@@ -453,6 +454,7 @@ fn finger_bars(
                 Vec::new()
             };
             beats.push(Beat {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: 0,
                 rhythm: event.rhythm,
@@ -465,6 +467,7 @@ fn finger_bars(
         generated.push((
             req.start_bar + offset,
             Bar {
+                origin: None,
                 extended_properties: Vec::new(),
                 id: 0,
                 clef: Some("G2".into()),
@@ -610,6 +613,7 @@ fn append_track(
     let track = edits::create_track(
         doc,
         Track {
+            origin: None,
             id: 0,
             name: req.track_name.clone(),
             color: None,

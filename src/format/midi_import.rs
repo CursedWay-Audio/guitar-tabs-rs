@@ -134,6 +134,7 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
     layout.trim(end);
     let mut ids = Ids::default();
     let mut document = Document {
+        donors: Vec::new(),
         title: String::new(),
         artist: String::new(),
         tracks: Vec::new(),
@@ -142,6 +143,7 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
             .iter()
             .enumerate()
             .map(|(index, (_, time))| MasterBar {
+                origin: None,
                 extended_properties: Vec::new(),
                 index,
                 time: *time,
@@ -220,6 +222,7 @@ fn resolve<'a>(smf: &'a Smf, spec: &TrackSpec) -> Result<&'a [RawNote]> {
 fn track(index: usize, spec: &TrackSpec) -> Track {
     let drums = spec.instrument == Instrument::Drums;
     Track {
+        origin: None,
         id: index as u32,
         name: spec.name.clone(),
         color: None,

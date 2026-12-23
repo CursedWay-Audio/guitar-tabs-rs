@@ -177,6 +177,7 @@ fn a_pitch_the_kit_does_not_play_gets_no_articulation() {
 
 fn hit(articulation: Option<i32>, midi: Option<i32>) -> crate::model::Note {
     crate::model::Note {
+        origin: None,
         id: 0,
         midi,
         string: None,

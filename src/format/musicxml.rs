@@ -324,6 +324,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
                     }
                     "measure" => {
                         current_bar = Some(Bar {
+                            origin: None,
                             extended_properties: Vec::new(),
                             id: next_id,
                             clef: Some("G2".into()),
@@ -467,6 +468,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
                                 }
                             }
                             let beat = Beat {
+                                origin: None,
                                 extended_properties: Vec::new(),
                                 id: next_id,
                                 rhythm: rhythm_from_ticks(current_duration),
@@ -474,6 +476,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
                                     Vec::new()
                                 } else {
                                     vec![Note {
+                                        origin: None,
                                         id: next_id,
                                         midi: note.midi,
                                         string: note.string,
@@ -517,6 +520,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         .iter()
         .enumerate()
         .map(|(i, _)| Track {
+            origin: None,
             id: i as u32,
             name: names
                 .get(i)
@@ -537,6 +541,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         .collect();
     let master_bars = (0..count)
         .map(|i| MasterBar {
+            origin: None,
             extended_properties: Vec::new(),
             index: i,
             time,
@@ -554,6 +559,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         .collect();
     let bars = parts.into_iter().flatten().collect();
     let document = Document {
+        donors: Vec::new(),
         title: String::new(),
         artist: String::new(),
         tracks,

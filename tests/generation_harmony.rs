@@ -139,6 +139,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
     let bar_id = doc.master_bars[0].bar_ids[0];
     let bar = doc.bars.iter_mut().find(|b| b.id == bar_id as u32).unwrap();
     let note = guitar_tabs::model::Note {
+        origin: None,
         id: 0,
         midi: Some(50),
         string: Some(2),
@@ -148,6 +149,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
     };
     bar.voices[0].beats = vec![
         guitar_tabs::model::Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Quarter),
@@ -157,6 +159,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Eighth),
@@ -166,6 +169,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
@@ -175,6 +179,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::ThirtySecond),
@@ -184,6 +189,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Sixteenth),
@@ -193,6 +199,7 @@ fn harmony_generation_clamps_sub_sixteenth_material_without_adding_violations() 
             chord_diagram: None,
         },
         guitar_tabs::model::Beat {
+            origin: None,
             extended_properties: Vec::new(),
             id: 0,
             rhythm: guitar_tabs::model::Rhythm::new(guitar_tabs::model::NoteValue::Half),

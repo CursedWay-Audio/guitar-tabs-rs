@@ -97,6 +97,7 @@ fn assemble(
     for (t, track) in tracks.iter().enumerate() {
         let channel = mixer(track.channel);
         doc.tracks.push(Track {
+            origin: None,
             id: u32::try_from(t).unwrap_or(u32::MAX),
             name: track.name.clone(),
             color: Some(track.color),
@@ -141,6 +142,7 @@ fn assemble(
             doc.bars.push(bar);
         }
         doc.master_bars.push(MasterBar {
+            origin: None,
             extended_properties: Vec::new(),
             index: m,
             time: h.time,

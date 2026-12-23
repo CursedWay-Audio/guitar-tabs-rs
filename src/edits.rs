@@ -7,7 +7,10 @@
 use std::collections::BTreeMap;
 
 use crate::inspect::{bar_capacity, bar_integrity, beat_bar_time, Fraction};
-use crate::model::{automation, Bar, Beat, Document, Note, Rhythm, Track, TrackLyrics, Voice};
+use crate::model::{automation, Document, Track, TrackLyrics};
+
+mod constructors;
+pub use constructors::{new_bar, new_beat, new_note};
 
 /// Error returned when an edit would leave an over-full voice or has invalid indices.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -89,50 +92,6 @@ fn unique_name(doc: &Document, requested: &str, ignored: Option<usize>) -> Strin
         .map(|n| format!("{requested} {n}"))
         .find(|candidate| !names.iter().any(|name| *name == candidate))
         .unwrap_or_else(|| format!("{requested} copy"))
-}
-
-/// Creates a bar with one empty voice and a fresh identity.
-pub fn new_bar(doc: &Document) -> Bar {
-    let voice_id = doc
-        .bars
-        .iter()
-        .flat_map(|bar| bar.voices.iter())
-        .map(|voice| voice.id)
-        .max()
-        .unwrap_or(0)
-        .saturating_add(1);
-    Bar {
-        extended_properties: Vec::new(),
-        id: next_id(doc),
-        clef: None,
-        voices: vec![Voice {
-            id: voice_id,
-            beats: Vec::new(),
-        }],
-    }
-}
-/// Creates a beat with a note or rest payload.
-pub fn new_beat(id: u32, rhythm: Rhythm, notes: Vec<Note>) -> Beat {
-    Beat {
-        extended_properties: Vec::new(),
-        id,
-        rhythm,
-        notes,
-        dynamic: None,
-        pick_stroke: None,
-        chord_diagram: None,
-    }
-}
-/// Creates a note with the supplied pitch and string position.
-pub fn new_note(id: u32, midi: Option<i32>, string: Option<u32>, fret: Option<i32>) -> Note {
-    Note {
-        id,
-        midi,
-        string,
-        fret,
-        articulation: None,
-        techniques: Vec::new(),
-    }
 }
 
 /// Adds a track, making its name unique.
