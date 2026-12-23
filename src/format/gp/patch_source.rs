@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use super::patch::UNLIMITED;
 use super::tree::{self, Node};
 use crate::error::{Error, Result};
-use crate::model::{Document, Rhythm, SourceState};
+use crate::model::{Document, Rhythm, SourceState, Track};
 
 pub(super) type BeatAt = (usize, usize, usize);
 pub(super) type NoteAt = (usize, usize, usize, usize);
@@ -147,6 +147,17 @@ impl Source {
             .child("MasterBars")?
             .named("MasterBar")
             .nth(index as usize)
+    }
+
+    /// The track whose first staff holds the bar with this id.
+    pub(super) fn track_of(&self, bar: u32) -> Option<&Track> {
+        self.imported.master_bars.iter().find_map(|master| {
+            let at = master
+                .bar_ids
+                .iter()
+                .position(|id| i64::from(*id) == i64::from(bar))?;
+            self.imported.tracks.get(at)
+        })
     }
 
     pub(super) fn staves(&self) -> Vec<usize> {

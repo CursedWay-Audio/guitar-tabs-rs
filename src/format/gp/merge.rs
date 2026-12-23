@@ -26,6 +26,48 @@ fn position(node: &Node, key: &Key) -> Option<usize> {
     )
 }
 
+/// What the writer spells one way and a reader also takes in others: when the
+/// model drops one, every spelling in the source goes.
+const SPELLINGS: [(&str, &[&str]); 7] = [
+    ("AlternateEndings", &["AlternateEndings", "Alternative"]),
+    ("Bended", &["Bended", "Bend"]),
+    ("LetRing", &["LetRing"]),
+    ("PickStroke", &["PickStroke"]),
+    ("Tie", &["Tie"]),
+    ("Tremolo", &["Tremolo"]),
+    ("Vibrato", &["Vibrato"]),
+];
+
+/// Whether an element says `name`, as a child or as a property.
+pub(super) fn says(node: &Node, name: &str) -> bool {
+    node.child(name).is_some()
+        || node
+            .child("Properties")
+            .is_some_and(|list| list.nodes().any(|p| p.attr("name") == Some(name)))
+}
+
+/// Removes `name` as a child, a property and a child of the properties.
+pub(super) fn strip(node: &mut Node, name: &str) {
+    let named = |item: &Item| matches!(item, Item::Node(n) if n.name == name);
+    node.items.retain(|item| !named(item));
+    if let Some(list) = node.child_mut("Properties") {
+        list.items.retain(|item| {
+            !named(item) && !matches!(item, Item::Node(n) if n.attr("name") == Some(name))
+        });
+    }
+}
+
+/// Strips from `source` what `base` said and `new` no longer says.
+pub(super) fn strip_removed(source: &mut Node, base: &Node, new: &Node) {
+    for (name, spellings) in SPELLINGS {
+        if says(base, name) && !says(new, name) {
+            for spelling in spellings {
+                strip(source, spelling);
+            }
+        }
+    }
+}
+
 /// Applies the changes from `base` to `new` onto `source`. Children named in
 /// `skip` are left to the caller, at any depth.
 pub(super) fn merge(source: &mut Node, base: &Node, new: &Node, skip: &[&str]) {

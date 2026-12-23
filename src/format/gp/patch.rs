@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::dom::XmlLimits;
-use super::merge::merge;
+use super::merge::{merge, says, strip, strip_removed};
 use super::patch_source::{rows, slots, BeatAt, Generated, NoteAt, Source};
 use super::tables::Table;
 use super::tree::{self, Node};
@@ -143,6 +143,7 @@ impl<'a> Patch<'a> {
                 .base
                 .note(*source.notes.get(&u32::try_from(id).ok()?)?)?;
             merge(&mut node, base, &written, &SKIP);
+            strip_removed(&mut node, base, &written);
             Some((node, source.keep(id)))
         });
         let (mut node, keep) = patched.unwrap_or((written, None));
@@ -160,7 +161,9 @@ impl<'a> Patch<'a> {
         let found = self.source(beat.origin).and_then(|(source, id)| {
             let at = *source.beats.get(&u32::try_from(id).ok()?)?;
             let mut node = source.row("Beats", id)?.clone();
-            merge(&mut node, source.base.beat(at)?, &written, &skip);
+            let base = source.base.beat(at)?;
+            merge(&mut node, base, &written, &skip);
+            strip_removed(&mut node, base, &written);
             let was = &source.imported.bars[at.0].voices[at.1].beats[at.2];
             let rings = |beat: &Beat| {
                 beat.notes
@@ -169,26 +172,26 @@ impl<'a> Patch<'a> {
                     .count()
             };
             // A let ring of the whole beat cannot stay when a note lost it.
-            let beat_ring = node.child("LetRing").is_some() && rings(beat) < beat.notes.len();
+            let beat_ring = says(&node, "LetRing") && rings(beat) < beat.notes.len();
             let ring = beat_ring && rings(was) > 0;
             let own = node
                 .child("Rhythm")
                 .and_then(|r| Some((source.id, r.attr("ref")?.parse().ok()?)));
+            // The `<Chord>` id means something only in the table of its own track.
+            let read_on = source.track_of(source.imported.bars[at.0].id);
+            let now_on = place.track.and_then(|t| self.doc.tracks[t].origin);
             let chord = (
                 was.chord_diagram.clone(),
-                source.imported.tracks.iter().position(|track| {
-                    place.track.and_then(|t| self.doc.tracks[t].origin) == track.origin
-                }),
+                now_on.is_some() && read_on.and_then(|track| track.origin) == now_on,
             );
             Some((node, source.keep(id), own, ring, chord))
         });
         let (mut node, keep, own, ring, chord) = match found {
             Some((mut node, keep, own, ring, (was, same_track))) => {
                 if ring {
-                    node.items
-                        .retain(|item| !matches!(item, tree::Item::Node(n) if n.name == "LetRing"));
+                    strip(&mut node, "LetRing");
                 }
-                let changed = was != beat.chord_diagram || same_track.is_none();
+                let changed = was != beat.chord_diagram || !same_track;
                 (node, keep, own, ring, changed)
             }
             None => {
@@ -345,6 +348,7 @@ impl<'a> Patch<'a> {
                             let mut node = source.master_bar(u32::try_from(id).ok()?)?.clone();
                             let base = source.base.master_bars.get(usize::try_from(id).ok()?)?;
                             merge(&mut node, base, &written, &SKIP);
+                            strip_removed(&mut node, base, &written);
                             Some(node)
                         });
                 let mut node = patched.unwrap_or(written);
@@ -440,10 +444,15 @@ pub(super) fn patch(
             }
         }
     }
-    if root.child("MasterTrack").is_none() {
-        if let Some(master) = patch.new.root.child("MasterTrack") {
-            let before = root.position(|n| n.name == "Tracks", 0);
-            root.insert(before, master.clone());
+    // Automations need a `<MasterTrack>` with content to be written into.
+    if let Some(master) = patch.new.root.child("MasterTrack") {
+        match root.child_mut("MasterTrack") {
+            Some(old) if old.nodes().next().is_none() => *old = master.clone(),
+            Some(_) => {}
+            None => {
+                let before = root.position(|n| n.name == "Tracks", 0);
+                root.insert(before, master.clone());
+            }
         }
     }
     if let Some(tracks) = root.child_mut("Tracks") {

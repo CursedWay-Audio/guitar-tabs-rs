@@ -42,3 +42,16 @@ fn every_removed_repeat_goes() {
     let source = "<n><a>1</a><a>2</a><a>3</a><a>4</a></n>";
     assert_eq!(merged(source, source, "<n><a>1</a></n>"), "<n><a>1</a></n>");
 }
+
+#[test]
+fn a_dropped_mark_goes_in_every_spelling() {
+    let element = |xml: &str| parse(xml).unwrap().child("n").unwrap().clone();
+    let mut source = element("<n><Properties><Property name=\"Bend\"/></Properties><Bended/></n>");
+    let base = element("<n><Properties><Property name=\"Bended\"/></Properties></n>");
+    strip_removed(
+        &mut source,
+        &base,
+        &element("<n><Properties></Properties></n>"),
+    );
+    assert_eq!(source.xml(), "<n><Properties></Properties></n>");
+}

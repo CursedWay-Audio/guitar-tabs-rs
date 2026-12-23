@@ -145,3 +145,101 @@ fn a_pasted_beat_brings_what_its_own_file_held() {
     doc.add_source(&donor);
     assert!(saved(&doc).contains("<Pasted/>"));
 }
+
+/// Opens `payload` as a file of its own.
+fn open_payload(payload: &str) -> Document {
+    let entries = vec![("VERSION".to_string(), b"7.0".to_vec())];
+    let bytes = crate::format::gp::container::write_payload_with_entries(payload, &entries);
+    Gp::read(&bytes.unwrap()).unwrap()
+}
+
+fn reread(doc: &Document) -> Document {
+    Gp::read(&Gp::write(doc).unwrap()).unwrap()
+}
+
+#[test]
+fn a_chord_pasted_on_another_track_keeps_its_diagram() {
+    use crate::model::ChordDiagram;
+    let mut doc = crate::fixtures::power_chords();
+    crate::edits::clone_track(&mut doc, 0).unwrap();
+    let second = doc.master_bars[0].bar_ids[1];
+    let of_second = |doc: &Document| {
+        doc.bars
+            .iter()
+            .position(|bar| i64::from(bar.id) == i64::from(second))
+            .unwrap()
+    };
+    let at = of_second(&doc);
+    first_beat(&mut doc).chord_diagram = Some(ChordDiagram::new("E5", vec![Some(0)]));
+    doc.bars[at].voices[0].beats[0].chord_diagram = Some(ChordDiagram::new("A5", vec![Some(5)]));
+    let mut doc = reread(&doc);
+    let copied = first_beat(&mut doc).clone();
+    let at = of_second(&doc);
+    doc.bars[at].voices[0].beats[0] = copied;
+    let back = reread(&doc);
+    let diagram = &back.bars[of_second(&back)].voices[0].beats[0].chord_diagram;
+    assert_eq!(diagram.as_ref().map(|d| d.name.as_str()), Some("E5"));
+}
+
+#[test]
+fn a_removed_alternate_ending_goes_in_its_old_spelling_too() {
+    let payload = opened().source.unwrap().payload.clone();
+    let old = payload.replacen("<Bars>0", "<Alternative mask=\"1\"/><Bars>0", 1);
+    let mut doc = open_payload(&old);
+    assert_eq!(doc.master_bars[0].alternate_ending, 1);
+    doc.master_bars[0].alternate_ending = 0;
+    assert_eq!(reread(&doc).master_bars[0].alternate_ending, 0);
+}
+
+#[test]
+fn a_removed_let_ring_goes_in_every_spelling() {
+    use crate::model::Technique;
+    let ring = "<Property name=\"LetRing\"><Enable/></Property>";
+    let payload = opened().source.unwrap().payload.clone();
+    let on_beat = payload.replacen(
+        "</Notes></Beat>",
+        &format!("</Notes><Properties>{ring}</Properties></Beat>"),
+        1,
+    );
+    let mut on_note = payload.clone();
+    let note = on_note.find("<Note id=").unwrap();
+    let list = note + on_note[note..].find("<Properties>").unwrap() + "<Properties>".len();
+    on_note.insert_str(list, ring);
+    for old in [on_beat, on_note] {
+        assert_ne!(old, payload);
+        let mut doc = open_payload(&old);
+        let rings = |doc: &Document| doc.technique_count(|t| matches!(t, Technique::LetRing));
+        assert!(rings(&doc) > 0);
+        for bar in &mut doc.bars {
+            for beat in bar.voices.iter_mut().flat_map(|v| &mut v.beats) {
+                for note in &mut beat.notes {
+                    note.techniques.retain(|t| *t != Technique::LetRing);
+                }
+            }
+        }
+        assert_eq!(rings(&reread(&doc)), 0);
+    }
+}
+
+#[test]
+fn a_new_tempo_lands_in_an_empty_or_absent_master_track() {
+    let payload = opened().source.unwrap().payload.clone();
+    let start = payload.find("<MasterTrack>");
+    let without = match start {
+        Some(start) => {
+            let end = payload.find("</MasterTrack>").unwrap() + "</MasterTrack>".len();
+            format!("{}{}", &payload[..start], &payload[end..])
+        }
+        None => payload.clone(),
+    };
+    let empty = without.replacen("<Tracks>", "<MasterTrack/><Tracks>", 1);
+    for old in [without, empty] {
+        let mut doc = open_payload(&old);
+        doc.tempo_map = vec![crate::model::TempoChange {
+            at_bar: 0,
+            bpm: 90.0,
+            linear: false,
+        }];
+        assert_eq!(reread(&doc).tempo_at(0), Some(90.0));
+    }
+}
