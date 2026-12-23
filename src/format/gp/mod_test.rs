@@ -26,6 +26,7 @@ fn write_reconciles_part_configuration_after_removing_tracks() {
     let container = container::write_payload_with_entries(&payload, &entries).unwrap();
     doc.source = Some(std::sync::Arc::new(SourceState {
         id: 0,
+        imported: std::sync::Arc::new(doc.clone()),
         container,
         baseline: payload.clone(),
         payload,

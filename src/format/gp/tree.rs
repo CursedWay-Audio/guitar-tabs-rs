@@ -6,6 +6,17 @@ use quick_xml::Reader;
 
 use crate::error::{Error, Result};
 
+#[cfg(test)]
+std::thread_local! {
+    /// Elements built into trees by this thread, so that a test can count the work.
+    pub(super) static BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn count() {
+    #[cfg(test)]
+    BUILT.with(|built| built.set(built.get() + 1));
+}
+
 /// A child of an element: another element, or anything else kept verbatim.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Item {
@@ -35,8 +46,35 @@ fn attributes(event: &quick_xml::events::BytesStart<'_>) -> Result<Vec<(String, 
         .collect()
 }
 
+/// The score tables with a row per bar, voice, beat or note.
+const TABLES: [&str; 4] = ["Bars", "Voices", "Beats", "Notes"];
+
 /// Parses into a nameless node whose items are the top level of the document.
 pub(super) fn parse(xml: &str) -> Result<Node> {
+    read(xml, false)
+}
+
+/// Parses a score, leaving each row of the long tables as one unparsed element:
+/// it is written as read, and [`row`] parses the ones that are looked into.
+pub(super) fn parse_score(xml: &str) -> Result<Node> {
+    read(xml, true)
+}
+
+/// Parses the text of one element.
+pub(super) fn row(xml: &str) -> Result<Node> {
+    parse(xml)?
+        .nodes_mut()
+        .next()
+        .map(std::mem::take)
+        .ok_or_else(|| Error::Malformed("a table row is not an element".into()))
+}
+
+/// Whether the stack is inside one of the long tables of `<GPIF>`.
+fn in_table(stack: &[Node]) -> bool {
+    matches!(stack, [_, root, table] if root.name == "GPIF" && TABLES.contains(&table.name.as_str()))
+}
+
+fn read(xml: &str, shallow: bool) -> Result<Node> {
     let mut reader = Reader::from_str(xml);
     let mut stack = vec![Node::default()];
     let mut at = 0;
@@ -46,7 +84,27 @@ pub(super) fn parse(xml: &str) -> Result<Node> {
         let end = usize::try_from(reader.buffer_position()).map_err(|_| unbalanced())?;
         let raw = xml.get(at..end).ok_or_else(unbalanced)?.to_string();
         at = end;
+        if matches!(event, Event::Start(_) | Event::Empty(_)) {
+            count();
+        }
         match event {
+            Event::Start(e) if shallow && in_table(&stack) => {
+                let attrs = attributes(&e)?;
+                let start = end - raw.len();
+                reader
+                    .read_to_end(e.name())
+                    .map_err(|error| Error::format("gp", error))?;
+                at = usize::try_from(reader.buffer_position()).map_err(|_| unbalanced())?;
+                let whole = xml.get(start..at).ok_or_else(unbalanced)?;
+                let mut node = Node::raw(whole.to_string());
+                node.name = e.name().as_ref().to_string();
+                node.attrs = attrs;
+                stack
+                    .last_mut()
+                    .ok_or_else(unbalanced)?
+                    .items
+                    .push(Item::Node(node));
+            }
             Event::Start(e) => stack.push(Node {
                 name: e.name().as_ref().to_string(),
                 attrs: attributes(&e)?,
@@ -93,6 +151,14 @@ impl Node {
             open: format!("<{name}>"),
             items: vec![Item::Raw(text.to_string())],
             close: format!("</{name}>"),
+            ..Node::default()
+        }
+    }
+
+    /// An element written as `xml`, whose content is not looked into.
+    pub fn raw(xml: String) -> Node {
+        Node {
+            open: xml,
             ..Node::default()
         }
     }
