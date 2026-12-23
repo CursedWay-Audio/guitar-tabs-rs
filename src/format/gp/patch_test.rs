@@ -243,3 +243,60 @@ fn a_new_tempo_lands_in_an_empty_or_absent_master_track() {
         assert_eq!(reread(&doc).tempo_at(0), Some(90.0));
     }
 }
+
+/// A file of `bars` bars of four beats, each with `notes` notes.
+fn long_score(bars: usize, notes: usize) -> Document {
+    use crate::model::{MasterBar, NoteValue};
+    let mut doc = crate::fixtures::power_chords();
+    let mut bar = doc.bars[0].clone();
+    let mut beat = bar.voices[0].beats[0].clone();
+    beat.rhythm = Rhythm::new(NoteValue::Quarter);
+    let note = beat.notes[0].clone();
+    beat.notes = vec![note; notes];
+    bar.voices.truncate(1);
+    bar.voices[0].beats = vec![beat; 4];
+    let master = doc.master_bars[0].clone();
+    doc.tracks.truncate(1);
+    doc.bars = (0..bars as u32).map(|id| crate::model::Bar { id, ..bar.clone() }).collect();
+    doc.master_bars = (0..bars)
+        .map(|id| MasterBar {
+            bar_ids: vec![id as _],
+            ..master.clone()
+        })
+        .collect();
+    let mut id = 0;
+    for beat in doc.bars.iter_mut().flat_map(|bar| &mut bar.voices[0].beats) {
+        beat.id = id;
+        for note in &mut beat.notes {
+            note.id = id * 8 + note.id % 8;
+        }
+        id += 1;
+    }
+    Gp::read(&Gp::write(&doc).unwrap()).unwrap()
+}
+
+/// Elements built into trees while `doc` is saved.
+fn built_by_a_save(doc: &Document) -> usize {
+    super::tree::BUILT.with(|built| built.set(0));
+    Gp::write(doc).unwrap();
+    super::tree::BUILT.with(std::cell::Cell::get)
+}
+
+#[test]
+fn an_unchanged_document_is_saved_without_parsing_the_score() {
+    let doc = long_score(4, 2);
+    assert_eq!(built_by_a_save(&doc), 0);
+}
+
+#[test]
+fn a_note_that_did_not_change_is_not_parsed() {
+    let edited = |notes| {
+        let mut doc = long_score(16, notes);
+        *first_beat(&mut doc).notes[0].fret.as_mut().unwrap() += 1;
+        assert_saved(&doc);
+        built_by_a_save(&doc)
+    };
+    let added = 16 * 4 * (6 - 1);
+    // One opaque row in each of the source, the baseline and the new score.
+    assert!(edited(6) - edited(1) <= 4 * added);
+}

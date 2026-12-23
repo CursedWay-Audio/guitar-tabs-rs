@@ -81,6 +81,7 @@ impl Gp {
             id: parse::fingerprint(&payload),
             container: bytes.to_vec(),
             baseline: write::write(&doc),
+            imported: Arc::new(doc.clone()),
             payload,
             entries,
             lyrics: doc.lyrics.clone(),
@@ -110,6 +111,9 @@ impl WriteFormat for Gp {
 
     fn write(doc: &Document) -> Result<Vec<u8>> {
         if let Some(source) = &doc.source {
+            if doc.reads_as(&source.imported) {
+                return Ok(source.container.clone());
+            }
             let mut entries = source.entries.clone();
             stylesheet::apply(
                 &mut entries,

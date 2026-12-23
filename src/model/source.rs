@@ -11,6 +11,8 @@ pub(crate) struct SourceState {
     pub container: Vec<u8>,
     pub payload: String,
     pub baseline: String,
+    /// The document as it was read, without its source.
+    pub imported: Arc<Document>,
     pub entries: Vec<(String, Vec<u8>)>,
     pub lyrics: BTreeMap<u32, TrackLyrics>,
     pub stylesheet: Option<Stylesheet>,
@@ -24,6 +26,38 @@ impl Document {
         self.source
             .as_deref()
             .map(|source| source.container.as_slice())
+    }
+
+    /// Whether this holds exactly what `other` does, wherever either was read from.
+    #[cfg(feature = "gp")]
+    pub(crate) fn reads_as(&self, other: &Document) -> bool {
+        // Every field is named, so that a new one cannot be left out.
+        let Document {
+            title,
+            artist,
+            tracks,
+            master_bars,
+            bars,
+            tempo_map,
+            automations,
+            stylesheet,
+            key,
+            extra_staves,
+            lyrics,
+            source: _,
+            donors: _,
+        } = self;
+        *title == other.title
+            && *artist == other.artist
+            && *tracks == other.tracks
+            && *master_bars == other.master_bars
+            && *bars == other.bars
+            && *tempo_map == other.tempo_map
+            && *automations == other.automations
+            && *stylesheet == other.stylesheet
+            && *key == other.key
+            && *extra_staves == other.extra_staves
+            && *lyrics == other.lyrics
     }
 
     /// Keeps the sources of `other`, so that nodes pasted from it are saved with

@@ -1,14 +1,12 @@
 //! The staves of a track the model does not hold.
 
-use std::collections::HashMap;
-
-use super::{Node, Patch};
+use super::{tree, Node, Patch};
 
 impl Patch<'_> {
     /// A bar of a staff the model does not hold, copied with all it refers to.
     fn staff_bar(&mut self, source: usize, id: i64) -> i64 {
         let from = &self.sources[source];
-        let Some(mut bar) = from.row("Bars", id).cloned() else {
+        let Some(mut bar) = from.node("Bars", id) else {
             return -1;
         };
         let keep = from.keep(id);
@@ -18,12 +16,12 @@ impl Patch<'_> {
             .map(|voice| self.staff_voice(source, voice))
             .collect();
         bar.set_refs("Voices", &voices);
-        self.bars.emit(keep, bar)
+        self.bars.emit(keep, bar.xml())
     }
 
     fn staff_voice(&mut self, source: usize, id: i64) -> i64 {
         let from = &self.sources[source];
-        let Some(mut voice) = from.row("Voices", id).cloned() else {
+        let Some(mut voice) = from.node("Voices", id) else {
             return -1;
         };
         let keep = from.keep(id);
@@ -33,49 +31,42 @@ impl Patch<'_> {
             .filter_map(|beat| self.staff_beat(source, beat))
             .collect();
         voice.set_refs("Beats", &beats);
-        self.voices.emit(keep, voice)
+        self.voices.emit(keep, voice.xml())
     }
 
     fn staff_beat(&mut self, source: usize, id: i64) -> Option<i64> {
         let from = &self.sources[source];
-        let mut beat = from.row("Beats", id)?.clone();
+        let mut beat = from.node("Beats", id)?;
         let keep = from.keep(id);
         let rhythm: i64 = beat.child("Rhythm")?.attr("ref")?.parse().ok()?;
-        let rhythm = match (from.keep(rhythm), from.row("Rhythms", rhythm)?.clone()) {
-            (Some(id), node) => self.rhythms.keep(id, node),
-            (None, node) => self.rhythms.shared(node),
+        let rhythm = match (from.keep(rhythm), from.row("Rhythms", rhythm)?) {
+            (Some(id), xml) => self.rhythms.keep(id, xml.to_string()),
+            (None, xml) => self.rhythms.shared(tree::row(xml).ok()?),
         };
         let notes: Vec<i64> = beat
             .refs("Notes")
             .into_iter()
             .filter_map(|note| {
                 let from = &self.sources[source];
-                let node = from.row("Notes", note)?.clone();
+                let xml = from.row("Notes", note)?.to_string();
                 let keep = from.keep(note);
-                Some(self.notes.emit(keep, node))
+                Some(self.notes.emit(keep, xml))
             })
             .collect();
         beat.child_mut("Rhythm")?
             .set_attr("ref", &rhythm.to_string());
         beat.set_refs("Notes", &notes);
-        Some(self.beats.emit(keep, beat))
+        Some(self.beats.emit(keep, beat.xml()))
     }
 
     /// The bars of one master bar, one per staff.
     pub(super) fn bar_list(&mut self, x: usize) -> Vec<i64> {
         let master = &self.doc.master_bars[x];
-        let index: HashMap<u32, usize> = self
-            .doc
-            .bars
-            .iter()
-            .enumerate()
-            .map(|(i, bar)| (bar.id, i))
-            .collect();
         let mut list = Vec::new();
         for (t, id) in master.bar_ids.clone().into_iter().enumerate() {
             let found = u32::try_from(id)
                 .ok()
-                .and_then(|id| index.get(&id).copied());
+                .and_then(|id| self.bar_index.get(&id).copied());
             let track = self.doc.tracks.get(t);
             list.push(found.map_or(i64::from(id), |i| self.bar(i, track.map(|_| t))));
             let Some(origin) = track.and_then(|track| track.origin) else {
@@ -88,7 +79,7 @@ impl Patch<'_> {
             let Some(&old) = source.tracks.get(&origin.id) else {
                 continue;
             };
-            let staves = source.staves();
+            let staves = &source.staves;
             let count = staves.get(old).copied().unwrap_or(1);
             let first: usize = staves.iter().take(old).sum();
             let own = self.doc.master_bars[x]
@@ -113,9 +104,9 @@ impl Patch<'_> {
         let beats = self.rest_beats(self.doc.master_bars[x].time);
         let mut voice = Node::leaf("Voice", "");
         voice.set_refs("Beats", &beats);
-        let voice = self.voices.emit(None, voice);
+        let voice = self.voices.emit(None, voice.xml());
         let mut bar = Node::leaf("Bar", "");
         bar.set_refs("Voices", &[voice, -1, -1, -1]);
-        self.bars.emit(None, bar)
+        self.bars.emit(None, bar.xml())
     }
 }
