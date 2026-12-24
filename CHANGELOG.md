@@ -3,6 +3,19 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.14.0 - 2026-12-24
+
+### Breaking Changes
+- Keep what the model does not hold when saving an edited file (#195) (b2d728d)
+
+
+### Bug Fixes
+- Old spellings, moved chords and an empty master track when writing into the source (#196) (0327550)
+
+
+### Performance
+- Parse only the rows a save looks into (#198) (d0abad5)
+
 ## v0.13.0 - 2026-12-22
 
 ### Features
