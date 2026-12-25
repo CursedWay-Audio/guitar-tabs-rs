@@ -304,7 +304,7 @@ fn a_callers_own_track_numbering_is_not_written() {
     baseline.tracks[0].id = 7;
     let mut current = baseline.clone();
     current.tracks[0].name = "renamed".into();
-    let bytes = Gp::write_edits(&source, &baseline, &current).unwrap();
+    let bytes = Gp::write_edits(&source, &baseline, &current, &[]).unwrap();
     let saved = Gp::read(&bytes).unwrap();
     assert_eq!(saved.tracks[0].id, source.tracks[0].id);
     assert_eq!(saved.tracks[0].name, "renamed");

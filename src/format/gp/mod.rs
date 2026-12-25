@@ -14,6 +14,7 @@ mod edits;
 mod edits_automations;
 mod edits_holders;
 mod edits_pairs;
+mod edits_time;
 mod instrument;
 mod key;
 mod merge;
@@ -96,22 +97,29 @@ impl Gp {
     ///   `current`.
     ///
     /// Beats and notes are compared with the ones of the same origin in the
-    /// same bar of `baseline`; a copied or moved one with a rendering of its
-    /// origin that says the same. A beat of `baseline` without an origin that
-    /// still stands unchanged, such as a rest filling a bar, is not written
-    /// unless something new or of another length follows it in its voice.
+    /// same bar of `baseline`; a copied or moved one with the closest rendering
+    /// of its origin. A beat keeps the length the file gives it only where it
+    /// stands in its own bar as before. A beat of `baseline` without an origin
+    /// that still stands unchanged, such as a rest filling a bar, is not
+    /// written unless something new or of another length follows it in its
+    /// voice.
+    ///
+    /// `as_shown` names bars and tracks, counted from one, to write with the
+    /// voices, onsets and lengths of `current` instead of into the file's own.
+    /// Such a bar keeps its clef and the content no reader knows, and its beats
+    /// and notes keep theirs; what `current` does not show in it is left out.
     ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Malformed`] when `source` was not read from a
     /// `.gp` file. Returns [`crate::Error::Format`] with an [`EditsError`] as
-    /// its source when a copied or moved beat or note cannot be told apart, or
-    /// a new or re-timed beat would be saved at another time than `current`
-    /// has it.
+    /// its source, naming every bar at once, when something would be saved at
+    /// another time than the edit puts it.
     pub fn write_edits(
         source: &Document,
         baseline: &Document,
         current: &Document,
+        as_shown: &[(usize, usize)],
     ) -> Result<Vec<u8>> {
         let Some(state) = &source.source else {
             return Err(Error::Malformed(
@@ -135,7 +143,7 @@ impl Gp {
             .map(Arc::as_ref)
             .filter(|donor| donor.id != state.id)
             .collect();
-        let plan = edits::plan(state, baseline, current)?;
+        let plan = edits::plan(state, baseline, current, as_shown)?;
         let patched = patch::patch_edits(plan, baseline, state, &donors)?;
         if patched == state.payload && entries == state.entries {
             return Ok(state.container.clone());

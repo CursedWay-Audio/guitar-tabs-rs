@@ -6,36 +6,33 @@ use std::collections::HashMap;
 
 use thiserror::Error as ThisError;
 
-use crate::error::{Error, Result};
+use super::edits::score_order;
 use crate::model::{Bar, Beat, Document, Note, Origin};
 
 /// Why [`super::Gp::write_edits`] refuses an edit; it is the source of the
-/// [`crate::Error::Format`] returned. Bars and tracks count from one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ThisError)]
+/// [`crate::Error::Format`] returned.
+#[derive(Debug, Clone, PartialEq, Eq, ThisError)]
+#[non_exhaustive]
 pub enum EditsError {
-    /// A copied or moved beat or note says none of the several different
-    /// renderings the baseline holds of its origin.
+    /// Saved into the file's own voices, a beat or note of these bars would
+    /// sound at another time than the edit puts it. Passing them back as
+    /// `as_shown` writes them as `current` has them.
     #[error(
-        "bar {bar}, track {track}: the {element} matches none of the baseline's \
-         renderings of it, so it cannot be told apart"
+        "a beat or note would not be saved where it was put, in {}",
+        places(bars)
     )]
-    Ambiguous {
-        /// The bar it is in.
-        bar: usize,
-        /// The track it is in.
-        track: usize,
-        /// `beat` or `note`.
-        element: &'static str,
-    },
-    /// A new beat, or one with a changed length, would sound elsewhere in the
-    /// saved bar than where the current document has it.
-    #[error("bar {bar}, track {track}: a beat would not be saved where it was put")]
     Misplaced {
-        /// The bar it is in.
-        bar: usize,
-        /// The track it is in.
-        track: usize,
+        /// Every such bar and its track, counted from one.
+        bars: Vec<(usize, usize)>,
     },
+}
+
+fn places(bars: &[(usize, usize)]) -> String {
+    let places: Vec<String> = bars
+        .iter()
+        .map(|(bar, track)| format!("bar {bar}, track {track}"))
+        .collect();
+    places.join("; ")
 }
 
 /// A beat without the ids, to tell whether two say the same.
@@ -94,21 +91,29 @@ fn within<'a, T>(
     out
 }
 
-/// The rendering for an element with no partner in its bar. `Err` when the
-/// renderings differ and it says none of them.
+/// The rendering for an element with no partner in its bar: the first of those
+/// closest to it, by the first of `ladder` that any meets.
 fn elsewhere<'a, T>(
     renderings: Option<&Vec<&'a T>>,
     element: &T,
-    same: impl Fn(&T, &T) -> bool,
-) -> std::result::Result<Option<&'a T>, ()> {
-    let Some(list) = renderings else {
-        return Ok(None);
-    };
-    if let Some(found) = list.iter().find(|other| same(element, other)) {
-        return Ok(Some(found));
-    }
-    let uniform = list.iter().all(|other| same(list[0], other));
-    uniform.then(|| list.first().copied()).ok_or(())
+    ladder: &[fn(&T, &T) -> bool],
+) -> Option<&'a T> {
+    let list = renderings?;
+    let close = |same: &fn(&T, &T) -> bool| list.iter().find(|other| same(element, other));
+    ladder
+        .iter()
+        .find_map(close)
+        .or_else(|| list.first())
+        .copied()
+}
+
+fn same_length_and_notes(one: &Beat, other: &Beat) -> bool {
+    let origins = |beat: &Beat| beat.notes.iter().map(|n| n.origin).collect::<Vec<_>>();
+    one.rhythm == other.rhythm && origins(one) == origins(other)
+}
+
+fn same_length(one: &Beat, other: &Beat) -> bool {
+    one.rhythm == other.rhythm
 }
 
 fn same_beat(one: &Beat, other: &Beat) -> bool {
@@ -125,7 +130,8 @@ impl<'a> Renderings<'a> {
             beats: HashMap::new(),
             notes: HashMap::new(),
         };
-        let beats = baseline.bars.iter().flat_map(|bar| &bar.voices);
+        let order = score_order(baseline).into_iter();
+        let beats = order.flat_map(|(i, ..)| &baseline.bars[i].voices);
         for beat in beats.flat_map(|voice| &voice.beats) {
             if let Some(origin) = beat.origin {
                 out.beats.entry(origin).or_default().push(beat);
@@ -139,22 +145,8 @@ impl<'a> Renderings<'a> {
         out
     }
 
-    /// The counterparts of the beats of `bar`, voice after voice. `place` is
-    /// the master bar and track of the bar, from zero.
-    pub(super) fn pair(
-        &self,
-        bar: &Bar,
-        base_bar: Option<&'a Bar>,
-        place: (usize, usize),
-    ) -> Result<Vec<Counterpart<'a>>> {
-        let refused = |element| {
-            let error = EditsError::Ambiguous {
-                bar: place.0 + 1,
-                track: place.1 + 1,
-                element,
-            };
-            Error::format("gp", error)
-        };
+    /// The counterparts of the beats of `bar`, voice after voice.
+    pub(super) fn pair(&self, bar: &Bar, base_bar: Option<&'a Bar>) -> Vec<Counterpart<'a>> {
         let current: Vec<&Beat> = bar.voices.iter().flat_map(|v| &v.beats).collect();
         let base: Vec<&Beat> = base_bar
             .iter()
@@ -165,23 +157,24 @@ impl<'a> Renderings<'a> {
             .into_iter()
             .zip(&current)
             .map(|(found, beat)| {
-                let found = match (found, beat.origin) {
-                    (None, Some(origin)) => elsewhere(self.beats.get(&origin), beat, same_beat)
-                        .map_err(|()| refused("beat"))?,
-                    (found, _) => found,
-                };
+                let found = found.or_else(|| {
+                    let renderings = beat.origin.and_then(|o| self.beats.get(&o));
+                    let ladder = [same_beat, same_length_and_notes, same_length];
+                    elsewhere(renderings, beat, &ladder)
+                });
                 let notes: Vec<&Note> = beat.notes.iter().collect();
                 let base: Vec<&Note> = found.iter().flat_map(|b| &b.notes).collect();
                 let notes = within(&notes, &base, |note| note.origin, same_note)
                     .into_iter()
                     .zip(&beat.notes)
-                    .map(|(found, note)| match (found, note.origin) {
-                        (None, Some(origin)) => elsewhere(self.notes.get(&origin), note, same_note)
-                            .map_err(|()| refused("note")),
-                        (found, _) => Ok(found),
+                    .map(|(found, note)| {
+                        found.or_else(|| {
+                            let renderings = note.origin.and_then(|o| self.notes.get(&o));
+                            elsewhere(renderings, note, &[same_note])
+                        })
                     })
-                    .collect::<Result<_>>()?;
-                Ok((found, notes))
+                    .collect();
+                (found, notes)
             })
             .collect()
     }

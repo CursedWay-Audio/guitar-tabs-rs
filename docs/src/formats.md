@@ -224,7 +224,7 @@ file.
 
 An application that converts a score into its own model and back loses detail on
 the way, so comparing its result with the file would count every loss as an edit.
-`Gp::write_edits(source, baseline, current)` compares two renderings of the
+`Gp::write_edits(source, baseline, current, as_shown)` compares two renderings of the
 application's model instead: `baseline` before any edit, `current` after, both
 with the origins of what they stand for. Only what differs between them is
 written into `source`. How `baseline` was made does not matter.
@@ -239,24 +239,28 @@ written into `source`. How `baseline` was made does not matter.
 - An origin used more often than in `baseline` is a full copy under new ids; for
   another file's nodes, call `Document::add_source` on `current`.
 - Each is compared with the one of its origin in the same bar of `baseline`. A
-  copied or moved one takes a rendering of that origin that says the same; if it
-  says none of several different ones, the call fails with
-  `EditsError::Ambiguous`.
+  copied or moved one takes the rendering of that origin that says the same, or
+  else the closest one.
+- A beat keeps the length the file gives it only where it stands in its own bar
+  as it did. A copied or moved beat, and every beat of a copied bar, has the
+  length `current` shows.
 - A `baseline` beat without an origin that is still unchanged, such as a rest
   filling a bar, is not written, unless a new or re-timed beat follows it in its
   voice; then it is written as a rest.
-- A new or re-timed beat must be saved at the time `current` has it. Where the
-  file's voices would move it (another voice holds the rest of the bar, or
-  `baseline` cut a longer beat in two), the call fails with
-  `EditsError::Misplaced`.
+- Every note must be saved as far from its time in the file as the edit moved it
+  in the application's model, and a new or re-timed beat at the time `current`
+  has it. Where the file's voices do not allow that (only one of them moves,
+  another holds the rest of the bar, or `baseline` cut a longer beat in two), the
+  call fails with `EditsError::Misplaced`, the source of `Error::Format`, which
+  names every such bar and track, counted from one.
+- Passing those back as `as_shown` writes each bar with the voices, onsets and
+  lengths of `current`. It keeps its clef and the content no reader knows, as do
+  its beats and notes; what `current` does not show in it is left out.
 
 Automations stay the file's and move with their master bar, so a deleted bar
 takes its own and moves the later ones. Only the fields `current` changed from
 `baseline` are applied to them. A copied bar gets the tempo `current` gives it,
 not the file's other automations.
-
-Both errors come as the source of `Error::Format` and name the bar and the track,
-counted from one.
 
 ### Chord diagrams
 

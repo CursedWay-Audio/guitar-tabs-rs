@@ -19,12 +19,13 @@ fn a_bar_pairs_what_says_the_same_before_what_is_left() {
 }
 
 #[test]
-fn a_rendering_elsewhere_is_the_one_that_says_the_same_or_the_only_one() {
-    let same = |a: &u32, b: &u32| a == b;
-    let (one, two) = (1, 2);
-    let differing = vec![&one, &two];
-    assert_eq!(elsewhere(Some(&differing), &2, same), Ok(Some(&2)));
-    assert_eq!(elsewhere(Some(&differing), &3, same), Err(()));
-    assert_eq!(elsewhere(Some(&vec![&one, &one]), &3, same), Ok(Some(&1)));
-    assert_eq!(elsewhere(None, &3, same), Ok(None));
+fn a_rendering_elsewhere_is_the_closest_one_there_is() {
+    let same: fn(&u32, &u32) -> bool = |a, b| a == b;
+    let tens: fn(&u32, &u32) -> bool = |a, b| a / 10 == b / 10;
+    let (one, two) = (11, 21);
+    let list = vec![&one, &two];
+    assert_eq!(elsewhere(Some(&list), &21, &[same, tens]), Some(&21));
+    assert_eq!(elsewhere(Some(&list), &25, &[same, tens]), Some(&21));
+    assert_eq!(elsewhere(Some(&list), &35, &[same, tens]), Some(&11));
+    assert_eq!(elsewhere(None, &35, &[same]), None);
 }

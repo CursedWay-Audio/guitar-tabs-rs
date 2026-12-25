@@ -7,9 +7,10 @@ use std::collections::{HashMap, HashSet};
 use super::edits_automations;
 use super::edits_holders::{At, Holders};
 use super::edits_pairs::{said, EditsError, Renderings};
+use super::edits_time::{after_beat, starts, Anchors, Due, Time, START};
 use crate::error::{Error, Result};
 use crate::model::{
-    Automation, Bar, Beat, Document, Note, Origin, Rhythm, SourceState, Technique, Track, Voice,
+    Automation, Bar, Beat, Document, Note, NoteValue, Origin, Rhythm, SourceState, Track, Voice,
 };
 
 /// The documents the patch compares. `current` and `cells` have the same bars,
@@ -50,39 +51,15 @@ fn verses(doc: &Document) -> Verses {
     out
 }
 
-/// A part of a bar, as a fraction of a whole note.
-type Time = (u64, u64);
-
-fn gcd(a: u64, b: u64) -> u64 {
-    if b == 0 {
-        a.max(1)
-    } else {
-        gcd(b, a % b)
-    }
-}
-
-/// `time` after `beat`, played for `rhythm`; a grace beat takes none.
-fn after_beat((num, den): Time, beat: &Beat, rhythm: Rhythm) -> Time {
-    let grace = beat
-        .notes
-        .iter()
-        .flat_map(|note| &note.techniques)
-        .any(|t| matches!(t, Technique::Grace { .. }));
-    if grace {
-        return (num, den);
-    }
-    let (a, b) = rhythm.as_fraction();
-    let (num, den) = (num * b + a * den, den * b);
-    let common = gcd(num, den);
-    (num / common, den / common)
-}
+/// A note on its way back to its voice, with what it is compared with.
+type Moved<'a> = (Note, Option<&'a Note>, Due);
 
 /// A beat of the source: bar, voice, beat.
 type InScore = (usize, usize, usize);
 
 /// The bars of a document in score order, then those no master bar names, each
 /// with its master bar and track number.
-fn score_order(doc: &Document) -> Vec<(usize, usize, usize)> {
+pub(super) fn score_order(doc: &Document) -> Vec<(usize, usize, usize)> {
     let index: HashMap<i64, usize> = doc
         .bars
         .iter()
@@ -153,7 +130,9 @@ struct Pair {
     current: Beat,
     base: Beat,
     /// The notes of both, together so that they keep their places.
-    notes: Vec<(Note, Note)>,
+    notes: Vec<(Note, Note, Option<Due>)>,
+    /// Whether the file's own length stands where the caller did not change it.
+    own_length: bool,
     /// Where the caller has a beat that is new or changed its length.
     onset: Option<Time>,
     lyrics: (Option<Vec<String>>, Option<Vec<String>>),
@@ -174,21 +153,32 @@ impl Pair {
             current: empty(current),
             base,
             notes: Vec::new(),
+            own_length: true,
             onset: None,
             lyrics: (None, None),
         }
     }
 
-    fn push(&mut self, note: Note, base: Option<&Note>) {
+    fn push(&mut self, note: Note, base: Option<&Note>, due: Option<Due>) {
         let base = base.cloned().unwrap_or_else(|| Note {
             origin: None,
             ..note.clone()
         });
-        self.notes.push((note, base));
+        self.notes.push((note, base, due));
     }
 
     fn split(mut self) -> (Beat, Beat) {
-        (self.current.notes, self.base.notes) = self.notes.into_iter().unzip();
+        // The patch keeps the file's length where both say the same, so the
+        // other side says something else where the caller's length counts.
+        if !self.own_length && self.base.rhythm == self.current.rhythm {
+            let value = match self.current.rhythm.value {
+                NoteValue::Whole => NoteValue::Half,
+                _ => NoteValue::Whole,
+            };
+            self.base.rhythm = Rhythm::new(value);
+        }
+        let notes = self.notes.into_iter().map(|(now, was, _)| (now, was));
+        (self.current.notes, self.base.notes) = notes.unzip();
         (self.current, self.base)
     }
 }
@@ -242,39 +232,46 @@ impl<'a> Planner<'a> {
         (now.cloned(), was.cloned())
     }
 
-    /// A bar with no element of the source to reconcile: its voices stay as given.
+    /// A bar written with the voices `current` gives it: one with no element of
+    /// the source to reconcile, or one the caller wants as shown.
     fn as_given(
         &self,
         bar: &Bar,
         base_bar: Option<&'a Bar>,
-        place: (usize, usize),
         lyrics: &mut (Placed, Placed),
-    ) -> Result<(Bar, Bar)> {
-        let mut counterparts = self.renderings.pair(bar, base_bar, place)?.into_iter();
+    ) -> (Bar, Bar) {
+        let mut counterparts = self.renderings.pair(bar, base_bar).into_iter();
         let mut base = bar.clone();
         for (y, (voice, out)) in bar.voices.iter().zip(&mut base.voices).enumerate() {
             out.beats.clear();
             for (z, (beat, (found, notes))) in voice.beats.iter().zip(&mut counterparts).enumerate()
             {
                 let mut pair = Pair::new(beat, found);
+                pair.own_length = false;
                 for (note, was) in beat.notes.iter().zip(notes) {
-                    pair.push(note.clone(), was);
+                    pair.push(note.clone(), was, None);
                 }
                 pair.lyrics = self.verses(beat, found);
                 place_lyrics(lyrics, (bar.id, y, z), &pair.lyrics);
                 out.beats.push(pair.split().1);
             }
         }
-        match base_bar.map(|base| base.clef.clone()) {
-            Some(clef) => base.clef = clef,
+        match base_bar {
+            Some(was) => {
+                base.clef.clone_from(&was.clef);
+                base.extended_properties
+                    .clone_from(&was.extended_properties);
+            }
             None => base.origin = None,
         }
-        Ok((bar.clone(), base))
+        (bar.clone(), base)
     }
 
     /// How long the saved beat is: an unchanged length stays the file's.
     fn written_rhythm(&self, pair: &Pair) -> Rhythm {
-        let unchanged = pair.base.origin.is_some() && pair.base.rhythm == pair.current.rhythm;
+        let unchanged = pair.own_length
+            && pair.base.origin.is_some()
+            && pair.base.rhythm == pair.current.rhythm;
         let own = pair.current.origin.and_then(|o| self.read.rhythms.get(&o));
         own.filter(|_| unchanged)
             .copied()
@@ -291,17 +288,20 @@ impl<'a> Planner<'a> {
             .or_else(|| self.baseline_bars.get(&origin).copied())
     }
 
-    /// The bar as the patch writes it and the one it is compared with.
+    /// The bar as the patch writes it and the one it is compared with. `own`
+    /// is false for a bar that stands where the file does not have it, and
+    /// `fits` turns false when something would not be saved where it was put.
     fn bar(
         &self,
         bar: &Bar,
         base_bar: Option<&'a Bar>,
-        place: (usize, usize),
+        own: bool,
+        fits: &mut bool,
         lyrics: &mut (Placed, Placed),
-    ) -> Result<(Bar, Bar)> {
+    ) -> (Bar, Bar) {
         let source = bar.origin.and_then(|origin| self.read.bars.get(&origin));
         let (Some(&source), Some(base_bar)) = (source, base_bar) else {
-            return self.as_given(bar, base_bar, place, lyrics);
+            return self.as_given(bar, base_bar, lyrics);
         };
         // An unedited bar is the source bar, whatever the caller's model lost.
         let sung = |bar: &Bar, verses: &Verses| -> Vec<Option<Vec<String>>> {
@@ -310,7 +310,8 @@ impl<'a> Planner<'a> {
                 .map(|beat| verses.get(&std::ptr::from_ref(beat)).cloned())
                 .collect()
         };
-        if said_bar(base_bar) == said_bar(bar)
+        if own
+            && said_bar(base_bar) == said_bar(bar)
             && sung(bar, &self.current_verses) == sung(base_bar, &self.baseline_verses)
         {
             let mut kept = bar.clone();
@@ -323,7 +324,7 @@ impl<'a> Planner<'a> {
             }
             let mut base = kept.clone();
             base.clef.clone_from(&base_bar.clef);
-            return Ok((kept, base));
+            return (kept, base);
         }
 
         // What the baseline holds in this bar: a use of a source element beyond
@@ -342,16 +343,10 @@ impl<'a> Planner<'a> {
             .map(said)
             .collect();
 
-        let counterparts = self.renderings.pair(bar, Some(base_bar), place)?;
+        let counterparts = self.renderings.pair(bar, Some(base_bar));
         // Each beat with its voice in the caller's document and its start there.
-        let mut current: Vec<(usize, Time, &Beat)> = Vec::new();
-        for (y, voice) in bar.voices.iter().enumerate() {
-            let mut time = (0, 1);
-            for beat in &voice.beats {
-                current.push((y, time, beat));
-                time = after_beat(time, beat, beat.rhythm);
-            }
-        }
+        let current = starts(bar);
+        let anchors = Anchors::new(source, base_bar);
         let filler: Vec<bool> = current
             .iter()
             .map(|(.., beat)| {
@@ -392,17 +387,24 @@ impl<'a> Planner<'a> {
                     .unwrap_or(0)
             });
             let mut pair = Pair::new(beat, found);
-            pair.onset = (changed[i] || filler[i]).then_some(start);
+            // A beat that stands in the file as the caller has it.
+            let stands = own && claim.is_some();
+            pair.own_length = stands && found.and_then(|b| anchors.beat(b)) == Some(start);
+            pair.onset = (changed[i] || filler[i] || !own).then_some(start);
             pair.lyrics = self.verses(beat, found);
             for (note, was) in beat.notes.iter().zip(notes) {
-                let own = claim.is_some_and(|at| holders.take(at, note.origin));
-                let elsewhere = !own
+                let taken = claim.is_some_and(|at| holders.take(at, note.origin));
+                let elsewhere = !taken
                     && note.origin.is_some()
                     && found.is_some_and(|b| b.notes.iter().any(|n| n.origin == note.origin));
+                let due = match was.and_then(|was| anchors.note(was)) {
+                    Some((before, file)) if stands => Due::shifted(file, before, start),
+                    _ => Due::at(start),
+                };
                 if elsewhere {
-                    merged.push((pairs.len(), note.clone(), was));
+                    merged.push((pairs.len(), note.clone(), was, due));
                 } else {
-                    pair.push(note.clone(), was);
+                    pair.push(note.clone(), was, Some(due));
                 }
             }
             pairs.push((voice, claim, pair));
@@ -410,11 +412,11 @@ impl<'a> Planner<'a> {
 
         holders.keep_unshown_beats();
         // A merged note goes back to the beat that holds it in another voice.
-        let mut moved: HashMap<At, Vec<(Note, Option<&Note>)>> = HashMap::new();
-        for (pair, note, was) in merged {
+        let mut moved: HashMap<At, Vec<Moved>> = HashMap::new();
+        for (pair, note, was, due) in merged {
             match holders.holder(note.origin, pairs[pair].0) {
-                Some(at) => moved.entry(at).or_default().push((note, was)),
-                None => pairs[pair].2.push(note, was),
+                Some(at) => moved.entry(at).or_default().push((note, was, due)),
+                None => pairs[pair].2.push(note, was, Some(due)),
             }
         }
         holders.keep_unshown_notes();
@@ -445,13 +447,13 @@ impl<'a> Planner<'a> {
                 let pair = &mut voices[y][at].1;
                 for (w, note) in beat.notes.iter().enumerate() {
                     if holders.kept_notes.contains(&(y, z, w)) {
-                        pair.push(note.clone(), Some(note));
+                        pair.push(note.clone(), Some(note), None);
                     }
                 }
-                for (note, was) in moved.remove(&(y, z)).unwrap_or_default() {
-                    pair.push(note, was);
+                for (note, was, due) in moved.remove(&(y, z)).unwrap_or_default() {
+                    pair.push(note, was, Some(due));
                 }
-                pair.notes.sort_by_key(|(note, _)| order_in(beat, note));
+                pair.notes.sort_by_key(|(note, ..)| order_in(beat, note));
             }
         }
 
@@ -467,15 +469,11 @@ impl<'a> Planner<'a> {
         }
 
         for (y, pairs) in voices.iter().enumerate() {
-            let mut time = (0, 1);
+            let mut time = START;
             for (z, (_, pair)) in pairs.iter().enumerate() {
-                if pair.onset.is_some_and(|onset| onset != time) {
-                    let error = EditsError::Misplaced {
-                        bar: place.0 + 1,
-                        track: place.1 + 1,
-                    };
-                    return Err(Error::format("gp", error));
-                }
+                let beat = pair.onset.map(Due::at);
+                let notes = pair.notes.iter().filter_map(|(.., due)| *due);
+                *fits &= beat.into_iter().chain(notes).all(|due| due.met(time));
                 time = after_beat(time, &pair.current, self.written_rhythm(pair));
                 place_lyrics(lyrics, (bar.id, y, z), &pair.lyrics);
             }
@@ -494,7 +492,7 @@ impl<'a> Planner<'a> {
         was.clef.clone_from(&base_bar.clef);
         was.extended_properties
             .clone_from(&base_bar.extended_properties);
-        Ok((now, was))
+        (now, was)
     }
 }
 
@@ -530,7 +528,12 @@ fn base_tracks(baseline: &Document, current: &Document) -> Vec<Track> {
         .collect()
 }
 
-pub(super) fn plan(source: &SourceState, baseline: &Document, current: &Document) -> Result<Plan> {
+pub(super) fn plan(
+    source: &SourceState,
+    baseline: &Document,
+    current: &Document,
+    as_shown: &[(usize, usize)],
+) -> Result<Plan> {
     let planner = Planner::new(&source.imported, baseline, current);
     let mut lyrics = (Placed::new(), Placed::new());
     let mut now = current.clone();
@@ -538,14 +541,36 @@ pub(super) fn plan(source: &SourceState, baseline: &Document, current: &Document
     cells.tracks = base_tracks(baseline, current);
     cells.lyrics.clone_from(&baseline.lyrics);
     cells.key = baseline.key;
+    let mut misplaced = Vec::new();
+    // The places of the file that a bar already stands in: a second one is a copy.
+    let mut taken = HashSet::new();
     for (i, master, track) in score_order(current) {
         let bar = &current.bars[i];
         let at = current.master_bars.get(master).and_then(|m| m.origin);
         let at = at.zip(current.tracks.get(track).and_then(|t| t.origin));
         let base_bar = planner.base_bar(bar, at);
-        let (written, base) = planner.bar(bar, base_bar, (master, track), &mut lyrics)?;
+        let own = at.is_some_and(|at| {
+            let held = planner.placed.get(&at);
+            held.is_some_and(|held| held.origin == bar.origin) && taken.insert(at)
+        });
+        let place = (master + 1, track + 1);
+        let (written, base) = if as_shown.contains(&place) {
+            planner.as_given(bar, base_bar, &mut lyrics)
+        } else {
+            let mut fits = true;
+            let found = planner.bar(bar, base_bar, own, &mut fits, &mut lyrics);
+            if !fits {
+                misplaced.push(place);
+            }
+            found
+        };
         now.bars[i] = written;
         cells.bars[i] = base;
+    }
+    if !misplaced.is_empty() {
+        misplaced.sort_unstable();
+        let error = EditsError::Misplaced { bars: misplaced };
+        return Err(Error::format("gp", error));
     }
     Ok(Plan {
         current: now,
@@ -559,3 +584,7 @@ pub(super) fn plan(source: &SourceState, baseline: &Document, current: &Document
 #[cfg(test)]
 #[path = "edits_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "edits_shown_test.rs"]
+mod shown_tests;

@@ -7,7 +7,7 @@ use crate::model::{Beat, Document, Note, NoteValue, Rhythm};
 /// Two bars of one track. Bar 0 (F4 clef, double bar) has two voices: beats 0
 /// and 1 in the first, beat 2 in the second, under beat 0. Bar 1 has one beat.
 /// Every beat and note carries an element no reader knows.
-fn payload() -> String {
+pub(super) fn payload() -> String {
     let beat = |id: u32, notes: &str, dynamic: &str| {
         format!(
             "<Beat id=\"{id}\"><Dynamic>{dynamic}</Dynamic><Rhythm ref=\"0\"/>\
@@ -50,7 +50,7 @@ fn payload() -> String {
 
 const STYLESHEET: &str = "Content/BinaryStylesheet";
 
-fn open(payload: &str) -> Document {
+pub(super) fn open(payload: &str) -> Document {
     let entries = vec![
         ("VERSION".to_string(), b"7.0".to_vec()),
         (STYLESHEET.to_string(), vec![0, 0, 0, 0]),
@@ -60,22 +60,22 @@ fn open(payload: &str) -> Document {
     Gp::read(&bytes).unwrap()
 }
 
-fn bar(doc: &mut Document, at: usize) -> &mut crate::model::Bar {
+pub(super) fn bar(doc: &mut Document, at: usize) -> &mut crate::model::Bar {
     &mut doc.bars[at]
 }
 
-fn beat(doc: &mut Document, at: usize, voice: usize, beat: usize) -> &mut Beat {
+pub(super) fn beat(doc: &mut Document, at: usize, voice: usize, beat: usize) -> &mut Beat {
     &mut bar(doc, at).voices[voice].beats[beat]
 }
 
-fn set_fret(note: &mut Note, fret: i32) {
+pub(super) fn set_fret(note: &mut Note, fret: i32) {
     let by = fret - note.fret.unwrap();
     note.fret = Some(fret);
     note.midi = note.midi.map(|midi| midi + by);
 }
 
 /// The rows of one table of the saved score, by id.
-fn rows(payload: &str, table: &str) -> BTreeMap<i64, String> {
+pub(super) fn rows(payload: &str, table: &str) -> BTreeMap<i64, String> {
     let root = tree::parse(payload).unwrap();
     let gpif = root.child("GPIF").unwrap();
     let Some(table) = gpif.child(table) else {
@@ -89,7 +89,7 @@ fn rows(payload: &str, table: &str) -> BTreeMap<i64, String> {
 }
 
 /// The score and the entries of a saved file.
-fn unpack(bytes: &[u8]) -> (String, Vec<(String, Vec<u8>)>) {
+pub(super) fn unpack(bytes: &[u8]) -> (String, Vec<(String, Vec<u8>)>) {
     container::read_source_with_limits(bytes, container::DEFAULT_CONTAINER_LIMITS).unwrap()
 }
 
@@ -105,7 +105,7 @@ const TABLES: [&str; 7] = [
 
 /// Which rows differ from the source after saving `current`, as `Table:id`.
 fn changed(source: &Document, baseline: &Document, current: &Document) -> Vec<String> {
-    let bytes = Gp::write_edits(source, baseline, current).unwrap();
+    let bytes = Gp::write_edits(source, baseline, current, &[]).unwrap();
     let (saved, entries) = unpack(&bytes);
     let (old, old_entries) = unpack(source.source_bytes().unwrap());
     assert_eq!(entries.len(), old_entries.len());
@@ -130,13 +130,13 @@ fn changed(source: &Document, baseline: &Document, current: &Document) -> Vec<St
 }
 
 fn saved(source: &Document, baseline: &Document, current: &Document) -> String {
-    unpack(&Gp::write_edits(source, baseline, current).unwrap()).0
+    unpack(&Gp::write_edits(source, baseline, current, &[]).unwrap()).0
 }
 
 /// A baseline as a caller with one voice per bar makes it: the notes of the
 /// second voice lie on the first voice's beat that sounds with them. It also
 /// drops the dynamic of the beat, which it does not hold.
-fn merged(source: &Document) -> Document {
+pub(super) fn merged(source: &Document) -> Document {
     let mut doc = source.clone();
     let second = bar(&mut doc, 0).voices.remove(1);
     let target = beat(&mut doc, 0, 0, 0);
@@ -148,7 +148,7 @@ fn merged(source: &Document) -> Document {
 fn no_edit_keeps_every_container_entry() {
     let source = open(&payload());
     for baseline in [source.clone(), merged(&source)] {
-        let bytes = Gp::write_edits(&source, &baseline, &baseline.clone()).unwrap();
+        let bytes = Gp::write_edits(&source, &baseline, &baseline.clone(), &[]).unwrap();
         assert_eq!(bytes, source.source_bytes().unwrap());
     }
 }
@@ -303,7 +303,7 @@ fn bar_marks_clef_stylesheet_and_automations_survive_edits() {
 }
 
 /// Two baseline beats of one origin that differ, as when a beat is split.
-fn split(source: &Document) -> Document {
+pub(super) fn split(source: &Document) -> Document {
     let mut doc = source.clone();
     let mut half = beat(&mut doc, 1, 0, 0).clone();
     half.id = 91;
@@ -322,7 +322,7 @@ fn a_beat_the_baseline_cut_in_two_is_not_saved_as_two_long_ones() {
     let baseline = split(&source);
     let mut current = baseline.clone();
     beat(&mut current, 1, 0, 1).dynamic = Some("F".into());
-    let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
+    let error = Gp::write_edits(&source, &baseline, &current, &[]).unwrap_err();
     assert!(error.to_string().contains("bar 2"), "{error}");
 
     // One half deleted: the one left says what it said, so it is known.
@@ -332,27 +332,11 @@ fn a_beat_the_baseline_cut_in_two_is_not_saved_as_two_long_ones() {
 }
 
 #[test]
-fn a_moved_beat_that_says_none_of_the_differing_renderings_is_refused() {
-    let source = open(&payload());
-    let baseline = split(&source);
-    let mut current = baseline.clone();
-    let mut moved = beat(&mut current, 1, 0, 0).clone();
-    moved.dynamic = Some("PPP".into());
-    bar(&mut current, 0).voices[0].beats.push(moved);
-    let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
-    let error = error.to_string();
-    assert!(
-        error.contains("bar 1") && error.contains("track 1"),
-        "{error}"
-    );
-}
-
-#[test]
 fn a_document_without_its_file_is_refused() {
     let source = open(&payload());
     let mut lost = source.clone();
     lost.source = None;
-    assert!(Gp::write_edits(&lost, &source, &source).is_err());
+    assert!(Gp::write_edits(&lost, &source, &source, &[]).is_err());
 }
 
 #[test]
@@ -441,7 +425,7 @@ fn a_bar_played_twice_is_compared_with_its_own_rendering() {
     assert_eq!(bars[&0], rows(&twice, "Bars")[&0]);
     assert_eq!(voices[&0], rows(&twice, "Voices")[&0]);
     assert_eq!(beats[&0], rows(&twice, "Beats")[&0]);
-    let second = Gp::read(&Gp::write_edits(&source, &baseline, &current).unwrap()).unwrap();
+    let second = Gp::read(&Gp::write_edits(&source, &baseline, &current, &[]).unwrap()).unwrap();
     let id = second.master_bars[1].bar_ids[0];
     let bar = second
         .bars
@@ -455,7 +439,7 @@ fn a_bar_played_twice_is_compared_with_its_own_rendering() {
 }
 
 /// Bar 1 plays beat 0 too; the caller merged the second voice into it in bar 0 only.
-fn played_in_both_bars() -> (Document, Document) {
+pub(super) fn played_in_both_bars() -> (Document, Document) {
     let source = open(&payload().replace("<Beats>3</Beats>", "<Beats>0</Beats>"));
     let baseline = merged(&source);
     (source, baseline)
@@ -468,14 +452,14 @@ fn read_back(
     current: &Document,
     at: usize,
 ) -> Vec<Vec<Beat>> {
-    let bytes = Gp::write_edits(source, baseline, current).unwrap();
+    let bytes = Gp::write_edits(source, baseline, current, &[]).unwrap();
     let saved = Gp::read(&bytes).unwrap();
     let id = i64::from(saved.master_bars[at].bar_ids[0]);
     let bar = saved.bars.iter().find(|b| i64::from(b.id) == id).unwrap();
     bar.voices.iter().map(|v| v.beats.clone()).collect()
 }
 
-fn frets(voice: &[Beat]) -> Vec<Vec<i32>> {
+pub(super) fn frets(voice: &[Beat]) -> Vec<Vec<i32>> {
     voice
         .iter()
         .map(|b| b.notes.iter().filter_map(|n| n.fret).collect())
@@ -517,7 +501,7 @@ fn a_beat_whose_renderings_differ_can_be_copied_and_deleted() {
 }
 
 /// A rest the caller fills a short bar with: it is no element of the file.
-fn filler(like: &Beat, id: u32) -> Beat {
+pub(super) fn filler(like: &Beat, id: u32) -> Beat {
     Beat {
         id,
         rhythm: Rhythm::new(NoteValue::Quarter),
@@ -558,13 +542,13 @@ fn a_new_beat_that_would_sound_elsewhere_is_refused() {
     new.id = 90;
     new.notes.clear();
     bar(&mut current, 0).voices[0].beats.insert(1, new);
-    let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
+    let error = Gp::write_edits(&source, &baseline, &current, &[]).unwrap_err();
     let crate::Error::Format { source: inner, .. } = &error else {
         panic!("{error}");
     };
     assert_eq!(
         inner.downcast_ref::<EditsError>(),
-        Some(&EditsError::Misplaced { bar: 1, track: 1 })
+        Some(&EditsError::Misplaced { bars: vec![(1, 1)] })
     );
 }
 
@@ -655,7 +639,7 @@ fn automations_the_caller_does_not_hold_move_with_their_bar() {
     let baseline = source.with_automations(plain).unwrap();
     let current = without_first_bar(&baseline);
 
-    let bytes = Gp::write_edits(&source, &baseline, &current).unwrap();
+    let bytes = Gp::write_edits(&source, &baseline, &current, &[]).unwrap();
     let read = <Gp as ReadFormat>::read(&bytes).unwrap();
 
     let expected: Vec<_> = source
@@ -680,7 +664,7 @@ fn a_changed_tempo_keeps_what_the_caller_does_not_hold() {
     let mut current = baseline.clone();
     current.tempo_map[0].bpm = 100.0;
 
-    let bytes = Gp::write_edits(&source, &baseline, &current).unwrap();
+    let bytes = Gp::write_edits(&source, &baseline, &current, &[]).unwrap();
     let read = <Gp as ReadFormat>::read(&bytes).unwrap();
 
     assert_eq!(read.automations().len(), 1);
