@@ -1,0 +1,409 @@
+use std::collections::BTreeMap;
+
+use crate::format::gp::{container, tree, Gp};
+use crate::format::ReadFormat;
+use crate::model::{Beat, Document, Note, NoteValue, Rhythm};
+
+/// Two bars of one track. Bar 0 (F4 clef, double bar) has two voices: beats 0
+/// and 1 in the first, beat 2 in the second, under beat 0. Bar 1 has one beat.
+/// Every beat and note carries an element no reader knows.
+fn payload() -> String {
+    let beat = |id: u32, notes: &str, dynamic: &str| {
+        format!(
+            "<Beat id=\"{id}\"><Dynamic>{dynamic}</Dynamic><Rhythm ref=\"0\"/>\
+<Notes>{notes}</Notes><UnknownBeat n=\"{id}\"/></Beat>"
+        )
+    };
+    let note = |id: u32, string: u32, fret: i32, midi: i32| {
+        format!(
+            "<Note id=\"{id}\"><UnknownNote n=\"{id}\"/><Properties>\
+<Property name=\"Fret\"><Fret>{fret}</Fret></Property>\
+<Property name=\"Midi\"><Number>{midi}</Number></Property>\
+<Property name=\"String\"><String>{string}</String></Property></Properties></Note>"
+        )
+    };
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><GPIF><GPVersion>8.1.5</GPVersion>\
+<Score><Title><![CDATA[t]]></Title><Artist><![CDATA[a]]></Artist></Score>\
+<MasterTrack><Tracks>0</Tracks><Automations><Automation><Type>Tempo</Type><Linear>false</Linear>\
+<Bar>1</Bar><Position>0</Position><Visible>true</Visible><Value>90 2</Value></Automation></Automations></MasterTrack>\
+<Tracks><Track id=\"0\"><Name><![CDATA[g]]></Name><UnknownTrack/><Staves><Staff><Properties>\
+<Property name=\"Tuning\"><Pitches>40 45 50 55 59 64</Pitches></Property></Properties></Staff></Staves></Track></Tracks>\
+<MasterBars><MasterBar><Time>4/4</Time><DoubleBar/><Bars>0</Bars><UnknownMaster/></MasterBar>\
+<MasterBar><Time>4/4</Time><Bars>1</Bars></MasterBar></MasterBars>\
+<Bars><Bar id=\"0\"><Clef>F4</Clef><Voices>0 1 -1 -1</Voices><UnknownBar/></Bar>\
+<Bar id=\"1\"><Clef>G2</Clef><Voices>2 -1 -1 -1</Voices></Bar></Bars>\
+<Voices><Voice id=\"0\"><Beats>0 1</Beats><UnknownVoice/></Voice><Voice id=\"1\"><Beats>2</Beats></Voice>\
+<Voice id=\"2\"><Beats>3</Beats></Voice></Voices>\
+<Beats>{}{}{}{}</Beats><Notes>{}{}{}{}</Notes>\
+<Rhythms><Rhythm id=\"0\"><NoteValue>Half</NoteValue></Rhythm></Rhythms></GPIF>",
+        beat(0, "0", "MF"),
+        beat(1, "1", "PP"),
+        beat(2, "2", "FF"),
+        beat(3, "3", "MF"),
+        note(0, 0, 1, 41),
+        note(1, 0, 2, 42),
+        note(2, 2, 3, 53),
+        note(3, 0, 4, 44),
+    )
+}
+
+const STYLESHEET: &str = "Content/BinaryStylesheet";
+
+fn open(payload: &str) -> Document {
+    let entries = vec![
+        ("VERSION".to_string(), b"7.0".to_vec()),
+        (STYLESHEET.to_string(), vec![0, 0, 0, 0]),
+        ("Content/Other".to_string(), b"kept".to_vec()),
+    ];
+    let bytes = container::write_payload_with_entries(payload, &entries).unwrap();
+    Gp::read(&bytes).unwrap()
+}
+
+fn bar(doc: &mut Document, at: usize) -> &mut crate::model::Bar {
+    &mut doc.bars[at]
+}
+
+fn beat(doc: &mut Document, at: usize, voice: usize, beat: usize) -> &mut Beat {
+    &mut bar(doc, at).voices[voice].beats[beat]
+}
+
+fn set_fret(note: &mut Note, fret: i32) {
+    let by = fret - note.fret.unwrap();
+    note.fret = Some(fret);
+    note.midi = note.midi.map(|midi| midi + by);
+}
+
+/// The rows of one table of the saved score, by id.
+fn rows(payload: &str, table: &str) -> BTreeMap<i64, String> {
+    let root = tree::parse(payload).unwrap();
+    let gpif = root.child("GPIF").unwrap();
+    let Some(table) = gpif.child(table) else {
+        return BTreeMap::new();
+    };
+    table
+        .nodes()
+        .enumerate()
+        .map(|(at, node)| (node.id().map_or(at as i64, i64::from), node.xml()))
+        .collect()
+}
+
+/// The score and the entries of a saved file.
+fn unpack(bytes: &[u8]) -> (String, Vec<(String, Vec<u8>)>) {
+    container::read_source_with_limits(bytes, container::DEFAULT_CONTAINER_LIMITS).unwrap()
+}
+
+const TABLES: [&str; 7] = [
+    "Tracks",
+    "MasterBars",
+    "Bars",
+    "Voices",
+    "Beats",
+    "Notes",
+    "Rhythms",
+];
+
+/// Which rows differ from the source after saving `current`, as `Table:id`.
+fn changed(source: &Document, baseline: &Document, current: &Document) -> Vec<String> {
+    let bytes = Gp::write_edits(source, baseline, current).unwrap();
+    let (saved, entries) = unpack(&bytes);
+    let (old, old_entries) = unpack(source.source_bytes().unwrap());
+    assert_eq!(entries.len(), old_entries.len());
+    for (new, old) in entries.iter().zip(&old_entries) {
+        if new.0 != "Content/score.gpif" {
+            assert_eq!(new, old);
+        }
+    }
+    let mut out = Vec::new();
+    for table in TABLES {
+        let (old, new) = (rows(&old, table), rows(&saved, table));
+        let mut ids: Vec<_> = old.keys().chain(new.keys()).collect();
+        ids.sort();
+        ids.dedup();
+        out.extend(
+            ids.into_iter()
+                .filter(|id| old.get(id) != new.get(id))
+                .map(|id| format!("{table}:{id}")),
+        );
+    }
+    out
+}
+
+fn saved(source: &Document, baseline: &Document, current: &Document) -> String {
+    unpack(&Gp::write_edits(source, baseline, current).unwrap()).0
+}
+
+/// A baseline as a caller with one voice per bar makes it: the notes of the
+/// second voice lie on the first voice's beat that sounds with them. It also
+/// drops the dynamic of the beat, which it does not hold.
+fn merged(source: &Document) -> Document {
+    let mut doc = source.clone();
+    let second = bar(&mut doc, 0).voices.remove(1);
+    let target = beat(&mut doc, 0, 0, 0);
+    target.notes.extend(second.beats[0].notes.clone());
+    doc
+}
+
+#[test]
+fn no_edit_keeps_every_container_entry() {
+    let source = open(&payload());
+    for baseline in [source.clone(), merged(&source)] {
+        let bytes = Gp::write_edits(&source, &baseline, &baseline.clone()).unwrap();
+        assert_eq!(bytes, source.source_bytes().unwrap());
+    }
+}
+
+#[test]
+fn a_fret_change_touches_only_its_note() {
+    let source = open(&payload());
+    for baseline in [source.clone(), merged(&source)] {
+        let mut current = baseline.clone();
+        set_fret(&mut beat(&mut current, 0, 0, 0).notes[0], 5);
+        assert_eq!(changed(&source, &baseline, &current), ["Notes:0"]);
+        let after = saved(&source, &baseline, &current);
+        assert!(rows(&after, "Notes")[&0].contains("<UnknownNote n=\"0\"/>"));
+        assert!(rows(&after, "Notes")[&0].contains("<Fret>5</Fret>"));
+    }
+}
+
+#[test]
+fn a_note_of_the_second_voice_is_written_into_its_voice_only() {
+    let source = open(&payload());
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    set_fret(&mut beat(&mut current, 0, 0, 0).notes[1], 7);
+    assert_eq!(changed(&source, &baseline, &current), ["Notes:2"]);
+
+    let mut current = baseline.clone();
+    beat(&mut current, 0, 0, 0).notes.pop();
+    let after = saved(&source, &baseline, &current);
+    assert_eq!(
+        rows(&after, "Voices")[&1],
+        "<Voice id=\"1\"><Beats>2</Beats></Voice>"
+    );
+    assert!(!rows(&after, "Beats")[&2].contains("<Notes>"));
+    assert_eq!(rows(&after, "Beats")[&0], rows(&payload(), "Beats")[&0]);
+}
+
+#[test]
+fn a_dynamic_or_rhythm_change_touches_only_its_beat() {
+    let source = open(&payload());
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    beat(&mut current, 0, 0, 1).dynamic = Some("F".into());
+    assert_eq!(changed(&source, &baseline, &current), ["Beats:1"]);
+
+    let mut current = baseline.clone();
+    beat(&mut current, 1, 0, 0).rhythm = Rhythm::new(NoteValue::Whole);
+    assert_eq!(
+        changed(&source, &baseline, &current),
+        ["Beats:3", "Rhythms:1"]
+    );
+}
+
+#[test]
+fn removed_notes_and_beats_are_gone_and_new_ones_go_to_the_first_voice() {
+    let source = open(&payload());
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    bar(&mut current, 0).voices[0].beats.remove(1);
+    let after = saved(&source, &baseline, &current);
+    assert_eq!(
+        rows(&after, "Beats").keys().copied().collect::<Vec<_>>(),
+        [0, 2, 3]
+    );
+    assert!(!rows(&after, "Notes").contains_key(&1));
+
+    let mut current = baseline.clone();
+    let mut new = beat(&mut current, 0, 0, 1).clone();
+    new.origin = None;
+    new.id = 90;
+    for note in &mut new.notes {
+        note.origin = None;
+        note.id = 90;
+    }
+    bar(&mut current, 0).voices[0].beats.push(new);
+    let after = saved(&source, &baseline, &current);
+    let voices = rows(&after, "Voices");
+    assert!(
+        voices[&0].contains("<Beats>0 1 4</Beats>"),
+        "{}",
+        voices[&0]
+    );
+    assert_eq!(voices[&1], rows(&payload(), "Voices")[&1]);
+}
+
+#[test]
+fn a_copy_is_the_whole_source_element_under_new_ids() {
+    let source = open(&payload());
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    let copy = beat(&mut current, 0, 0, 1).clone();
+    bar(&mut current, 1).voices[0].beats.push(copy);
+    let after = saved(&source, &baseline, &current);
+    let beats = rows(&after, "Beats");
+    assert!(beats[&4].contains("<UnknownBeat n=\"1\"/>"));
+    assert!(rows(&after, "Notes")[&4].contains("<UnknownNote n=\"1\"/>"));
+    assert_eq!(beats[&1], rows(&payload(), "Beats")[&1]);
+    assert!(rows(&after, "Voices")[&2].contains("<Beats>3 4</Beats>"));
+}
+
+#[test]
+fn a_beat_of_another_file_brings_its_content_once_the_source_is_added() {
+    let source = open(&payload());
+    let donor = open(&payload().replace("UnknownBeat", "PastedBeat"));
+    let baseline = source.clone();
+    let mut current = baseline.clone();
+    let pasted = donor.bars[0].voices[0].beats[1].clone();
+    bar(&mut current, 1).voices[0].beats.push(pasted);
+    assert!(!saved(&source, &baseline, &current).contains("PastedBeat"));
+    current.add_source(&donor);
+    assert!(saved(&source, &baseline, &current).contains("<PastedBeat n=\"1\"/>"));
+}
+
+#[test]
+fn a_removed_bar_leaves_the_others_as_they_were() {
+    let source = open(&payload());
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    current.master_bars.remove(1);
+    current.bars.remove(1);
+    current.tempo_map.clear();
+    let mut baseline_without_tempo = baseline.clone();
+    baseline_without_tempo.tempo_map.clear();
+    let after = saved(&source, &baseline_without_tempo, &current);
+    assert_eq!(rows(&after, "Beats")[&2], rows(&payload(), "Beats")[&2]);
+    assert_eq!(rows(&after, "Voices")[&1], rows(&payload(), "Voices")[&1]);
+    assert!(!rows(&after, "Beats").contains_key(&3));
+}
+
+#[test]
+fn bar_marks_clef_stylesheet_and_automations_survive_edits() {
+    let source = open(&payload());
+    let baseline = merged(&source);
+    for at in [0, 1] {
+        let mut current = baseline.clone();
+        set_fret(&mut beat(&mut current, at, 0, 0).notes[0], 9);
+        let after = saved(&source, &baseline, &current);
+        let before = payload();
+        for keep in [
+            "<DoubleBar/>",
+            "<Clef>F4</Clef>",
+            "<Value>90 2</Value>",
+            "<UnknownMaster/>",
+            "<UnknownBar/>",
+            "<UnknownVoice/>",
+            "<UnknownTrack/>",
+        ] {
+            assert!(before.contains(keep) && after.contains(keep), "{keep}");
+        }
+        // The stylesheet entry is checked by `changed`.
+        changed(&source, &baseline, &current);
+    }
+}
+
+/// Two baseline beats of one origin that differ, as when a beat is split.
+fn split(source: &Document) -> Document {
+    let mut doc = source.clone();
+    let mut half = beat(&mut doc, 1, 0, 0).clone();
+    half.id = 91;
+    half.rhythm = Rhythm::new(NoteValue::Quarter);
+    beat(&mut doc, 1, 0, 0).rhythm = Rhythm::new(NoteValue::Quarter);
+    half.notes[0]
+        .techniques
+        .push(crate::model::Technique::TieDestination);
+    bar(&mut doc, 1).voices[0].beats.push(half);
+    doc
+}
+
+#[test]
+fn several_baseline_beats_of_one_origin_are_matched_in_order() {
+    let source = open(&payload());
+    let baseline = split(&source);
+    let mut current = baseline.clone();
+    beat(&mut current, 1, 0, 1).dynamic = Some("F".into());
+    let after = saved(&source, &baseline, &current);
+    let beats = rows(&after, "Beats");
+    assert_eq!(beats[&3], rows(&payload(), "Beats")[&3]);
+    assert!(beats[&4].contains("<Dynamic>F</Dynamic>"));
+
+    bar(&mut current, 1).voices[0].beats.pop();
+    let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
+    let error = error.to_string();
+    assert!(
+        error.contains("bar 2") && error.contains("track 1"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_document_without_its_file_is_refused() {
+    let source = open(&payload());
+    let mut lost = source.clone();
+    lost.source = None;
+    assert!(Gp::write_edits(&lost, &source, &source).is_err());
+}
+
+#[test]
+fn a_beat_shared_with_another_bar_stays_in_the_voice_the_caller_merged() {
+    // Guitar Pro writes beats that say the same once and refers to them twice.
+    let shared = payload().replace("<Beats>3</Beats>", "<Beats>2</Beats>");
+    let source = open(&shared);
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    set_fret(&mut beat(&mut current, 0, 0, 1).notes[0], 9);
+    assert_eq!(changed(&source, &baseline, &current), ["Notes:1"]);
+}
+
+#[test]
+fn a_repeated_beat_keeps_every_use_in_its_place() {
+    let riff = payload().replace("<Beats>0 1</Beats>", "<Beats>0 1 0 1</Beats>");
+    let source = open(&riff);
+    let baseline = merged(&source);
+    let mut current = baseline.clone();
+    beat(&mut current, 0, 0, 3).dynamic = Some("F".into());
+    let after = saved(&source, &baseline, &current);
+    let voices = rows(&after, "Voices");
+    assert!(
+        voices[&0].contains("<Beats>0 1 0 4</Beats>"),
+        "{}",
+        voices[&0]
+    );
+    assert_eq!(voices[&1], rows(&riff, "Voices")[&1]);
+    for id in [0, 1, 2] {
+        assert_eq!(rows(&after, "Beats")[&id], rows(&riff, "Beats")[&id]);
+    }
+}
+
+#[test]
+fn a_beat_that_two_voices_share_stays_in_both() {
+    // The second voice says the same as a beat of the first; the caller does not show it.
+    let shared = payload().replace("<Beats>2</Beats>", "<Beats>1</Beats>");
+    let source = open(&shared);
+    let mut baseline = source.clone();
+    bar(&mut baseline, 0).voices.truncate(1);
+    let mut current = baseline.clone();
+    set_fret(&mut beat(&mut current, 0, 0, 0).notes[0], 9);
+    assert_eq!(changed(&source, &baseline, &current), ["Notes:0"]);
+
+    let mut current = baseline.clone();
+    bar(&mut current, 0).voices[0].beats.pop();
+    let after = saved(&source, &baseline, &current);
+    assert_eq!(rows(&after, "Voices")[&1], rows(&shared, "Voices")[&1]);
+    assert!(rows(&after, "Voices")[&0].contains("<Beats>0</Beats>"));
+}
+
+#[test]
+fn a_note_that_two_voices_share_stays_in_both() {
+    let shared = payload().replace("<Notes>2</Notes>", "<Notes>0</Notes>");
+    let source = open(&shared);
+    for baseline in [merged(&source), {
+        let mut first_only = source.clone();
+        bar(&mut first_only, 0).voices.truncate(1);
+        first_only
+    }] {
+        let mut current = baseline.clone();
+        beat(&mut current, 0, 0, 1).dynamic = Some("F".into());
+        assert_eq!(changed(&source, &baseline, &current), ["Beats:1"]);
+    }
+}

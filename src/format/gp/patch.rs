@@ -3,8 +3,10 @@
 //! rest is written as for a new file.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use super::dom::XmlLimits;
+use super::edits::Plan;
 use super::merge::{merge, says, strip, strip_removed};
 use super::patch_source::{rows, slots, BeatAt, Generated, NoteAt, Source};
 use super::tables::Table;
@@ -39,6 +41,13 @@ struct Patch<'a> {
     sources: Vec<Source>,
     new: Generated,
     lyrics_kept: bool,
+    /// What the document is compared with: the baseline and, written, its
+    /// tracks, master bars and score.
+    baseline: Arc<Document>,
+    written_baseline: Generated,
+    /// The counterpart of every bar, beat and note at its own position, when
+    /// the caller gave a baseline of its own.
+    cells: Option<(Document, Generated)>,
     tracks: Vec<Node>,
     bars: Table,
     voices: Table,
@@ -83,14 +92,53 @@ impl<'a> Patch<'a> {
                         .named("Track")
                         .nth(index)?
                         .clone();
-                    merge(&mut node, source.base.tracks.get(index)?, &written, &skip);
-                    Some(node)
+                    let (base, was) = if source.primary {
+                        let same = |t: &crate::model::Track| t.origin == track.origin;
+                        match self.baseline.tracks.iter().position(same) {
+                            Some(at) => (
+                                self.written_baseline.tracks.get(at)?,
+                                Some(self.baseline.tracks[at].id),
+                            ),
+                            None => (source.base.tracks.get(index)?, None),
+                        }
+                    } else {
+                        (source.base.tracks.get(index)?, None)
+                    };
+                    merge(&mut node, base, &written, &skip);
+                    // The caller's own numbering is not an edit.
+                    Some((node, was == Some(track.id)))
                 });
-                let mut node = patched.unwrap_or(written);
-                node.set_attr("id", &track.id.to_string());
+                let (mut node, numbered) = patched.unwrap_or((written, false));
+                if !numbered {
+                    node.set_attr("id", &track.id.to_string());
+                }
                 node
             })
             .collect()
+    }
+
+    fn counterpart_bar(&self, x: usize) -> Option<&str> {
+        let (cells, written) = self.cells.as_ref()?;
+        cells.bars.get(x)?.origin?;
+        written.bars.get(x).map(String::as_str)
+    }
+
+    fn counterpart_beat(&self, at: BeatAt, origin: Option<Origin>) -> Option<(&str, &Beat)> {
+        let (cells, written) = self.cells.as_ref()?;
+        let (x, y, z) = at;
+        let beat = cells.bars.get(x)?.voices.get(y)?.beats.get(z)?;
+        (beat.origin == origin)
+            .then(|| written.beat(at).map(|xml| (xml, beat)))
+            .flatten()
+    }
+
+    fn counterpart_note(&self, at: NoteAt, origin: Option<Origin>) -> Option<&str> {
+        let (cells, written) = self.cells.as_ref()?;
+        let (x, y, z, w) = at;
+        let beat = cells.bars.get(x)?.voices.get(y)?.beats.get(z)?;
+        (beat.notes.get(w)?.origin == origin)
+            .then(|| written.note(at))
+            .flatten()
     }
 
     fn rhythm(&mut self, value: Rhythm, own: Option<(u64, i64)>) -> i64 {
@@ -141,8 +189,11 @@ impl<'a> Patch<'a> {
         let written = self.new.note(at).unwrap_or_default();
         let patched = self.source(note.origin).and_then(|(source, id)| {
             let row = source.row("Notes", id)?;
-            let at = *source.notes.get(&u32::try_from(id).ok()?)?;
-            let base = source.base.note(at)?;
+            let own = *source.notes.get(&u32::try_from(id).ok()?)?;
+            let base = match self.counterpart_note(at, note.origin) {
+                Some(base) => base,
+                None => source.base.note(own)?,
+            };
             let xml = if same_content(base, written) {
                 row.to_string()
             } else {
@@ -172,16 +223,22 @@ impl<'a> Patch<'a> {
         let lyrics: &[&str] = if self.lyrics_kept { &["Lyrics"] } else { &[] };
         let skip = [&SKIP[..], lyrics].concat();
         let found = self.source(beat.origin).and_then(|(source, id)| {
-            let at = *source.beats.get(&u32::try_from(id).ok()?)?;
+            let own_at = *source.beats.get(&u32::try_from(id).ok()?)?;
             let mut node = source.node("Beats", id)?;
-            let base = source.base.beat(at)?;
+            let (base, was) = match self.counterpart_beat(place.at, beat.origin) {
+                Some(found) => found,
+                None => {
+                    let (x, y, z) = own_at;
+                    let was = &source.imported.bars[x].voices[y].beats[z];
+                    (source.base.beat(own_at)?, was)
+                }
+            };
             if !same_content(base, &written) {
                 let base = tree::row(base).ok()?;
                 let written = tree::row(&written).ok()?;
                 merge(&mut node, &base, &written, &skip);
                 strip_removed(&mut node, &base, &written);
             }
-            let was = &source.imported.bars[at.0].voices[at.1].beats[at.2];
             let rings = |beat: &Beat| {
                 beat.notes
                     .iter()
@@ -194,22 +251,26 @@ impl<'a> Patch<'a> {
             let own = node
                 .child("Rhythm")
                 .and_then(|r| Some((source.id, r.attr("ref")?.parse().ok()?)));
+            // An unedited rhythm stays the file's, whatever the baseline made of it.
+            let rhythm = own
+                .filter(|_| beat.rhythm == was.rhythm)
+                .and_then(|(_, id): (u64, i64)| source.rhythm(id));
             // The `<Chord>` id means something only in the table of its own track.
-            let read_on = source.track_of(source.imported.bars[at.0].id);
+            let read_on = source.track_of(source.imported.bars[own_at.0].id);
             let now_on = place.track.and_then(|t| self.doc.tracks[t].origin);
             let chord = (
                 was.chord_diagram.clone(),
                 now_on.is_some() && read_on.and_then(|track| track.origin) == now_on,
             );
-            Some((node, source.keep(id), own, ring, chord))
+            Some((node, source.keep(id), own, rhythm, ring, chord))
         });
-        let (mut node, keep, own, ring, chord) = match found {
-            Some((mut node, keep, own, ring, (was, same_track))) => {
+        let (mut node, keep, own, value, ring, chord) = match found {
+            Some((mut node, keep, own, value, ring, (was, same_track))) => {
                 if ring {
                     strip(&mut node, "LetRing");
                 }
                 let changed = was != beat.chord_diagram || !same_track;
-                (node, keep, own, ring, changed)
+                (node, keep, own, value.unwrap_or(beat.rhythm), ring, changed)
             }
             None => {
                 let mut node = tree::row(&written).unwrap_or_default();
@@ -217,7 +278,7 @@ impl<'a> Patch<'a> {
                     node.replace_all("Lyrics", Vec::new());
                 }
                 node.replace_all("Chord", Vec::new());
-                (node, None, None, false, true)
+                (node, None, None, beat.rhythm, false, true)
             }
         };
         if chord {
@@ -232,7 +293,7 @@ impl<'a> Patch<'a> {
                 self.note(note, (x, y, z, w), ring)
             })
             .collect();
-        let rhythm = self.rhythm(beat.rhythm, own).to_string();
+        let rhythm = self.rhythm(value, own).to_string();
         match node.child_mut("Rhythm") {
             Some(child) => child.set_attr("ref", &rhythm),
             None => {
@@ -280,7 +341,10 @@ impl<'a> Patch<'a> {
         let found = self.source(bar.origin).and_then(|(source, id)| {
             let at = *source.bars.get(&u32::try_from(id).ok()?)?;
             let mut node = source.node("Bars", id)?;
-            let base = source.base.bars.get(at)?;
+            let base = match self.counterpart_bar(index) {
+                Some(base) => base,
+                None => source.base.bars.get(at)?,
+            };
             if !same_content(base, written) {
                 let base = tree::row(base).ok()?;
                 merge(&mut node, &base, &tree::row(written).ok()?, &SKIP);
@@ -369,15 +433,20 @@ impl<'a> Patch<'a> {
         (0..self.doc.master_bars.len())
             .map(|x| {
                 let written = self.new.master_bars[x].clone();
-                let patched =
-                    self.source(self.doc.master_bars[x].origin)
-                        .and_then(|(source, id)| {
-                            let mut node = source.master_bar(u32::try_from(id).ok()?)?.clone();
-                            let base = source.base.master_bars.get(usize::try_from(id).ok()?)?;
-                            merge(&mut node, base, &written, &SKIP);
-                            strip_removed(&mut node, base, &written);
-                            Some(node)
-                        });
+                let origin = self.doc.master_bars[x].origin;
+                let patched = self.source(origin).and_then(|(source, id)| {
+                    let mut node = source.master_bar(u32::try_from(id).ok()?)?.clone();
+                    let base = self
+                        .baseline
+                        .master_bars
+                        .iter()
+                        .position(|m| source.primary && m.origin == origin)
+                        .and_then(|at| self.written_baseline.master_bars.get(at))
+                        .or_else(|| source.base.master_bars.get(usize::try_from(id).ok()?))?;
+                    merge(&mut node, base, &written, &SKIP);
+                    strip_removed(&mut node, base, &written);
+                    Some(node)
+                });
                 let mut node = patched.unwrap_or(written);
                 let list = self.bar_list(x);
                 node.set_refs("Bars", &list);
@@ -433,6 +502,28 @@ pub(super) fn patch(
     primary: &SourceState,
     donors: &[&SourceState],
 ) -> Result<String> {
+    patch_against(doc, primary, donors, None)
+}
+
+/// [`patch`], comparing with the caller's baseline rather than with what the
+/// score was read as.
+pub(super) fn patch_edits(
+    plan: Plan,
+    baseline: &Document,
+    primary: &SourceState,
+    donors: &[&SourceState],
+) -> Result<String> {
+    let written = Generated::new(&super::write::write(&plan.cells))?;
+    let against = (Arc::new(baseline.clone()), plan.cells, written);
+    patch_against(&plan.current, primary, donors, Some(against))
+}
+
+fn patch_against(
+    doc: &Document,
+    primary: &SourceState,
+    donors: &[&SourceState],
+    against: Option<(Arc<Document>, Document, Generated)>,
+) -> Result<String> {
     let mut sources = vec![Source::new(primary, true)?];
     for donor in donors {
         sources.push(Source::new(donor, false)?);
@@ -450,10 +541,21 @@ pub(super) fn patch(
         table("Notes"),
         table("Rhythms"),
     );
+    let (baseline, cells) = match against {
+        Some((baseline, cells, written)) => (baseline, Some((cells, written))),
+        None => (Arc::clone(&sources[0].imported), None),
+    };
+    let written_baseline = match &cells {
+        Some(_) => Generated::new(&super::write::write(&baseline))?,
+        None => Generated::new(&primary.baseline)?,
+    };
     let mut patch = Patch {
         doc,
         new: Generated::new(&super::write::write(doc))?,
-        lyrics_kept: doc.lyrics == sources[0].imported.lyrics,
+        lyrics_kept: doc.lyrics == baseline.lyrics,
+        baseline,
+        written_baseline,
+        cells,
         sources,
         tracks: Vec::new(),
         bars,
@@ -473,14 +575,18 @@ pub(super) fn patch(
 
     let mut root = patch.primary().tree().cloned().unwrap_or_default();
     if let Some(score) = root.child_mut("Score") {
-        let base = patch.primary().base.root.child("Score");
+        let base = patch.written_baseline.root.child("Score");
         if let (Some(base), Some(new)) = (base, patch.new.root.child("Score")) {
             merge(score, base, new, &SKIP);
         }
     }
     let ids = |doc: &Document| doc.tracks.iter().map(|t| t.id).collect::<Vec<_>>();
-    if ids(doc) != ids(&patch.primary().imported) {
-        let list: Vec<i64> = doc.tracks.iter().map(|t| i64::from(t.id)).collect();
+    if ids(doc) != ids(&patch.baseline) {
+        let list: Vec<i64> = patch
+            .tracks
+            .iter()
+            .filter_map(|t| t.id().map(i64::from))
+            .collect();
         if let Some(master) = root.child_mut("MasterTrack") {
             if master.child("Tracks").is_some() {
                 master.set_refs("Tracks", &list);
@@ -488,7 +594,9 @@ pub(super) fn patch(
         }
     }
     // Automations need a `<MasterTrack>` with content to be written into.
-    if let Some(master) = patch.new.root.child("MasterTrack") {
+    let edited = doc.tempo_map != patch.baseline.tempo_map
+        || doc.automations() != patch.baseline.automations();
+    if let Some(master) = patch.new.root.child("MasterTrack").filter(|_| edited) {
         match root.child_mut("MasterTrack") {
             Some(old) if old.nodes().next().is_none() => *old = master.clone(),
             Some(_) => {}
@@ -519,7 +627,7 @@ pub(super) fn patch(
     if let Some(old) = document.child_mut("GPIF") {
         *old = root;
     }
-    super::automations::patch(&document.xml(), &patch.sources[0].imported, doc)
+    super::automations::patch(&document.xml(), &patch.baseline, doc)
         .ok_or_else(|| Error::Malformed("the score has no place for an automation".into()))
 }
 

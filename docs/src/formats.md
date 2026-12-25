@@ -220,6 +220,28 @@ file.
 - `.gpx`, `.gp3`, `.gp4` and `.gp5` files are not kept: saving one writes a new
   `.gp` from the model.
 
+#### Writing only the edits of an application's own model
+
+An application that converts a score into its own model and back loses detail on
+the way, so comparing its result with the file would count every loss as an edit.
+`Gp::write_edits(source, baseline, current)` compares two renderings of the
+application's model instead: `baseline` before any edit, `current` after, both
+with the origins of what they stand for. Only what differs between them is
+written into `source`. How `baseline` was made does not matter.
+
+- Beats and notes are matched by origin: a changed fret changes that note and
+  nothing else.
+- A beat or note with an origin stays in the voice the file has it in, also when
+  the application's model keeps one voice per bar. A new one goes into the first
+  voice. A bar the file does not have keeps the voices `current` gives it.
+- A source element neither rendering holds is kept. One `baseline` holds in a bar
+  and `current` does not is removed from that bar.
+- An origin used more often than in `baseline` is a full copy under new ids; for
+  another file's nodes, call `Document::add_source` on `current`.
+- Several `baseline` beats or notes of one origin that differ (a beat split in
+  two) are matched in order; if `current` has another number of them, the call
+  fails and names the bar and the track.
+
 ### Chord diagrams
 
 A chord diagram is `Beat::chord_diagram`, a `model::ChordDiagram`: the chord's

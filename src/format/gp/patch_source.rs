@@ -213,6 +213,12 @@ impl Source {
         self.rows.get(table)?.get(&id).map(String::as_str)
     }
 
+    /// The value of the rhythm with this id.
+    pub(super) fn rhythm(&self, id: i64) -> Option<Rhythm> {
+        let found = self.rhythms.iter().find(|(own, _)| i64::from(*own) == id);
+        found.map(|(_, value)| *value)
+    }
+
     /// The element, parsed.
     pub(super) fn node(&self, table: &str, id: i64) -> Option<Node> {
         tree::row(self.row(table, id)?).ok()
