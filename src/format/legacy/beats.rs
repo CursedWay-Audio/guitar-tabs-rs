@@ -393,7 +393,10 @@ impl Reader<'_, '_> {
     ) -> Result<Note> {
         let flags = self.c.u8()?;
         let mut techniques = Vec::new();
-        if flags & 0x02 != 0 || flags & 0x40 != 0 {
+        if flags & 0x02 != 0 {
+            techniques.push(Technique::HeavyAccent);
+        }
+        if flags & 0x40 != 0 {
             techniques.push(Technique::Accent);
         }
         if flags & 0x04 != 0 {

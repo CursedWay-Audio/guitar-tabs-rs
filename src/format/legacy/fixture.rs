@@ -52,6 +52,8 @@ pub struct Note {
     pub ghost: bool,
     /// Accented note.
     pub accent: bool,
+    /// Heavily accented note.
+    pub heavy_accent: bool,
     /// Starts a hammer-on or pull-off.
     pub hammer: bool,
     /// Palm muted (GP4 and later).
@@ -386,6 +388,9 @@ fn write_note(o: &mut Out, f: Format, n: &Note) {
     let mut flags = 0x20; // type and fret always present
     if n.accent {
         flags |= 0x40;
+    }
+    if n.heavy_accent {
+        flags |= 0x02;
     }
     if n.ghost {
         flags |= 0x04;

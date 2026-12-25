@@ -469,3 +469,25 @@ fn key_changes_are_read_per_bar_in_every_format() {
         assert!(!format!("{losses:?}").contains("key"), "{losses:?}");
     }
 }
+
+#[test]
+fn a_heavy_accent_stays_heavy() {
+    let accented = |accent, heavy_accent| Note {
+        accent,
+        heavy_accent,
+        ..note(1, 0)
+    };
+    let song = Song::guitar(vec![vec![
+        beat(0, vec![accented(false, true)]),
+        beat(0, vec![accented(true, false)]),
+    ]]);
+    for format in ALL {
+        let doc = read(&song, format);
+        let found: Vec<_> = notes(&doc).iter().map(|n| n.techniques.clone()).collect();
+        assert_eq!(
+            found,
+            [vec![Technique::HeavyAccent], vec![Technique::Accent]],
+            "{format:?}"
+        );
+    }
+}
