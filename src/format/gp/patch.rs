@@ -2,11 +2,11 @@
 //! origin keeps its source element, changed only where the node changed; the
 //! rest is written as for a new file.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use super::dom::XmlLimits;
-use super::edits::Plan;
+use super::edits::{Placed, Plan};
 use super::merge::{merge, says, strip, strip_removed};
 use super::patch_source::{rows, slots, BeatAt, Generated, NoteAt, Source};
 use super::tables::Table;
@@ -78,7 +78,8 @@ impl<'a> Patch<'a> {
     fn tracks(&self) -> Vec<Node> {
         let lyrics: &[&str] = if self.lyrics_kept { &["Lyrics"] } else { &[] };
         let skip = [&SKIP[..], lyrics].concat();
-        self.doc
+        let tracks: Vec<(Node, bool)> = self
+            .doc
             .tracks
             .iter()
             .enumerate()
@@ -108,9 +109,28 @@ impl<'a> Patch<'a> {
                     // The caller's own numbering is not an edit.
                     Some((node, was == Some(track.id)))
                 });
-                let (mut node, numbered) = patched.unwrap_or((written, false));
-                if !numbered {
-                    node.set_attr("id", &track.id.to_string());
+                patched.unwrap_or((written, false))
+            })
+            .collect();
+        self.numbered(tracks)
+    }
+
+    /// Gives each track its id: a kept one keeps the file's, and another takes
+    /// the document's unless that is taken.
+    fn numbered(&self, tracks: Vec<(Node, bool)>) -> Vec<Node> {
+        let kept = tracks.iter().filter(|(_, kept)| *kept);
+        let mut taken: HashSet<u32> = kept.filter_map(|(node, _)| node.id()).collect();
+        tracks
+            .into_iter()
+            .zip(&self.doc.tracks)
+            .map(|((mut node, kept), track)| {
+                if !kept {
+                    let mut id = track.id;
+                    if !taken.insert(id) {
+                        id = taken.iter().max().map_or(0, |max| max + 1);
+                        taken.insert(id);
+                    }
+                    node.set_attr("id", &id.to_string());
                 }
                 node
             })
@@ -496,6 +516,14 @@ fn same_content(one: &str, other: &str) -> bool {
     body(one) == body(other)
 }
 
+fn write_placed(doc: &Document, lyrics: &Placed) -> String {
+    let lyrics = lyrics
+        .iter()
+        .map(|(at, verses)| (*at, verses.iter().map(String::as_str).collect()))
+        .collect();
+    super::write::write_placed(doc, &lyrics)
+}
+
 /// The score of `doc`, written into the score of `primary`.
 pub(super) fn patch(
     doc: &Document,
@@ -513,8 +541,9 @@ pub(super) fn patch_edits(
     primary: &SourceState,
     donors: &[&SourceState],
 ) -> Result<String> {
-    let written = Generated::new(&super::write::write(&plan.cells))?;
-    let against = (Arc::new(baseline.clone()), plan.cells, written);
+    let written = Generated::new(&write_placed(&plan.cells, &plan.cells_lyrics))?;
+    let new = write_placed(&plan.current, &plan.current_lyrics);
+    let against = (Arc::new(baseline.clone()), plan.cells, written, new);
     patch_against(&plan.current, primary, donors, Some(against))
 }
 
@@ -522,7 +551,7 @@ fn patch_against(
     doc: &Document,
     primary: &SourceState,
     donors: &[&SourceState],
-    against: Option<(Arc<Document>, Document, Generated)>,
+    against: Option<(Arc<Document>, Document, Generated, String)>,
 ) -> Result<String> {
     let mut sources = vec![Source::new(primary, true)?];
     for donor in donors {
@@ -541,9 +570,12 @@ fn patch_against(
         table("Notes"),
         table("Rhythms"),
     );
-    let (baseline, cells) = match against {
-        Some((baseline, cells, written)) => (baseline, Some((cells, written))),
-        None => (Arc::clone(&sources[0].imported), None),
+    let (baseline, cells, new) = match against {
+        Some((baseline, cells, written, new)) => (baseline, Some((cells, written)), new),
+        None => {
+            let new = super::write::write(doc);
+            (Arc::clone(&sources[0].imported), None, new)
+        }
     };
     let written_baseline = match &cells {
         Some(_) => Generated::new(&super::write::write(&baseline))?,
@@ -551,7 +583,7 @@ fn patch_against(
     };
     let mut patch = Patch {
         doc,
-        new: Generated::new(&super::write::write(doc))?,
+        new: Generated::new(&new)?,
         lyrics_kept: doc.lyrics == baseline.lyrics,
         baseline,
         written_baseline,

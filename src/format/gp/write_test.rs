@@ -495,3 +495,23 @@ fn a_chord_diagram_set_after_reading_is_saved_even_when_notes_are_patched_in_pla
     );
     assert_eq!(saved.bars[0].voices[0].beats[0].notes[0].fret, Some(1));
 }
+
+#[test]
+fn verses_are_written_on_the_beat_they_are_placed_on() {
+    let mut doc = parse(
+        "<GPIF><MasterTrack><Tracks>0</Tracks></MasterTrack><Tracks><Track id=\"0\"/></Tracks>\
+         <MasterBars><MasterBar><Time>4/4</Time><Bars>0</Bars></MasterBar></MasterBars>\
+         <Bars><Bar id=\"0\"><Voices>0 -1 -1 -1</Voices></Bar></Bars>\
+         <Voices><Voice id=\"0\"><Beats>0 1</Beats></Voice></Voices>\
+         <Beats><Beat id=\"0\"><Rhythm ref=\"0\"/></Beat><Beat id=\"1\"><Rhythm ref=\"0\"/></Beat></Beats>\
+         <Notes/><Rhythms><Rhythm id=\"0\"><NoteValue>Half</NoteValue></Rhythm></Rhythms></GPIF>",
+    )
+    .unwrap();
+    doc.lyrics.clear();
+    let placed = std::collections::HashMap::from([((0, 0, 1), vec!["la"])]);
+    let written = parse(&write_placed(&doc, &placed)).unwrap();
+    let beats = &written.bars[0].voices[0].beats;
+    assert_eq!(beats.len(), 2);
+    assert_eq!(written.lyrics_by_beat(0).get(&(0, 0, 1)), Some(&vec!["la"]));
+    assert_eq!(written.lyrics_by_beat(0).get(&(0, 0, 0)), None);
+}

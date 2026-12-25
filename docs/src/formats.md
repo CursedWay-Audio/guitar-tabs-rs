@@ -238,9 +238,20 @@ written into `source`. How `baseline` was made does not matter.
   and `current` does not is removed from that bar.
 - An origin used more often than in `baseline` is a full copy under new ids; for
   another file's nodes, call `Document::add_source` on `current`.
-- Several `baseline` beats or notes of one origin that differ (a beat split in
-  two) are matched in order; if `current` has another number of them, the call
-  fails and names the bar and the track.
+- Each is compared with the one of its origin in the same bar of `baseline`. A
+  copied or moved one takes a rendering of that origin that says the same; if it
+  says none of several different ones, the call fails with
+  `EditsError::Ambiguous`.
+- A `baseline` beat without an origin that is still unchanged, such as a rest
+  filling a bar, is not written, unless a new or re-timed beat follows it in its
+  voice; then it is written as a rest.
+- A new or re-timed beat must be saved at the time `current` has it. Where the
+  file's voices would move it (another voice holds the rest of the bar, or
+  `baseline` cut a longer beat in two), the call fails with
+  `EditsError::Misplaced`.
+
+Both errors come as the source of `Error::Format` and name the bar and the track,
+counted from one.
 
 ### Chord diagrams
 

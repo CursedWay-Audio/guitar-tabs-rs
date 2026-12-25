@@ -11,6 +11,8 @@ mod container;
 mod dom;
 mod dropped;
 mod edits;
+mod edits_holders;
+mod edits_pairs;
 mod instrument;
 mod key;
 mod merge;
@@ -28,6 +30,7 @@ mod xproperties;
 
 pub use container::{ContainerLimits, DEFAULT_CONTAINER_LIMITS};
 pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_LIMITS};
+pub use edits_pairs::EditsError;
 pub use restyle::{opening_tempo, restyle, Restyle, VolumeDb};
 
 use std::sync::Arc;
@@ -91,12 +94,19 @@ impl Gp {
     ///   ids. For nodes of another file, call [`Document::add_source`] on
     ///   `current`.
     ///
+    /// Beats and notes are compared with the ones of the same origin in the
+    /// same bar of `baseline`; a copied or moved one with a rendering of its
+    /// origin that says the same. A beat of `baseline` without an origin that
+    /// still stands unchanged, such as a rest filling a bar, is not written
+    /// unless something new or of another length follows it in its voice.
+    ///
     /// # Errors
     ///
     /// Returns [`crate::Error::Malformed`] when `source` was not read from a
-    /// `.gp` file, or when `baseline` holds several different beats or notes of
-    /// one origin and `current` another number of them; the message names the
-    /// bar and the track.
+    /// `.gp` file. Returns [`crate::Error::Format`] with an [`EditsError`] as
+    /// its source when a copied or moved beat or note cannot be told apart, or
+    /// a new or re-timed beat would be saved at another time than `current`
+    /// has it.
     pub fn write_edits(
         source: &Document,
         baseline: &Document,

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::format::gp::{container, tree, Gp};
+use crate::format::gp::{container, tree, EditsError, Gp};
 use crate::format::ReadFormat;
 use crate::model::{Beat, Document, Note, NoteValue, Rhythm};
 
@@ -317,21 +317,32 @@ fn split(source: &Document) -> Document {
 }
 
 #[test]
-fn several_baseline_beats_of_one_origin_are_matched_in_order() {
+fn a_beat_the_baseline_cut_in_two_is_not_saved_as_two_long_ones() {
     let source = open(&payload());
     let baseline = split(&source);
     let mut current = baseline.clone();
     beat(&mut current, 1, 0, 1).dynamic = Some("F".into());
-    let after = saved(&source, &baseline, &current);
-    let beats = rows(&after, "Beats");
-    assert_eq!(beats[&3], rows(&payload(), "Beats")[&3]);
-    assert!(beats[&4].contains("<Dynamic>F</Dynamic>"));
+    let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
+    assert!(error.to_string().contains("bar 2"), "{error}");
 
+    // One half deleted: the one left says what it said, so it is known.
     bar(&mut current, 1).voices[0].beats.pop();
+    let after = saved(&source, &baseline, &current);
+    assert_eq!(rows(&after, "Beats")[&3], rows(&payload(), "Beats")[&3]);
+}
+
+#[test]
+fn a_moved_beat_that_says_none_of_the_differing_renderings_is_refused() {
+    let source = open(&payload());
+    let baseline = split(&source);
+    let mut current = baseline.clone();
+    let mut moved = beat(&mut current, 1, 0, 0).clone();
+    moved.dynamic = Some("PPP".into());
+    bar(&mut current, 0).voices[0].beats.push(moved);
     let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
     let error = error.to_string();
     assert!(
-        error.contains("bar 2") && error.contains("track 1"),
+        error.contains("bar 1") && error.contains("track 1"),
         "{error}"
     );
 }
@@ -441,4 +452,172 @@ fn a_bar_played_twice_is_compared_with_its_own_rendering() {
     assert_eq!(count, [2, 1]);
     assert_eq!(bar.voices[0].beats[0].notes.len(), 1);
     assert_eq!(bar.voices[0].beats[0].notes[0].fret, Some(9));
+}
+
+/// Bar 1 plays beat 0 too; the caller merged the second voice into it in bar 0 only.
+fn played_in_both_bars() -> (Document, Document) {
+    let source = open(&payload().replace("<Beats>3</Beats>", "<Beats>0</Beats>"));
+    let baseline = merged(&source);
+    (source, baseline)
+}
+
+/// The beats of each voice of the bar played at `at`, as saved.
+fn read_back(
+    source: &Document,
+    baseline: &Document,
+    current: &Document,
+    at: usize,
+) -> Vec<Vec<Beat>> {
+    let bytes = Gp::write_edits(source, baseline, current).unwrap();
+    let saved = Gp::read(&bytes).unwrap();
+    let id = i64::from(saved.master_bars[at].bar_ids[0]);
+    let bar = saved.bars.iter().find(|b| i64::from(b.id) == id).unwrap();
+    bar.voices.iter().map(|v| v.beats.clone()).collect()
+}
+
+fn frets(voice: &[Beat]) -> Vec<Vec<i32>> {
+    voice
+        .iter()
+        .map(|b| b.notes.iter().filter_map(|n| n.fret).collect())
+        .collect()
+}
+
+#[test]
+fn a_beat_whose_renderings_differ_can_be_copied_and_deleted() {
+    let (source, baseline) = played_in_both_bars();
+    let mut copied = baseline.clone();
+    let copy = beat(&mut copied, 1, 0, 0).clone();
+    bar(&mut copied, 1).voices[0].beats.push(copy);
+    assert_eq!(
+        frets(&read_back(&source, &baseline, &copied, 1)[0]),
+        [[1], [1]]
+    );
+
+    let mut deleted = baseline.clone();
+    bar(&mut deleted, 1).voices[0].beats.clear();
+    assert!(read_back(&source, &baseline, &deleted, 1)[0].is_empty());
+
+    let mut longer = baseline.clone();
+    let mut new = longer.bars[1].clone();
+    new.id = 2;
+    longer.bars.push(new);
+    let mut master = longer.master_bars[1].clone();
+    master.index = 2;
+    master.bar_ids = vec![2];
+    longer.master_bars.push(master);
+    assert_eq!(frets(&read_back(&source, &baseline, &longer, 2)[0]), [[1]]);
+
+    for current in [copied, deleted, longer] {
+        let after = saved(&source, &baseline, &current);
+        assert_eq!(rows(&after, "Bars")[&0], rows(&payload(), "Bars")[&0]);
+        for id in [0, 1] {
+            assert_eq!(rows(&after, "Voices")[&id], rows(&payload(), "Voices")[&id]);
+        }
+    }
+}
+
+/// A rest the caller fills a short bar with: it is no element of the file.
+fn filler(like: &Beat, id: u32) -> Beat {
+    Beat {
+        id,
+        rhythm: Rhythm::new(NoteValue::Quarter),
+        notes: Vec::new(),
+        dynamic: None,
+        origin: None,
+        ..like.clone()
+    }
+}
+
+#[test]
+fn a_note_typed_into_a_filler_stays_where_it_was_typed() {
+    let source = open(&payload());
+    let mut baseline = merged(&source);
+    let like = beat(&mut baseline, 1, 0, 0).clone();
+    bar(&mut baseline, 1).voices[0]
+        .beats
+        .extend([filler(&like, 80), filler(&like, 81)]);
+    let mut current = baseline.clone();
+    let mut note = like.notes[0].clone();
+    note.origin = None;
+    note.id = 90;
+    beat(&mut current, 1, 0, 2).notes.push(note);
+    let voice = &read_back(&source, &baseline, &current, 1)[0];
+    assert_eq!(frets(voice), [vec![4], vec![], vec![4]]);
+    assert_eq!(voice[2].rhythm, Rhythm::new(NoteValue::Quarter));
+}
+
+#[test]
+fn a_new_beat_that_would_sound_elsewhere_is_refused() {
+    let source = open(&payload());
+    let mut baseline = merged(&source);
+    // The caller cut the first voice where the second one sounds.
+    beat(&mut baseline, 0, 0, 0).rhythm = Rhythm::new(NoteValue::Quarter);
+    let mut current = baseline.clone();
+    let mut new = beat(&mut current, 0, 0, 1).clone();
+    new.origin = None;
+    new.id = 90;
+    new.notes.clear();
+    bar(&mut current, 0).voices[0].beats.insert(1, new);
+    let error = Gp::write_edits(&source, &baseline, &current).unwrap_err();
+    let crate::Error::Format { source: inner, .. } = &error else {
+        panic!("{error}");
+    };
+    assert_eq!(
+        inner.downcast_ref::<EditsError>(),
+        Some(&EditsError::Misplaced { bar: 1, track: 1 })
+    );
+}
+
+#[test]
+fn lyrics_land_on_their_beat_when_others_of_the_bar_are_not_shown() {
+    let source = open(&payload());
+    let mut baseline = merged(&source);
+    bar(&mut baseline, 0).voices[0].beats.remove(0);
+    let id = baseline.tracks[0].id;
+    let mut explicit = baseline.clone();
+    explicit
+        .lyrics
+        .entry(id)
+        .or_default()
+        .beats
+        .push(((0, 0, 0), vec!["la".into()]));
+    let lines = baseline
+        .with_lyric_lines(
+            0,
+            vec![crate::model::LyricLine {
+                start_bar: 0,
+                text: "la".into(),
+            }],
+        )
+        .unwrap();
+    for current in [explicit, lines] {
+        let after = saved(&source, &baseline, &current);
+        let beats = rows(&after, "Beats");
+        assert!(beats[&1].contains("<Lyrics>"), "{}", beats[&1]);
+        assert!(!beats[&0].contains("<Lyrics>"), "{}", beats[&0]);
+    }
+}
+
+#[test]
+fn an_added_track_does_not_take_the_id_of_a_kept_one() {
+    let source = open(&payload());
+    let mut baseline = source.clone();
+    baseline.tracks[0].id = 7;
+    let mut current = baseline.clone();
+    let mut track = current.tracks[0].clone();
+    track.id = 0;
+    track.origin = None;
+    current.tracks.push(track);
+    for (at, master) in current.master_bars.iter_mut().enumerate() {
+        let mut new = current.bars[at].clone();
+        new.id = 10 + at as u32;
+        new.origin = None;
+        master.bar_ids.push(10 + at as i32);
+        current.bars.push(new);
+    }
+    let after = saved(&source, &baseline, &current);
+    let tracks = rows(&after, "Tracks");
+    assert_eq!(tracks.len(), 2, "{:?}", tracks.keys());
+    assert!(tracks.contains_key(&0));
+    assert!(after.contains("<Tracks>0 1</Tracks>"));
 }
