@@ -621,3 +621,69 @@ fn an_added_track_does_not_take_the_id_of_a_kept_one() {
     assert!(tracks.contains_key(&0));
     assert!(after.contains("<Tracks>0 1</Tracks>"));
 }
+
+/// `doc` without master bar 0, as a caller that knows only tempo deletes it.
+fn without_first_bar(doc: &Document) -> Document {
+    let mut list = doc.automations();
+    list.retain(|a| a.bar != 0);
+    for a in &mut list {
+        a.bar -= 1;
+    }
+    let mut out = doc.clone();
+    out.master_bars.remove(0);
+    out.bars.remove(0);
+    out.bars[0].id = 0;
+    out.master_bars[0].index = 0;
+    out.master_bars[0].bar_ids = vec![0];
+    out.tempo_map.clear();
+    out.with_automations(list).unwrap()
+}
+
+#[test]
+fn automations_the_caller_does_not_hold_move_with_their_bar() {
+    let marked = "<Value>90 2</Value><Text><![CDATA[slow]]></Text></Automation>\
+                  <Automation><Type>SyncPoint</Type><Linear>false</Linear><Bar>1</Bar>\
+                  <Position>0</Position><Visible>false</Visible><Value>7</Value></Automation>";
+    let payload = payload().replacen("<Value>90 2</Value></Automation>", marked, 1);
+    let source = open(&payload);
+    assert_eq!(source.automations().len(), 2);
+    let mut plain = source.automations();
+    plain.retain_mut(|a| {
+        a.label = None;
+        matches!(a.value, crate::model::AutomationValue::Tempo { .. })
+    });
+    let baseline = source.with_automations(plain).unwrap();
+    let current = without_first_bar(&baseline);
+
+    let bytes = Gp::write_edits(&source, &baseline, &current).unwrap();
+    let read = <Gp as ReadFormat>::read(&bytes).unwrap();
+
+    let expected: Vec<_> = source
+        .automations()
+        .into_iter()
+        .map(|mut a| {
+            a.bar = 0;
+            a
+        })
+        .collect();
+    assert_eq!(read.automations(), expected);
+}
+
+#[test]
+fn a_changed_tempo_keeps_what_the_caller_does_not_hold() {
+    let named = "<Value>90 2</Value><Text><![CDATA[slow]]></Text></Automation>";
+    let payload = payload().replacen("<Value>90 2</Value></Automation>", named, 1);
+    let source = open(&payload);
+    let mut plain = source.automations();
+    plain[0].label = None;
+    let baseline = source.with_automations(plain).unwrap();
+    let mut current = baseline.clone();
+    current.tempo_map[0].bpm = 100.0;
+
+    let bytes = Gp::write_edits(&source, &baseline, &current).unwrap();
+    let read = <Gp as ReadFormat>::read(&bytes).unwrap();
+
+    assert_eq!(read.automations().len(), 1);
+    assert_eq!(read.tempo_map[0].bpm, 100.0);
+    assert_eq!(read.automations()[0].label.as_deref(), Some("slow"));
+}

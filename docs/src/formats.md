@@ -250,6 +250,11 @@ written into `source`. How `baseline` was made does not matter.
   `baseline` cut a longer beat in two), the call fails with
   `EditsError::Misplaced`.
 
+Automations stay the file's and move with their master bar, so a deleted bar
+takes its own and moves the later ones. Only the fields `current` changed from
+`baseline` are applied to them. A copied bar gets the tempo `current` gives it,
+not the file's other automations.
+
 Both errors come as the source of `Error::Format` and name the bar and the track,
 counted from one.
 

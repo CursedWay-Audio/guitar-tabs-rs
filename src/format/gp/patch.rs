@@ -7,12 +7,13 @@ use std::sync::Arc;
 
 use super::dom::XmlLimits;
 use super::edits::{Placed, Plan};
+use super::edits_automations::on_file;
 use super::merge::{merge, says, strip, strip_removed};
 use super::patch_source::{rows, slots, BeatAt, Generated, NoteAt, Source};
 use super::tables::Table;
 use super::tree::{self, Node};
 use crate::error::{Error, Result};
-use crate::model::{Beat, Document, Note, Origin, Rhythm, SourceState, Technique};
+use crate::model::{Automation, Beat, Document, Note, Origin, Rhythm, SourceState, Technique};
 
 /// Children that the patch writes itself, or `automations::patch` does.
 const SKIP: [&str; 8] = [
@@ -524,6 +525,15 @@ fn write_placed(doc: &Document, lyrics: &Placed) -> String {
     super::write::write_placed(doc, &lyrics)
 }
 
+/// What a caller's edit is compared with in place of the file's own rendering.
+struct Against {
+    baseline: Arc<Document>,
+    cells: Document,
+    written: Generated,
+    new: String,
+    automations: Vec<Automation>,
+}
+
 /// The score of `doc`, written into the score of `primary`.
 pub(super) fn patch(
     doc: &Document,
@@ -543,7 +553,13 @@ pub(super) fn patch_edits(
 ) -> Result<String> {
     let written = Generated::new(&write_placed(&plan.cells, &plan.cells_lyrics))?;
     let new = write_placed(&plan.current, &plan.current_lyrics);
-    let against = (Arc::new(baseline.clone()), plan.cells, written, new);
+    let against = Against {
+        baseline: Arc::new(baseline.clone()),
+        cells: plan.cells,
+        written,
+        new,
+        automations: plan.automations,
+    };
     patch_against(&plan.current, primary, donors, Some(against))
 }
 
@@ -551,7 +567,7 @@ fn patch_against(
     doc: &Document,
     primary: &SourceState,
     donors: &[&SourceState],
-    against: Option<(Arc<Document>, Document, Generated, String)>,
+    against: Option<Against>,
 ) -> Result<String> {
     let mut sources = vec![Source::new(primary, true)?];
     for donor in donors {
@@ -570,11 +586,16 @@ fn patch_against(
         table("Notes"),
         table("Rhythms"),
     );
-    let (baseline, cells, new) = match against {
-        Some((baseline, cells, written, new)) => (baseline, Some((cells, written)), new),
+    let (baseline, cells, new, automations) = match against {
+        Some(against) => (
+            against.baseline,
+            Some((against.cells, against.written)),
+            against.new,
+            Some((Arc::clone(&sources[0].imported), against.automations)),
+        ),
         None => {
             let new = super::write::write(doc);
-            (Arc::clone(&sources[0].imported), None, new)
+            (Arc::clone(&sources[0].imported), None, new, None)
         }
     };
     let written_baseline = match &cells {
@@ -625,9 +646,17 @@ fn patch_against(
             }
         }
     }
+    // For a caller's edit the file's own automations are the ones to compare
+    // with, and `now` says what they became.
+    let (was, now) = match automations {
+        Some((file, list)) => {
+            let ids = patch.tracks.iter().map(Node::id).collect::<Vec<_>>();
+            on_file(&file, doc, list, &ids)
+        }
+        None => ((*patch.baseline).clone(), doc.clone()),
+    };
     // Automations need a `<MasterTrack>` with content to be written into.
-    let edited = doc.tempo_map != patch.baseline.tempo_map
-        || doc.automations() != patch.baseline.automations();
+    let edited = now.tempo_map != was.tempo_map || now.automations() != was.automations();
     if let Some(master) = patch.new.root.child("MasterTrack").filter(|_| edited) {
         match root.child_mut("MasterTrack") {
             Some(old) if old.nodes().next().is_none() => *old = master.clone(),
@@ -659,7 +688,7 @@ fn patch_against(
     if let Some(old) = document.child_mut("GPIF") {
         *old = root;
     }
-    super::automations::patch(&document.xml(), &patch.baseline, doc)
+    super::automations::patch(&document.xml(), &was, &now)
         .ok_or_else(|| Error::Malformed("the score has no place for an automation".into()))
 }
 

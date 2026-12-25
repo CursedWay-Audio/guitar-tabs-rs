@@ -11,6 +11,7 @@ mod container;
 mod dom;
 mod dropped;
 mod edits;
+mod edits_automations;
 mod edits_holders;
 mod edits_pairs;
 mod instrument;

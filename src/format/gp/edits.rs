@@ -4,11 +4,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::edits_automations;
 use super::edits_holders::{At, Holders};
 use super::edits_pairs::{said, EditsError, Renderings};
 use crate::error::{Error, Result};
 use crate::model::{
-    Bar, Beat, Document, Note, Origin, Rhythm, SourceState, Technique, Track, Voice,
+    Automation, Bar, Beat, Document, Note, Origin, Rhythm, SourceState, Technique, Track, Voice,
 };
 
 /// The documents the patch compares. `current` and `cells` have the same bars,
@@ -21,6 +22,8 @@ pub(super) struct Plan {
     /// bar may stand elsewhere than in the caller's document.
     pub(super) current_lyrics: Placed,
     pub(super) cells_lyrics: Placed,
+    /// What the file should hold after the edit, under `current`'s track ids.
+    pub(super) automations: Vec<Automation>,
 }
 
 /// Verses by bar id, voice and beat.
@@ -549,6 +552,7 @@ pub(super) fn plan(source: &SourceState, baseline: &Document, current: &Document
         cells,
         current_lyrics: lyrics.0,
         cells_lyrics: lyrics.1,
+        automations: edits_automations::moved(&source.imported, baseline, current),
     })
 }
 
