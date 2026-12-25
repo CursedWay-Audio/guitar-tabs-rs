@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.15.0 - 2026-12-25
+
+### Breaking Changes
+- Per-bar key signatures; keep heavy accents from GP3-5 (#206) (082f9b5)
+
 ## v0.14.0 - 2026-12-24
 
 ### Breaking Changes
