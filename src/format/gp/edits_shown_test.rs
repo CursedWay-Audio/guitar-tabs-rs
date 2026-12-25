@@ -155,3 +155,20 @@ fn a_copy_of_a_bar_has_the_lengths_the_caller_shows() {
     assert_eq!(lengths(&voices(&bytes, 1)[0]), [Half]);
     assert_eq!(lengths(&voices(&bytes, 2)[0]), [Quarter, Quarter]);
 }
+
+#[test]
+fn a_grace_beat_takes_no_time_in_the_saved_bar() {
+    let grace = "<Beat id=\"4\"><GraceNotes>BeforeBeat</GraceNotes><Rhythm ref=\"0\"/>\
+<Notes>3</Notes></Beat></Beats><Notes>";
+    let source = open(
+        &payload()
+            .replace("<Beats>3</Beats>", "<Beats>4 3</Beats>")
+            .replace("</Beats><Notes>", grace),
+    );
+    let baseline = merged(&source);
+    let current = copied_to_the_end(&baseline, 1);
+
+    let bytes = Gp::write_edits(&source, &baseline, &current, &[]).unwrap();
+
+    assert_eq!(frets(&voices(&bytes, 2)[0]), [vec![4], vec![4]]);
+}

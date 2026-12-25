@@ -23,14 +23,14 @@ pub(super) fn add((num, den): Time, (a, b): Time) -> Time {
     (num / common, den / common)
 }
 
-/// `time` after `beat`, played for `rhythm`; a grace beat takes none.
-pub(super) fn after_beat(time: Time, beat: &Beat, rhythm: Rhythm) -> Time {
-    let grace = beat
-        .notes
-        .iter()
-        .flat_map(|note| &note.techniques)
-        .any(|t| matches!(t, Technique::Grace { .. }));
-    if grace {
+/// `time` after a beat of `notes`, played for `rhythm`; a grace beat takes none.
+pub(super) fn after_beat<'a>(
+    time: Time,
+    notes: impl IntoIterator<Item = &'a Note>,
+    rhythm: Rhythm,
+) -> Time {
+    let mut techniques = notes.into_iter().flat_map(|note| &note.techniques);
+    if techniques.any(|t| matches!(t, Technique::Grace { .. })) {
         return time;
     }
     add(time, rhythm.as_fraction())
@@ -43,7 +43,7 @@ pub(super) fn starts(bar: &Bar) -> Vec<(usize, Time, &Beat)> {
         let mut time = START;
         for beat in &voice.beats {
             out.push((y, time, beat));
-            time = after_beat(time, beat, beat.rhythm);
+            time = after_beat(time, &beat.notes, beat.rhythm);
         }
     }
     out

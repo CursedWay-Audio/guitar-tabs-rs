@@ -474,7 +474,9 @@ impl<'a> Planner<'a> {
                 let beat = pair.onset.map(Due::at);
                 let notes = pair.notes.iter().filter_map(|(.., due)| *due);
                 *fits &= beat.into_iter().chain(notes).all(|due| due.met(time));
-                time = after_beat(time, &pair.current, self.written_rhythm(pair));
+                // A pair holds its notes apart from its beats.
+                let notes = pair.notes.iter().map(|(note, ..)| note);
+                time = after_beat(time, notes, self.written_rhythm(pair));
                 place_lyrics(lyrics, (bar.id, y, z), &pair.lyrics);
             }
         }
