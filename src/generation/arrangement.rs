@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::inspect::{bar_capacity, bar_integrity, beat_bar_time, Fraction};
-use crate::model::Document;
+use crate::model::{Document, KeySignature, C_MAJOR};
 
 use super::arrangement_support::{
     fit_bar_to_capacity, range_can_transpose, reassign_ids, seeded_index, splitmix64,
@@ -344,6 +344,7 @@ pub fn compose_song(
 
     let mut next_ids = IdAllocator::from_document(source);
     let source_keys = source.bar_keys();
+    let states_keys = source_keys.iter().any(Option::is_some);
     let mut keys = Vec::new();
     for (section, motif_index) in sections.iter().zip(chosen) {
         let motif = &motifs[motif_index];
@@ -412,12 +413,27 @@ pub fn compose_song(
                 mapped.at_bar = output_bar;
                 output.tempo_map.push(mapped);
             }
-            keys.push(source_keys.get(source_bar_index).copied().flatten());
+            let key = source_keys.get(source_bar_index).copied().flatten();
+            keys.push(if states_keys {
+                Some(transposed_key(key, section.transpose_semitones))
+            } else {
+                None
+            });
             output.master_bars.push(master);
         }
     }
     output.set_bar_keys(&keys);
     Ok(output)
+}
+
+/// The key of a bar whose notes moved by `semitones`; an unstated key is C major.
+fn transposed_key(key: Option<KeySignature>, semitones: i32) -> KeySignature {
+    let key = key.unwrap_or(C_MAJOR);
+    let tonic = (i32::from(key.tonic) + semitones.rem_euclid(12)) % 12;
+    KeySignature {
+        tonic: tonic as i8,
+        ..key
+    }
 }
 
 /// Assembles and applies a reviewed arrangement plan.

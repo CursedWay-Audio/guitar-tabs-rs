@@ -335,3 +335,32 @@ fn a_motif_keeps_the_key_it_was_written_in() {
     let output = compose_plan(&source, &[motif], &plan).expect("composes");
     assert_eq!(output.key_at(0), Some(key));
 }
+
+#[test]
+fn a_transposed_section_takes_its_keys_with_it() {
+    let key = |tonic| {
+        Some(crate::model::KeySignature {
+            tonic,
+            minor: false,
+        })
+    };
+    let mut source = crate::fixtures::repeated_frets();
+    source.master_bars[1].key = key(7);
+    let motif = motif_for_range(&source, 0, 1).unwrap();
+    let plan = ArrangementPlan::new(
+        1,
+        vec![SectionRequest {
+            label: "Intro".into(),
+            bars: 2,
+            candidates: vec![0],
+            transpose_semitones: 2,
+            energy: None,
+            instrumentation: None,
+            energy_texture: None,
+            climax: false,
+        }],
+    );
+    let output = compose_plan(&source, &[motif], &plan).expect("composes");
+    assert_eq!(output.key_at(0), key(2), "C major moves to D major");
+    assert_eq!(output.key_at(1), key(9), "G major moves to A major");
+}

@@ -29,7 +29,7 @@ pub use automation::{tempo_map_of, Automation, AutomationValue, BeatUnit};
 pub use chord::{ChordDiagram, Finger, DEFAULT_DIAGRAM_FRETS};
 pub use extended::{ExtendedProperty, ExtendedValue};
 pub use key::KeySignature;
-#[cfg(feature = "gp")]
+#[cfg(any(feature = "gp", feature = "arrangement"))]
 pub(crate) use key::C_MAJOR;
 pub use origin::Origin;
 pub(crate) use source::SourceState;
