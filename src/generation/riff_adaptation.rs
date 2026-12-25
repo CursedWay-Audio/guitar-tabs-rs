@@ -348,6 +348,9 @@ pub fn apply_riff_adaptation(
         apply_tempo(&mut output, plan, tempo.target_bpm);
     }
     output.key = Some(plan.key.target);
+    for master in &mut output.master_bars {
+        master.key = None;
+    }
     *document = output;
     Ok(())
 }

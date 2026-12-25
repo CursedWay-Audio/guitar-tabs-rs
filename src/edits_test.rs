@@ -1,5 +1,8 @@
 use super::*;
-use crate::{fixtures::power_chords, model::LyricLine};
+use crate::{
+    fixtures::power_chords,
+    model::{KeySignature, LyricLine},
+};
 
 #[test]
 fn section_edits_keep_lyrics_with_their_original_beats() {
@@ -57,4 +60,44 @@ fn append_without_new_lyrics_keeps_the_lyric_lines() {
     let mut joined = doc.clone();
     append(&mut joined, &plain).unwrap();
     assert_eq!(joined.lyric_lines(0), doc.lyric_lines(0));
+}
+
+fn keyed() -> Document {
+    let mut doc = power_chords();
+    doc.master_bars[1].key = Some(KeySignature {
+        tonic: 7,
+        minor: false,
+    });
+    doc
+}
+
+#[test]
+fn a_slice_starts_in_the_key_it_was_cut_from() {
+    let doc = keyed();
+    let cut = slice(&doc, 1, 1).unwrap();
+    assert_eq!(cut.key_at(0), doc.key_at(1));
+}
+
+#[test]
+fn appended_bars_keep_their_keys() {
+    let source = keyed();
+    let bars = source.master_bars.len();
+    let mut joined = source.clone();
+    append(&mut joined, &source).unwrap();
+    for bar in 0..bars {
+        let (was, now) = (source.key_at(bar), joined.key_at(bars + bar));
+        assert_eq!(
+            was.map_or(0, |k| k.tonic),
+            now.map_or(0, |k| k.tonic),
+            "bar {bar}"
+        );
+    }
+}
+
+#[test]
+fn spliced_bars_bring_their_key_and_leave_the_rest() {
+    let mut doc = power_chords();
+    splice(&mut doc, 0, 0, &keyed(), 1).unwrap();
+    assert_eq!(doc.key_at(0).map(|k| k.tonic), Some(7));
+    assert_eq!(doc.key_at(1).map_or(0, |k| k.tonic), 0);
 }

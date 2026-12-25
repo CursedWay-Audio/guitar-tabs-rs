@@ -519,6 +519,7 @@ pub fn write_harmonic_riff(
                 repeat_end: None,
                 alternate_ending: 0,
                 direction: None,
+                key: None,
             });
             bar_id = bar_id.saturating_add(1);
             beat_id = beat_id.saturating_add(1);

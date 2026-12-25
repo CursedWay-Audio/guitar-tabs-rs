@@ -1,6 +1,6 @@
 //! The score key as GPIF spells it: `<Key>` of a master bar, a signed accidental count and a mode.
 
-use crate::model::KeySignature;
+use crate::model::{Document, KeySignature, C_MAJOR};
 
 use super::dom::Element;
 
@@ -14,16 +14,35 @@ pub(super) fn xml(key: Option<KeySignature>) -> String {
     format!("<Key><AccidentalCount>{count}</AccidentalCount><Mode>{mode}</Mode><TransposeAs>{spell}</TransposeAs></Key>")
 }
 
-/// The key of the first master bar; none for C major, which is what a score without a key writes.
-pub(super) fn read(first_master_bar: &Element) -> Option<KeySignature> {
-    let key = first_master_bar.child("Key")?;
+/// Reads the key of every master bar into `doc`: the first into [`Document::key`], none for C
+/// major, and each later change onto its bar. A master bar without `<Key>` changes nothing.
+pub(super) fn read(root: &Element, doc: &mut Document) {
+    let masters = root
+        .child("MasterBars")
+        .into_iter()
+        .flat_map(|list| list.children_named("MasterBar"));
+    let mut running = C_MAJOR;
+    for (bar, master) in masters.enumerate() {
+        let Some(key) = signature(master) else {
+            continue;
+        };
+        if bar == 0 {
+            doc.key = (key != C_MAJOR).then_some(key);
+        } else if key != running {
+            if let Some(master) = doc.master_bars.get_mut(bar) {
+                master.key = Some(key);
+            }
+        }
+        running = key;
+    }
+}
+
+fn signature(master_bar: &Element) -> Option<KeySignature> {
+    let key = master_bar.child("Key")?;
     let count: i32 = key.child_text("AccidentalCount")?.trim().parse().ok()?;
     let minor = key
         .child_text("Mode")
         .is_some_and(|mode| mode.trim().eq_ignore_ascii_case("minor"));
-    if count == 0 && !minor {
-        return None;
-    }
     let major_tonic = (count * 7).rem_euclid(12);
     let tonic = if minor {
         (major_tonic + 9) % 12
@@ -52,17 +71,5 @@ fn accidentals(key: KeySignature) -> i32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn counts_follow_the_circle_of_fifths() {
-        let key = |tonic, minor| KeySignature { tonic, minor };
-        assert_eq!(accidentals(key(0, false)), 0);
-        assert_eq!(accidentals(key(7, false)), 1); // G major
-        assert_eq!(accidentals(key(5, false)), -1); // F major
-        assert_eq!(accidentals(key(1, true)), 4); // C# minor
-        assert_eq!(accidentals(key(9, true)), 0); // A minor
-        assert_eq!(accidentals(key(10, false)), -2); // Bb major
-    }
-}
+#[path = "key_test.rs"]
+mod tests;

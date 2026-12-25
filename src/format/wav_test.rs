@@ -90,6 +90,7 @@ fn one_bar_document() -> Document {
             repeat_end: None,
             alternate_ending: 0,
             direction: None,
+            key: None,
         }],
         bars: vec![Bar {
             origin: None,
@@ -379,6 +380,7 @@ fn grace_at_next_bar_start_steals_from_previous_bar_note() {
         repeat_end: None,
         alternate_ending: 0,
         direction: None,
+        key: None,
     });
 
     let performance = compile_performance_events(&document).unwrap();
@@ -421,6 +423,7 @@ fn on_beat_grace_at_bar_end_delays_next_bars_first_note() {
         repeat_end: None,
         alternate_ending: 0,
         direction: None,
+        key: None,
     });
 
     let performance = compile_performance_events(&document).unwrap();
@@ -523,6 +526,7 @@ fn compiler_expands_repeats_and_applies_tempo_changes() {
         repeat_end: None,
         alternate_ending: 0,
         direction: None,
+        key: None,
     });
     changed_tempo.tempo_map.push(crate::model::TempoChange {
         at_bar: 1,

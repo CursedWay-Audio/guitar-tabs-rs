@@ -474,6 +474,7 @@ pub fn write_riff(spec: &RiffSpec) -> Result<Document, RiffSpecError> {
             repeat_end: None,
             alternate_ending: 0,
             direction: None,
+            key: None,
         });
     }
 

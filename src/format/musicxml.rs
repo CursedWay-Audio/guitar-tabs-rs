@@ -555,6 +555,7 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
             repeat_end: None,
             alternate_ending: 0,
             direction: None,
+            key: None,
         })
         .collect();
     let bars = parts.into_iter().flatten().collect();

@@ -154,6 +154,7 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
                 repeat_end: None,
                 alternate_ending: 0,
                 direction: None,
+                key: None,
             })
             .collect(),
         bars: Vec::new(),

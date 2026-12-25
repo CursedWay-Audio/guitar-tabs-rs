@@ -445,3 +445,49 @@ fn gp4_and_gp5_read_track_lyrics_with_one_based_measure_offsets() {
     }
     assert!(read(&song, Format::Gp3).lyric_lines(0).is_empty());
 }
+
+#[test]
+fn key_changes_are_read_per_bar_in_every_format() {
+    let mut song = Song::guitar(vec![vec![quarter(1, 0)]; 4]);
+    song.key = 1;
+    song.bars[1].key = Some((-1, true));
+    song.bars[2].key = Some((-1, true));
+    song.bars[3].key = Some((0, false));
+    for format in ALL {
+        let (doc, losses) = read_with_report(&write(&song, format)).unwrap();
+        let keys: Vec<_> = doc
+            .master_bars
+            .iter()
+            .map(|m| m.key.map(|k| (k.tonic, k.minor)))
+            .collect();
+        assert_eq!(doc.key.map(|k| k.tonic), Some(7), "{format:?}");
+        assert_eq!(
+            keys,
+            [None, Some((2, true)), None, Some((0, false))],
+            "{format:?}"
+        );
+        assert!(!format!("{losses:?}").contains("key"), "{losses:?}");
+    }
+}
+
+#[test]
+fn a_heavy_accent_stays_heavy() {
+    let accented = |accent, heavy_accent| Note {
+        accent,
+        heavy_accent,
+        ..note(1, 0)
+    };
+    let song = Song::guitar(vec![vec![
+        beat(0, vec![accented(false, true)]),
+        beat(0, vec![accented(true, false)]),
+    ]]);
+    for format in ALL {
+        let doc = read(&song, format);
+        let found: Vec<_> = notes(&doc).iter().map(|n| n.techniques.clone()).collect();
+        assert_eq!(
+            found,
+            [vec![Technique::HeavyAccent], vec![Technique::Accent]],
+            "{format:?}"
+        );
+    }
+}

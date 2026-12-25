@@ -222,11 +222,9 @@ pub(crate) fn read_measure_headers(
     c: &mut Cursor,
     v: Version,
     song: &Song,
-    lost: &mut Losses,
 ) -> Result<Vec<MeasureHeader>> {
     let mut headers: Vec<MeasureHeader> = Vec::with_capacity(song.measure_count);
     let mut time = (4, 4);
-    let mut current_key = (song.key, false);
     for number in 1..=song.measure_count {
         if v.major >= 5 && number > 1 {
             c.skip(1)?;
@@ -262,13 +260,7 @@ pub(crate) fn read_measure_headers(
         if flags & 0x40 != 0 {
             let fifths = i32::from(c.i8()?);
             let minor = c.u8()? != 0;
-            if (fifths, minor) != current_key {
-                if !headers.is_empty() {
-                    lost.add("key signature changes");
-                }
-                current_key = (fifths, minor);
-            }
-            header.key = Some(current_key);
+            header.key = Some((fifths, minor));
         }
         if v.major >= 5 {
             if flags & 0x03 != 0 {
