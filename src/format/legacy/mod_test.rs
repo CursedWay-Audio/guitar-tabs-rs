@@ -491,3 +491,23 @@ fn a_heavy_accent_stays_heavy() {
         );
     }
 }
+
+#[test]
+fn the_written_accidental_count_survives_conversion_from_every_format() {
+    for count in [-7, -6, 6, 7] {
+        let mut song = Song::guitar(vec![vec![quarter(1, 0)]; 2]);
+        song.key = count;
+        song.bars[1].key = Some((if count < 0 { count + 12 } else { count - 12 }, false));
+        for format in ALL {
+            let doc = read(&song, format);
+            assert!(doc.master_bars[1].key.is_some(), "{format:?} {count}");
+            let saved = crate::save(&doc).unwrap();
+            let mut zip = zip::ZipArchive::new(std::io::Cursor::new(saved)).unwrap();
+            let mut payload = String::new();
+            let mut entry = zip.by_name("Content/score.gpif").unwrap();
+            std::io::Read::read_to_string(&mut entry, &mut payload).unwrap();
+            let written = format!("<AccidentalCount>{count}</AccidentalCount>");
+            assert!(payload.contains(&written), "{format:?} {count}");
+        }
+    }
+}

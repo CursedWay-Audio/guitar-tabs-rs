@@ -16,6 +16,8 @@ pub(super) struct RawNote {
     pub start: f64,
     pub end: f64,
     pub pitch: u8,
+    /// How hard the note was struck, 1 to 127.
+    pub velocity: u8,
 }
 
 /// One `MTrk` chunk: its name and its notes, sorted by start.
@@ -119,7 +121,7 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
     let mut running = 0u8;
     let mut result = SmfTrack::default();
     // Open notes per (channel, pitch), oldest first: a note-off ends the oldest.
-    let mut open: BTreeMap<(u8, u8), VecDeque<f64>> = BTreeMap::new();
+    let mut open: BTreeMap<(u8, u8), VecDeque<(f64, u8)>> = BTreeMap::new();
     while at < data.len() {
         tick += varlen(data, &mut at)? as u64;
         let position = tick as f64 * scale;
@@ -173,13 +175,16 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
                 let key = (status & 0x0f, body[0]);
                 let kind = status & 0xf0;
                 if kind == 0x90 && body[1] > 0 {
-                    open.entry(key).or_default().push_back(position);
+                    open.entry(key).or_default().push_back((position, body[1]));
                 } else if kind == 0x80 || kind == 0x90 {
-                    if let Some(start) = open.get_mut(&key).and_then(VecDeque::pop_front) {
+                    if let Some((start, velocity)) =
+                        open.get_mut(&key).and_then(VecDeque::pop_front)
+                    {
                         result.notes.push(RawNote {
                             start,
                             end: position,
                             pitch: key.1,
+                            velocity,
                         });
                     }
                 }
@@ -191,9 +196,12 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
     result
         .notes
         .extend(open.into_iter().flat_map(|((_, pitch), starts)| {
-            starts
-                .into_iter()
-                .map(move |start| RawNote { start, end, pitch })
+            starts.into_iter().map(move |(start, velocity)| RawNote {
+                start,
+                end,
+                pitch,
+                velocity,
+            })
         }));
     result
         .notes

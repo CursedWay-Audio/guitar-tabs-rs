@@ -1,5 +1,6 @@
 //! One track's notes: quantized, grouped into beats and written into bars.
 
+use super::dynamics;
 use super::fingering::{finger, MAX_FRET};
 use super::layout::Layout;
 use super::smf::RawNote;
@@ -15,6 +16,8 @@ struct Chord {
     start: u64,
     end: u64,
     pitches: Vec<i32>,
+    /// The velocity of every pitch.
+    velocities: Vec<u8>,
 }
 
 /// A track's quantized notes with the grid each quarter-note span uses.
@@ -95,7 +98,7 @@ impl Part {
             let (start, len, step) = spans[span_of(&spans, position)];
             snap(start, len, step, position)
         };
-        let mut chords: BTreeMap<u64, (u64, Vec<i32>)> = BTreeMap::new();
+        let mut chords: BTreeMap<u64, (u64, BTreeMap<i32, u8>)> = BTreeMap::new();
         for note in notes {
             let start = quantize(note.start);
             if start >= layout.end {
@@ -103,24 +106,24 @@ impl Part {
             }
             let (_, _, step) = spans[span_of(&spans, start as f64)];
             let end = quantize(note.end).max(start + step).min(layout.end);
-            let chord = chords.entry(start).or_insert((end, Vec::new()));
+            let chord = chords.entry(start).or_insert((end, BTreeMap::new()));
             chord.0 = chord.0.max(end);
-            if !chord.1.contains(&i32::from(note.pitch)) {
-                chord.1.push(i32::from(note.pitch));
-            }
+            let velocity = chord.1.entry(i32::from(note.pitch)).or_default();
+            *velocity = (*velocity).max(note.velocity);
         }
         let starts: Vec<u64> = chords.keys().copied().collect();
         let chords = chords
             .into_iter()
             .enumerate()
-            .map(|(index, (start, (end, mut pitches)))| {
-                pitches.sort_unstable();
+            .map(|(index, (start, (end, notes)))| {
+                let (pitches, velocities) = notes.into_iter().unzip();
                 // One voice: a chord stops where the next one starts.
                 let end = starts.get(index + 1).map_or(end, |next| end.min(*next));
                 Chord {
                     start,
                     end,
                     pitches,
+                    velocities,
                 }
             })
             .collect();
@@ -137,12 +140,43 @@ impl Part {
         let notes = self.notes(layout, spec)?;
         let mut beats: Vec<Vec<Beat>> = vec![Vec::new(); layout.bars.len()];
         let mut cursor = 0;
-        for (chord, notes) in self.chords.iter().zip(&notes) {
-            self.fill(layout, spec, ids, &mut beats, cursor, chord.start, &[])?;
-            self.fill(layout, spec, ids, &mut beats, chord.start, chord.end, notes)?;
+        let velocities: Vec<&[u8]> = self
+            .chords
+            .iter()
+            .map(|chord| chord.velocities.as_slice())
+            .collect();
+        for ((chord, mut notes), strike) in self
+            .chords
+            .iter()
+            .zip(notes)
+            .zip(dynamics::plan(&velocities))
+        {
+            self.fill(
+                layout,
+                spec,
+                ids,
+                &mut beats,
+                cursor,
+                chord.start,
+                &[],
+                None,
+            )?;
+            for (note, mark) in notes.iter_mut().zip(strike.marks) {
+                note.techniques.extend(mark);
+            }
+            self.fill(
+                layout,
+                spec,
+                ids,
+                &mut beats,
+                chord.start,
+                chord.end,
+                &notes,
+                strike.dynamic,
+            )?;
             cursor = chord.end;
         }
-        self.fill(layout, spec, ids, &mut beats, cursor, layout.end, &[])?;
+        self.fill(layout, spec, ids, &mut beats, cursor, layout.end, &[], None)?;
         let clef = match spec.instrument {
             Instrument::Guitar => "G2",
             Instrument::Bass => "F4",
@@ -295,6 +329,7 @@ impl Part {
         from: u64,
         to: u64,
         notes: &[Note],
+        dynamic: Option<&str>,
     ) -> Result<()> {
         let mut pieces = Vec::new();
         let mut at = from;
@@ -323,6 +358,13 @@ impl Part {
                         note.techniques.push(Technique::TieOrigin);
                     }
                     if index > 0 {
+                        // A tied note is not struck again.
+                        note.techniques.retain(|technique| {
+                            !matches!(
+                                technique,
+                                Technique::Ghost | Technique::Accent | Technique::HeavyAccent
+                            )
+                        });
                         note.techniques.push(Technique::TieDestination);
                     }
                     note
@@ -334,7 +376,7 @@ impl Part {
                 id: Ids::next(&mut ids.beat),
                 rhythm,
                 notes,
-                dynamic: None,
+                dynamic: dynamic.map(str::to_string),
                 pick_stroke: None,
                 chord_diagram: None,
             });

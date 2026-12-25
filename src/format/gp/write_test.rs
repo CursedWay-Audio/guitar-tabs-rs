@@ -257,7 +257,7 @@ fn no_capo_is_written_as_fret_zero_and_a_negative_one_is_not_written() {
 fn the_key_survives_a_round_trip() {
     for (tonic, minor) in [(1, true), (10, false), (7, false), (9, true), (6, false)] {
         let mut doc = crate::fixtures::power_chords();
-        doc.key = Some(KeySignature { tonic, minor });
+        doc.key = Some(KeySignature::new(tonic, minor));
         let back = parse(&write(&doc)).expect("parses");
         assert_eq!(back.key, doc.key);
     }

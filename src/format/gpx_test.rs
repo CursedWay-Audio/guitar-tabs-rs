@@ -225,3 +225,33 @@ fn a_gpx_score_keeps_its_key_changes() {
     assert_eq!(doc.key.map(|k| k.tonic), Some(7));
     assert_eq!(doc.master_bars[1].key.map(|k| k.tonic), Some(0));
 }
+
+#[test]
+fn a_gpx_score_keeps_the_written_accidental_count() {
+    let bars = concat!(
+        "<MasterBars><MasterBar><Key><AccidentalCount>-6</AccidentalCount></Key>",
+        "<Time>4/4</Time><Bars>0</Bars></MasterBar>",
+        "<MasterBar><Key><AccidentalCount>6</AccidentalCount></Key>",
+        "<Time>4/4</Time><Bars>0</Bars></MasterBar></MasterBars>"
+    );
+    let from = GP6_SCORE.find("<MasterBars>").unwrap();
+    let to = GP6_SCORE.find("<Bars><Bar ").unwrap();
+    let score = format!("{}{bars}{}", &GP6_SCORE[..from], &GP6_SCORE[to..]);
+    let doc = Gpx::read(&bcfs(&[("score.gpif", score.as_bytes())])).unwrap();
+    let back = <gp::Gp as ReadFormat>::read(&crate::save(&doc).unwrap()).unwrap();
+    assert!(doc.master_bars[1].key.is_some(), "the change is kept");
+    assert_eq!(back.key, doc.key);
+    assert_eq!(back.master_bars[1].key, doc.master_bars[1].key);
+    let payload = score_of(&crate::save(&doc).unwrap());
+    assert!(payload.contains("<AccidentalCount>-6</AccidentalCount>"));
+    assert!(payload.contains("<AccidentalCount>6</AccidentalCount>"));
+}
+
+/// The score payload of a `.gp` container.
+fn score_of(container: &[u8]) -> String {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(container)).unwrap();
+    let mut payload = String::new();
+    let mut entry = zip.by_name("Content/score.gpif").unwrap();
+    std::io::Read::read_to_string(&mut entry, &mut payload).unwrap();
+    payload
+}

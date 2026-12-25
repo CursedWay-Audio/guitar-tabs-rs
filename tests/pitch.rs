@@ -56,14 +56,8 @@ fn retune_modes_are_distinct_and_pitch_mode_is_reversible() {
 
 #[test]
 fn key_mapping_diatonic_interval_and_capo_are_deterministic() {
-    let c = guitar_tabs::model::KeySignature {
-        tonic: 0,
-        minor: false,
-    };
-    let g = guitar_tabs::model::KeySignature {
-        tonic: 7,
-        minor: false,
-    };
+    let c = guitar_tabs::model::KeySignature::new(0, false);
+    let g = guitar_tabs::model::KeySignature::new(7, false);
     assert_eq!(pitch::map_pitch_class(0, c, g), 7);
     assert_eq!(pitch::diatonic_interval(c, 7), 12);
     let mut doc = fixtures::repeated_frets();

@@ -11,7 +11,7 @@ use guitar_tabs::model::{Document, KeySignature};
 use support::{container, score, SCORE};
 
 const fn key(tonic: i8, minor: bool) -> Option<KeySignature> {
-    Some(KeySignature { tonic, minor })
+    Some(KeySignature::new(tonic, minor))
 }
 
 fn read(bytes: &[u8]) -> Document {
@@ -117,4 +117,61 @@ fn a_key_on_bar_one_wins_over_the_document_key() {
     let mut doc = read(&modulating());
     doc.master_bars[0].key = key(2, false);
     assert_eq!(read(&save(&doc)).key, key(2, false));
+}
+
+/// Every written count with both modes, one master bar each.
+const WRITTEN: [(i8, bool); 8] = [
+    (-6, false),
+    (6, false),
+    (7, false),
+    (-7, false),
+    (-7, true),
+    (7, true),
+    (-6, true),
+    (0, false),
+];
+
+/// The fixture score with `count` at bar 1 and `next` at bar 2.
+fn spelled(count: i8, next: i8, minor: bool) -> Vec<u8> {
+    let mode = if minor { "Minor" } else { "Major" };
+    let first = SCORE.replacen(
+        "<AccidentalCount>0</AccidentalCount><Mode>Major</Mode>",
+        &format!("<AccidentalCount>{count}</AccidentalCount><Mode>{mode}</Mode>"),
+        1,
+    );
+    container(&first.replacen(
+        "<MasterBar><Time>",
+        &format!("<MasterBar><Key><AccidentalCount>{next}</AccidentalCount><Mode>{mode}</Mode></Key><Time>"),
+        1,
+    ))
+}
+
+/// Saves `doc` without its source file, so that every key is written from the model.
+fn save_anew(doc: &Document) -> Vec<u8> {
+    save(&Document::from_json(&doc.to_json().unwrap()).unwrap())
+}
+
+#[test]
+fn the_written_accidental_count_survives_a_save() {
+    for (count, minor) in WRITTEN {
+        let doc = read(&spelled(count, 1, minor));
+        let wanted = [count.to_string(), "1".to_string()];
+        assert_eq!(counts(&save_anew(&doc)), wanted, "{count} {minor}");
+
+        let mut edited = doc.clone();
+        edited.bars[0].voices[0].beats.pop();
+        assert_eq!(counts(&save(&edited)), wanted, "edited {count} {minor}");
+    }
+}
+
+#[test]
+fn a_change_between_two_spellings_of_one_key_is_kept() {
+    for (count, next, minor) in [(-6, 6, false), (7, -5, false), (-7, 5, true)] {
+        let doc = read(&spelled(count, next, minor));
+        assert!(doc.master_bars[1].key.is_some(), "{count} to {next}");
+        assert_eq!(
+            counts(&save_anew(&doc)),
+            [count.to_string(), next.to_string()]
+        );
+    }
 }

@@ -430,10 +430,10 @@ pub fn compose_song(
 fn transposed_key(key: Option<KeySignature>, semitones: i32) -> KeySignature {
     let key = key.unwrap_or(C_MAJOR);
     let tonic = (i32::from(key.tonic) + semitones.rem_euclid(12)) % 12;
-    KeySignature {
-        tonic: tonic as i8,
-        ..key
+    if semitones % 12 == 0 {
+        return key;
     }
+    KeySignature::new(tonic as i8, key.minor)
 }
 
 /// Assembles and applies a reviewed arrangement plan.

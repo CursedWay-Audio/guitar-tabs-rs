@@ -36,15 +36,9 @@ fn composes_sources_in_energy_order() {
 #[test]
 fn central_key_preserves_mode_when_relative_keys_tie() {
     let mut major = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
-    major.key = KeySignature {
-        tonic: 7,
-        minor: false,
-    };
+    major.key = KeySignature::new(7, false);
     let mut minor = major.clone();
-    minor.key = KeySignature {
-        tonic: 11,
-        minor: true,
-    };
+    minor.key = KeySignature::new(11, true);
     let sources = vec![
         RiffSource {
             label: "major".into(),
@@ -64,15 +58,9 @@ fn central_key_preserves_mode_when_relative_keys_tie() {
 #[test]
 fn central_key_uses_circular_pitch_class_distance() {
     let mut a = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
-    a.key = KeySignature {
-        tonic: 9,
-        minor: false,
-    };
+    a.key = KeySignature::new(9, false);
     let mut b = a.clone();
-    b.key = KeySignature {
-        tonic: 11,
-        minor: false,
-    };
+    b.key = KeySignature::new(11, false);
     let sources = vec![
         RiffSource {
             label: "a".into(),
@@ -147,15 +135,9 @@ fn slot_composition_labels_slots_and_silences_unmatched_tracks() {
 #[test]
 fn central_key_uses_circular_pitch_distance_and_mode() {
     let mut g_major = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
-    g_major.key = KeySignature {
-        tonic: 7,
-        minor: false,
-    };
+    g_major.key = KeySignature::new(7, false);
     let mut b_minor = g_major.clone();
-    b_minor.key = KeySignature {
-        tonic: 11,
-        minor: true,
-    };
+    b_minor.key = KeySignature::new(11, true);
     let sources = vec![
         RiffSource {
             label: "g".into(),
@@ -183,10 +165,7 @@ fn a_six_zero_drum_track_is_not_the_fretted_track_to_adapt() {
         document,
         energy: 50,
     };
-    let target_key = source.document.key.unwrap_or(KeySignature {
-        tonic: 0,
-        minor: false,
-    });
+    let target_key = source.document.key.unwrap_or(KeySignature::new(0, false));
     let meter = source.document.master_bars[0].time;
     let result = adapt_slot_source(&source, 0, target_key, meter, 120.0);
     assert!(result.is_ok(), "{result:?}");
@@ -196,10 +175,7 @@ fn a_six_zero_drum_track_is_not_the_fretted_track_to_adapt() {
 fn composed_bars_are_all_in_the_target_key() {
     let spec = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
     let mut document = write_riff(&spec).unwrap();
-    document.master_bars[1].key = Some(KeySignature {
-        tonic: 7,
-        minor: false,
-    });
+    document.master_bars[1].key = Some(KeySignature::new(7, false));
     let sources = vec![RiffSource {
         label: "modulating".into(),
         document,

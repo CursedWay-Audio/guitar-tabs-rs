@@ -501,10 +501,7 @@ fn target_pitch(midi: i32, harmony: HarmonyType, key: Option<KeySignature>) -> i
     match harmony {
         HarmonyType::Parallel { semitones } => midi + semitones,
         HarmonyType::Diatonic { steps } => {
-            let key = key.unwrap_or(KeySignature {
-                tonic: 0,
-                minor: false,
-            });
+            let key = key.unwrap_or(KeySignature::new(0, false));
             let mode = if key.minor {
                 inspect::MusicalMode::NaturalMinor
             } else {

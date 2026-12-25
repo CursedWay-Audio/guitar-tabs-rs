@@ -65,6 +65,11 @@ signature per bar:
   `Document::key`. So an edit of `Document::key` changes the opening key up to
   the next change and leaves the changes as they are.
 - `Document::key_at(bar)` gives the key in force at a bar.
+- `KeySignature::accidental_count()` gives the written sharps (positive) or flats
+  (negative), -7 to 7. `tonic` is a pitch class, so a spelling other than the usual
+  one (six flats rather than six sharps, seven sharps or flats) is held in
+  `KeySignature::accidentals`, and a change between two spellings of one key is a
+  change. `KeySignature::from_accidentals` builds a key from a count.
 
 `slice`, `splice`, `append` and arrangements move bars with the key they are
 in. Riff composition and key adaptation state one key and clear the changes.
@@ -149,6 +154,10 @@ track per instrument, such as the output of an audio-to-MIDI transcription
   the lowest open string or above fret 24 of the highest) is an error naming the
   bar.
 - Drum notes keep their General MIDI pitch.
+- Velocities become dynamic marks, with ghost notes and accents for the notes
+  that stand out, at the levels MIDI export strikes them with. They are rounded
+  to those levels, so a velocity comes back close but not equal. A track at
+  velocity 100 gets no marks.
 
 ```sh
 tabs from-midi demo.mid demo.gp \

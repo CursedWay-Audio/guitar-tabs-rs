@@ -7,7 +7,10 @@ use super::dom::Element;
 /// The `<Key>` element for a score with this key; C major when there is none.
 pub(super) fn xml(key: Option<KeySignature>) -> String {
     let (count, mode) = match key {
-        Some(key) => (accidentals(key), if key.minor { "Minor" } else { "Major" }),
+        Some(key) => (
+            key.accidental_count(),
+            if key.minor { "Minor" } else { "Major" },
+        ),
         None => (0, "Major"),
     };
     let spell = if count < 0 { "Flats" } else { "Sharps" };
@@ -43,31 +46,14 @@ fn signature(master_bar: &Element) -> Option<KeySignature> {
     let minor = key
         .child_text("Mode")
         .is_some_and(|mode| mode.trim().eq_ignore_ascii_case("minor"));
-    let major_tonic = (count * 7).rem_euclid(12);
-    let tonic = if minor {
-        (major_tonic + 9) % 12
-    } else {
-        major_tonic
-    };
-    Some(KeySignature {
-        tonic: tonic as i8,
-        minor,
-    })
-}
-
-/// Sharps (positive) or flats (negative) in the signature, in -6..=6.
-fn accidentals(key: KeySignature) -> i32 {
-    let major_tonic = if key.minor {
-        i32::from(key.tonic) + 3
-    } else {
-        i32::from(key.tonic)
-    };
-    let count = (major_tonic * 7).rem_euclid(12);
-    if count > 6 {
-        count - 12
-    } else {
-        count
-    }
+    // A count no signature has still names a pitch: fold it by whole circles of fifths.
+    let count = i8::try_from(count)
+        .ok()
+        .filter(|count| (-7..=7).contains(count))
+        .unwrap_or_else(|| {
+            (count.rem_euclid(12)) as i8 - if count.rem_euclid(12) > 6 { 12 } else { 0 }
+        });
+    KeySignature::from_accidentals(count, minor)
 }
 
 #[cfg(test)]

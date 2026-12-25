@@ -206,3 +206,14 @@ fn a_plain_score_reports_nothing_dropped() {
     let (_, dropped) = read_with_report(one_part("Lead").as_bytes()).unwrap();
     assert!(dropped.is_empty());
 }
+
+#[test]
+fn a_score_keeps_the_written_key_spelling() {
+    for count in [-7, -6, 6, 7] {
+        let xml = format!(
+            r#"<score-partwise><part-list><score-part id="P1"><part-name>G</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>{count}</fifths></key></attributes><note><pitch><step>E</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>"#
+        );
+        let doc = <MusicXml as ReadFormat>::read(xml.as_bytes()).unwrap();
+        assert_eq!(doc.key.map(KeySignature::accidental_count), Some(count));
+    }
+}

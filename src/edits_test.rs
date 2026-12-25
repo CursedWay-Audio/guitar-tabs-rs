@@ -64,10 +64,7 @@ fn append_without_new_lyrics_keeps_the_lyric_lines() {
 
 fn keyed() -> Document {
     let mut doc = power_chords();
-    doc.master_bars[1].key = Some(KeySignature {
-        tonic: 7,
-        minor: false,
-    });
+    doc.master_bars[1].key = Some(KeySignature::new(7, false));
     doc
 }
 

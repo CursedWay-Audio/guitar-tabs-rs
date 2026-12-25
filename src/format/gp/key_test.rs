@@ -2,7 +2,8 @@ use super::*;
 
 #[test]
 fn counts_follow_the_circle_of_fifths() {
-    let key = |tonic, minor| KeySignature { tonic, minor };
+    let key = KeySignature::new;
+    let accidentals = KeySignature::accidental_count;
     assert_eq!(accidentals(key(0, false)), 0);
     assert_eq!(accidentals(key(7, false)), 1); // G major
     assert_eq!(accidentals(key(5, false)), -1); // F major

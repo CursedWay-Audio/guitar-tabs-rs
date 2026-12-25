@@ -313,10 +313,7 @@ fn motif_for_range_rejects_reversed_and_out_of_score_ranges() {
 #[test]
 fn a_motif_keeps_the_key_it_was_written_in() {
     let mut source = crate::fixtures::repeated_frets();
-    let key = crate::model::KeySignature {
-        tonic: 7,
-        minor: false,
-    };
+    let key = crate::model::KeySignature::new(7, false);
     source.master_bars[0].key = Some(key);
     let motif = motif_for_range(&source, 1, 1).unwrap();
     let plan = ArrangementPlan::new(
@@ -338,12 +335,7 @@ fn a_motif_keeps_the_key_it_was_written_in() {
 
 #[test]
 fn a_transposed_section_takes_its_keys_with_it() {
-    let key = |tonic| {
-        Some(crate::model::KeySignature {
-            tonic,
-            minor: false,
-        })
-    };
+    let key = |tonic| Some(crate::model::KeySignature::new(tonic, false));
     let mut source = crate::fixtures::repeated_frets();
     source.master_bars[1].key = key(7);
     let motif = motif_for_range(&source, 0, 1).unwrap();

@@ -1,18 +1,9 @@
 use super::*;
 use crate::fixtures::power_chords;
 
-const C: KeySignature = KeySignature {
-    tonic: 0,
-    minor: false,
-};
-const G: KeySignature = KeySignature {
-    tonic: 7,
-    minor: false,
-};
-const D_MINOR: KeySignature = KeySignature {
-    tonic: 2,
-    minor: true,
-};
+const C: KeySignature = KeySignature::new(0, false);
+const G: KeySignature = KeySignature::new(7, false);
+const D_MINOR: KeySignature = KeySignature::new(2, true);
 
 #[test]
 fn the_key_in_force_is_the_last_one_set() {
@@ -47,4 +38,33 @@ fn setting_the_keys_in_force_marks_only_the_changes() {
             })
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn a_spelling_is_kept_only_when_it_is_not_the_usual_one() {
+    for (count, minor) in (-7..=7).flat_map(|count| [(count, false), (count, true)]) {
+        let key = KeySignature::from_accidentals(count, minor).unwrap();
+        assert_eq!(key.accidental_count(), count, "{minor}");
+        assert_eq!(
+            key.accidentals.is_some(),
+            count < -5 && count != 6 || count > 6
+        );
+    }
+    assert_eq!(KeySignature::from_accidentals(1, false), Some(G));
+    assert_eq!(KeySignature::from_accidentals(8, false), None);
+}
+
+#[test]
+fn a_count_that_names_another_tonic_is_ignored() {
+    let flats = KeySignature::from_accidentals(-6, false).unwrap();
+    let moved = KeySignature { tonic: 7, ..flats };
+    assert_eq!(moved.accidental_count(), 1);
+}
+
+#[cfg(feature = "json")]
+#[test]
+fn a_document_saved_without_a_spelling_still_loads() {
+    let json = serde_json::to_string(&G).unwrap();
+    assert!(!json.contains("accidentals"), "{json}");
+    assert_eq!(serde_json::from_str::<KeySignature>(&json).unwrap(), G);
 }

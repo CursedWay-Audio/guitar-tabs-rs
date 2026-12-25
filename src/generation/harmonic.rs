@@ -123,10 +123,7 @@ pub fn key_from_chord_label(chord: ChordLabel) -> KeySignature {
         chord.quality,
         ChordQuality::Minor | ChordQuality::Minor7 | ChordQuality::Diminished7
     );
-    KeySignature {
-        tonic: chord.root,
-        minor,
-    }
+    KeySignature::new(chord.root, minor)
 }
 
 fn intervals(quality: ChordQuality) -> &'static [i32] {

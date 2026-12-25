@@ -11,13 +11,68 @@ pub struct KeySignature {
     pub tonic: i8,
     /// Whether the key is minor rather than major.
     pub minor: bool,
+    /// The written accidental count, sharps positive and flats negative, when a file spells
+    /// the key in other than the usual way (six flats rather than six sharps, seven sharps or
+    /// flats). `None` is the usual spelling: -5..=6. A count that does not name `tonic` is
+    /// ignored, so changing `tonic` alone never writes a wrong signature.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accidentals: Option<i8>,
+}
+
+impl KeySignature {
+    /// The key on `tonic` in its usual spelling.
+    #[must_use]
+    pub const fn new(tonic: i8, minor: bool) -> Self {
+        Self {
+            tonic,
+            minor,
+            accidentals: None,
+        }
+    }
+
+    /// The key a signature of `count` sharps (positive) or flats (negative) writes; `None`
+    /// outside -7..=7.
+    #[must_use]
+    pub fn from_accidentals(count: i8, minor: bool) -> Option<Self> {
+        if !(-7..=7).contains(&count) {
+            return None;
+        }
+        // Each sharp raises the major tonic by a fifth; the relative minor sits a minor
+        // third (9 semitones) above.
+        let tonic = (i32::from(count) * 7 + if minor { 9 } else { 0 }).rem_euclid(12) as i8;
+        let key = Self::new(tonic, minor);
+        Some(Self {
+            accidentals: (count != key.usual_count()).then_some(count),
+            ..key
+        })
+    }
+
+    /// The sharps (positive) or flats (negative) of the signature, in -7..=7:
+    /// [`Self::accidentals`] when it names [`Self::tonic`], else the usual spelling.
+    #[must_use]
+    pub fn accidental_count(self) -> i8 {
+        let usual = self.usual_count();
+        self.accidentals
+            .filter(|count| {
+                (-7..=7).contains(count)
+                    && (i32::from(*count) - i32::from(usual)).rem_euclid(12) == 0
+            })
+            .unwrap_or(usual)
+    }
+
+    fn usual_count(self) -> i8 {
+        let major_tonic = i32::from(self.tonic) + if self.minor { 3 } else { 0 };
+        let count = (major_tonic * 7).rem_euclid(12) as i8;
+        if count > 6 {
+            count - 12
+        } else {
+            count
+        }
+    }
 }
 
 /// What a score that states no key is in.
-pub(crate) const C_MAJOR: KeySignature = KeySignature {
-    tonic: 0,
-    minor: false,
-};
+pub(crate) const C_MAJOR: KeySignature = KeySignature::new(0, false);
 
 impl Document {
     /// The key in force at a master bar; `None` is an unstated C major. A bar beyond the last

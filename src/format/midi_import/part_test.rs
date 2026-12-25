@@ -8,7 +8,12 @@ fn layout(bars: f64) -> Layout {
 }
 
 fn raw(start: f64, end: f64, pitch: u8) -> RawNote {
-    RawNote { start, end, pitch }
+    RawNote {
+        start,
+        end,
+        pitch,
+        velocity: 100,
+    }
 }
 
 #[test]
@@ -37,12 +42,14 @@ fn a_held_chord_is_cut_at_the_next_onset() {
             Chord {
                 start: 0,
                 end: 480,
-                pitches: vec![40, 47]
+                pitches: vec![40, 47],
+                velocities: vec![100; 2]
             },
             Chord {
                 start: 480,
                 end: 600,
-                pitches: vec![45]
+                pitches: vec![45],
+                velocities: vec![100]
             }
         ]
     );

@@ -10,10 +10,7 @@ fn spec(archetype: RiffArchetype) -> RiffSpec {
         archetype,
         register: Register::Low,
         voicing: Voicing::PowerFifth,
-        key: KeySignature {
-            tonic: 4,
-            minor: true,
-        },
+        key: KeySignature::new(4, true),
         mode: MusicalMode::NaturalMinor,
         degrees: vec![1, 4, 6, 7],
         bars: 4,

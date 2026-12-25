@@ -7,10 +7,7 @@ fn request(document: &Document) -> RiffAdaptationRequest {
         track: 0,
         start_bar: 0,
         end_bar: document.master_bars.len() - 1,
-        target_key: KeySignature {
-            tonic: (source.tonic + 5).rem_euclid(12),
-            minor: source.minor,
-        },
+        target_key: KeySignature::new((source.tonic + 5).rem_euclid(12), source.minor),
         target_tempo: None,
         target_meter: None,
         fret_window: (0, 24),
