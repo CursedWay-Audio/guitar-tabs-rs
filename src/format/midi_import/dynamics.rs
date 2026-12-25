@@ -13,9 +13,9 @@ const MARKS: [&str; 8] = ["PPP", "PP", "P", "MP", "MF", "F", "FF", "FFF"];
 const UNMARKED: u8 = 100;
 /// The price of a new dynamic mark. Errors are squared, so a price of `n * n` is worth a
 /// velocity `n` steps off, and one far miss weighs more than several near ones.
-const CHANGE: u32 = 16 * 16;
+const CHANGE: u64 = 16 * 16;
 /// The note marks and their prices.
-const NOTE_MARKS: [(Option<Technique>, u32); 4] = [
+const NOTE_MARKS: [(Option<Technique>, u64); 4] = [
     (None, 0),
     (Some(Technique::Ghost), 12 * 12),
     (Some(Technique::Accent), 12 * 12),
@@ -40,12 +40,12 @@ fn base(level: usize) -> u8 {
 }
 
 /// The cheapest mark for a note of `velocity` under the dynamic `base`.
-fn note_mark(base: u8, velocity: u8) -> (u32, Option<Technique>) {
+fn note_mark(base: u8, velocity: u8) -> (u64, Option<Technique>) {
     NOTE_MARKS
         .iter()
         .map(|&(mark, price)| {
             let played = note_velocity(base, mark.as_slice());
-            (u32::from(played.abs_diff(velocity)).pow(2) + price, mark)
+            (u64::from(played.abs_diff(velocity)).pow(2) + price, mark)
         })
         .min_by_key(|(cost, _)| *cost)
         .unwrap_or((0, None))
@@ -53,12 +53,13 @@ fn note_mark(base: u8, velocity: u8) -> (u32, Option<Technique>) {
 
 /// Marks for the chords of a track, each given as the velocities of its notes.
 pub(super) fn plan(chords: &[&[u8]]) -> Vec<Strike> {
+    // `u64`: the squared errors of a long, dense track add up past 32 bits.
     // cost[level]: the cheapest way to have `level` running; there is no way back to no mark.
-    let mut cost = [u32::MAX; LEVELS];
+    let mut cost = [u64::MAX; LEVELS];
     cost[0] = 0;
     let mut from = Vec::with_capacity(chords.len());
     for velocities in chords {
-        let mut next = [u32::MAX; LEVELS];
+        let mut next = [u64::MAX; LEVELS];
         let mut back = [0; LEVELS];
         for level in 0..LEVELS {
             let (previous, before) = (0..LEVELS)
@@ -68,8 +69,8 @@ pub(super) fn plan(chords: &[&[u8]]) -> Vec<Strike> {
                     (previous, cost[previous].saturating_add(change))
                 })
                 .min_by_key(|&(previous, total)| (total, previous != level))
-                .unwrap_or((0, u32::MAX));
-            let notes: u32 = velocities
+                .unwrap_or((0, u64::MAX));
+            let notes: u64 = velocities
                 .iter()
                 .map(|&velocity| note_mark(base(level), velocity).0)
                 .sum();
