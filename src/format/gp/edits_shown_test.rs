@@ -144,10 +144,11 @@ fn a_bar_written_as_shown_keeps_what_no_reader_knows() {
 }
 
 #[test]
-fn a_copy_of_a_bar_has_the_lengths_the_caller_shows() {
+fn a_copied_and_edited_bar_has_the_lengths_the_caller_shows() {
     let source = open(&payload());
     let baseline = split(&source);
-    let current = copied_to_the_end(&baseline, 1);
+    let mut current = copied_to_the_end(&baseline, 1);
+    set_fret(&mut beat(&mut current, 2, 0, 0).notes[0], 9);
 
     let bytes = Gp::write_edits(&source, &baseline, &current, &[]).unwrap();
 
@@ -171,4 +172,103 @@ fn a_grace_beat_takes_no_time_in_the_saved_bar() {
     let bytes = Gp::write_edits(&source, &baseline, &current, &[]).unwrap();
 
     assert_eq!(frets(&voices(&bytes, 2)[0]), [vec![4], vec![4]]);
+}
+
+/// The payload with bar 1 playing its note and then a rest of `inside`.
+fn then_a_rest(inside: &str) -> Document {
+    let rest = format!("<Beat id=\"4\"><Rhythm ref=\"0\"/>{inside}</Beat></Beats><Notes>");
+    open(
+        &payload()
+            .replace("<Beats>3</Beats>", "<Beats>3 4</Beats>")
+            .replace("</Beats><Notes>", &rest),
+    )
+}
+
+/// A baseline that shows bar 1's silence as rests of its own, of `values`.
+fn with_fillers(source: &Document, values: &[NoteValue]) -> Document {
+    let mut doc = merged(source);
+    let beats = &mut bar(&mut doc, 1).voices[0].beats;
+    let like = beats[0].clone();
+    beats.truncate(1);
+    for (at, value) in values.iter().enumerate() {
+        let mut rest = like.clone();
+        rest.id = 80 + at as u32;
+        rest.rhythm = Rhythm::new(*value);
+        rest.notes.clear();
+        rest.dynamic = None;
+        rest.origin = None;
+        beats.push(rest);
+    }
+    doc
+}
+
+/// The frets and lengths of bar 1 after typing a note into its beat `at`.
+fn typed_into(source: &Document, values: &[NoteValue], at: usize) -> Vec<(Vec<i32>, NoteValue)> {
+    let baseline = with_fillers(source, values);
+    let mut current = baseline.clone();
+    let mut note = current.bars[1].voices[0].beats[0].notes[0].clone();
+    note.origin = None;
+    note.id = 90;
+    beat(&mut current, 1, 0, at).notes.push(note);
+    let bytes = Gp::write_edits(source, &baseline, &current, &[]).unwrap();
+    let voice = voices(&bytes, 1).remove(0);
+    frets(&voice).into_iter().zip(lengths(&voice)).collect()
+}
+
+#[test]
+fn an_unshown_plain_rest_gives_way_to_what_takes_its_time() {
+    use NoteValue::{Half, Quarter};
+    let source = then_a_rest("");
+    assert_eq!(
+        typed_into(&source, &[Half], 1),
+        [(vec![4], Half), (vec![4], Half)]
+    );
+    assert_eq!(
+        typed_into(&source, &[Quarter, Quarter], 1),
+        [(vec![4], Half), (vec![4], Quarter), (vec![], Quarter)]
+    );
+    assert_eq!(
+        typed_into(&source, &[Quarter, Quarter], 2),
+        [(vec![4], Half), (vec![], Quarter), (vec![4], Quarter)]
+    );
+}
+
+#[test]
+fn an_unshown_rest_that_says_more_than_silence_stays() {
+    let source = then_a_rest("<FreeText>here</FreeText>");
+    let baseline = with_fillers(&source, &[NoteValue::Half]);
+    let mut current = baseline.clone();
+    let mut note = current.bars[1].voices[0].beats[0].notes[0].clone();
+    note.origin = None;
+    note.id = 90;
+    beat(&mut current, 1, 0, 1).notes.push(note);
+    let result = Gp::write_edits(&source, &baseline, &current, &[]);
+    assert_eq!(refused(result), [(2, 1)]);
+}
+
+#[test]
+fn an_unedited_copy_of_a_bar_is_a_copy_of_the_file_s_bar() {
+    let source = open(&payload());
+    let mut baseline = merged(&source);
+    use NoteValue::{Half, Quarter};
+    // The caller shows one length otherwise than the file has it.
+    beat(&mut baseline, 0, 0, 1).rhythm = Rhythm::new(Quarter);
+
+    let after = copied_to_the_end(&baseline, 0);
+    let mut before = after.clone();
+    let copy = before.master_bars.pop().unwrap();
+    before.master_bars.insert(0, copy);
+    for (at, master) in before.master_bars.iter_mut().enumerate() {
+        master.index = at;
+    }
+
+    for (current, at) in [(&after, [0, 2]), (&before, [0, 1])] {
+        let bytes = Gp::write_edits(&source, &baseline, current, &[]).unwrap();
+        for at in at {
+            let voices = voices(&bytes, at);
+            assert_eq!(voices.len(), 2);
+            assert_eq!(lengths(&voices[0]), [Half, Half]);
+            assert_eq!(frets(&voices[1]), [vec![3]]);
+        }
+    }
 }

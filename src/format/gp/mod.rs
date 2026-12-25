@@ -14,6 +14,7 @@ mod edits;
 mod edits_automations;
 mod edits_holders;
 mod edits_pairs;
+mod edits_rests;
 mod edits_time;
 mod instrument;
 mod key;
@@ -102,7 +103,10 @@ impl Gp {
     /// stands in its own bar as before. A beat of `baseline` without an origin
     /// that still stands unchanged, such as a rest filling a bar, is not
     /// written unless something new or of another length follows it in its
-    /// voice.
+    /// voice. A rest of the file that the caller does not show and that is
+    /// nothing but silence gives way to what is new or re-timed in its voice.
+    /// An unedited copy of a whole bar, which keeps the bar's origin, is a copy
+    /// of the file's bar with all its voices.
     ///
     /// `as_shown` names bars and tracks, counted from one, to write with the
     /// voices, onsets and lengths of `current` instead of into the file's own.

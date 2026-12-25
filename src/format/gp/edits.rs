@@ -2,12 +2,14 @@
 //! writes: `current` with every element in its source voice, and, position by
 //! position, the baseline element each of its elements is compared with.
 
+use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
 use super::edits_automations;
 use super::edits_holders::{At, Holders};
 use super::edits_pairs::{said, EditsError, Renderings};
-use super::edits_time::{after_beat, starts, Anchors, Due, Time, START};
+use super::edits_rests::{plain_rests, remaining};
+use super::edits_time::{add, after_beat, earlier, starts, Anchors, Due, Time, START};
 use crate::error::{Error, Result};
 use crate::model::{
     Automation, Bar, Beat, Document, Note, NoteValue, Origin, Rhythm, SourceState, Track, Voice,
@@ -135,6 +137,11 @@ struct Pair {
     own_length: bool,
     /// Where the caller has a beat that is new or changed its length.
     onset: Option<Time>,
+    /// The time a beat the file does not have this way takes in the bar.
+    takes: Option<(Time, Time)>,
+    /// Where in the file's voice a rest stands that the caller was not shown
+    /// and that says nothing but silence.
+    silence: Option<(Time, Time)>,
     lyrics: (Option<Vec<String>>, Option<Vec<String>>),
 }
 
@@ -155,6 +162,8 @@ impl Pair {
             notes: Vec::new(),
             own_length: true,
             onset: None,
+            takes: None,
+            silence: None,
             lyrics: (None, None),
         }
     }
@@ -193,10 +202,14 @@ struct Planner<'a> {
     /// The baseline bar of each master bar and track the file holds. One bar
     /// of the file may be played in several places, and rendered differently.
     placed: HashMap<(Origin, Origin), &'a Bar>,
+    /// The score of the file, and its plain rests once they are asked for.
+    payload: &'a str,
+    plain: OnceCell<HashSet<u32>>,
 }
 
 impl<'a> Planner<'a> {
-    fn new(imported: &'a Document, baseline: &'a Document, current: &'a Document) -> Self {
+    fn new(source: &'a SourceState, baseline: &'a Document, current: &'a Document) -> Self {
+        let imported = &source.imported;
         let mut baseline_bars = HashMap::new();
         for bar in &baseline.bars {
             if let Some(origin) = bar.origin {
@@ -219,6 +232,8 @@ impl<'a> Planner<'a> {
             current_verses: verses(current),
             baseline_verses: verses(baseline),
             baseline_bars,
+            payload: &source.payload,
+            plain: OnceCell::new(),
         }
     }
 
@@ -267,6 +282,58 @@ impl<'a> Planner<'a> {
         (bar.clone(), base)
     }
 
+    /// The time of the source beat at `at` of its bar, if it is a rest with
+    /// nothing to it but silence.
+    fn silence(
+        &self,
+        beat: &Beat,
+        file: &[(usize, Time, &Beat)],
+        (y, z): At,
+    ) -> Option<(Time, Time)> {
+        let lyrics = self.source_verses.contains_key(&std::ptr::from_ref(beat));
+        let plain = beat.origin.is_some_and(|origin| {
+            let rests = self.plain.get_or_init(|| plain_rests(self.payload));
+            rests.contains(&origin.id)
+        });
+        if lyrics || !beat.notes.is_empty() || !plain {
+            return None;
+        }
+        let (_, start, _) = *file.iter().filter(|b| b.0 == y).nth(z)?;
+        Some((start, add(start, beat.rhythm.as_fraction())))
+    }
+
+    /// Cuts each unshown plain rest of a voice down to the time that nothing
+    /// new or re-timed in the voice takes.
+    fn give_way(&self, pairs: &mut Vec<(Option<At>, Pair)>) {
+        let takes: Vec<(Time, Time)> = pairs.iter().filter_map(|p| p.1.takes).collect();
+        let mut pieces: Vec<(Time, Pair)> = Vec::new();
+        pairs.retain(|(_, pair)| {
+            let left = pair.silence.and_then(|span| remaining(span, &takes));
+            let Some(left) = left else {
+                return true;
+            };
+            pieces.extend(left.into_iter().map(|(start, rhythm)| {
+                let rest = Beat {
+                    rhythm,
+                    ..pair.current.clone()
+                };
+                (start, Pair::new(&rest, Some(&pair.base)))
+            }));
+            false
+        });
+        pieces.sort_by(|a, b| earlier(&a.0, &b.0));
+        for (start, piece) in pieces {
+            let mut time = START;
+            let at = pairs.iter().position(|(_, pair)| {
+                let found = !earlier(&time, &start).is_lt();
+                let notes = pair.notes.iter().map(|(note, ..)| note);
+                time = after_beat(time, notes, self.written_rhythm(pair));
+                found
+            });
+            pairs.insert(at.unwrap_or(pairs.len()), (None, piece));
+        }
+    }
+
     /// How long the saved beat is: an unchanged length stays the file's.
     fn written_rhythm(&self, pair: &Pair) -> Rhythm {
         let unchanged = pair.own_length
@@ -310,8 +377,8 @@ impl<'a> Planner<'a> {
                 .map(|beat| verses.get(&std::ptr::from_ref(beat)).cloned())
                 .collect()
         };
-        if own
-            && said_bar(base_bar) == said_bar(bar)
+        // A copy of the bar is the file's bar again, so `own` does not matter.
+        if said_bar(base_bar) == said_bar(bar)
             && sung(bar, &self.current_verses) == sung(base_bar, &self.baseline_verses)
         {
             let mut kept = bar.clone();
@@ -391,6 +458,8 @@ impl<'a> Planner<'a> {
             let stands = own && claim.is_some();
             pair.own_length = stands && found.and_then(|b| anchors.beat(b)) == Some(start);
             pair.onset = (changed[i] || filler[i] || !own).then_some(start);
+            pair.takes = (changed[i] || filler[i])
+                .then(|| (start, after_beat(start, &beat.notes, beat.rhythm)));
             pair.lyrics = self.verses(beat, found);
             for (note, was) in beat.notes.iter().zip(notes) {
                 let taken = claim.is_some_and(|at| holders.take(at, note.origin));
@@ -427,6 +496,7 @@ impl<'a> Planner<'a> {
         for (voice, claim, pair) in pairs {
             voices[voice].push((claim, pair));
         }
+        let file = starts(source);
         for (y, voice) in source.voices.iter().enumerate() {
             let mut after = 0;
             for (z, beat) in voice.beats.iter().enumerate() {
@@ -437,6 +507,7 @@ impl<'a> Planner<'a> {
                         // The same on both sides, so nothing of it is written anew.
                         let mut kept = Pair::new(beat, Some(beat));
                         let own = self.source_verses.get(&std::ptr::from_ref(beat)).cloned();
+                        kept.silence = self.silence(beat, &file, (y, z));
                         kept.lyrics = (own.clone(), own);
                         voices[y].insert(after, (None, kept));
                         after
@@ -455,6 +526,10 @@ impl<'a> Planner<'a> {
                 }
                 pair.notes.sort_by_key(|(note, ..)| order_in(beat, note));
             }
+        }
+
+        for pairs in &mut voices {
+            self.give_way(pairs);
         }
 
         // A voice the edit emptied is left out when no later one needs its place.
@@ -536,7 +611,7 @@ pub(super) fn plan(
     current: &Document,
     as_shown: &[(usize, usize)],
 ) -> Result<Plan> {
-    let planner = Planner::new(&source.imported, baseline, current);
+    let planner = Planner::new(source, baseline, current);
     let mut lyrics = (Placed::new(), Placed::new());
     let mut now = current.clone();
     let mut cells = current.clone();

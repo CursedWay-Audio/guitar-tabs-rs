@@ -236,14 +236,21 @@ written into `source`. How `baseline` was made does not matter.
   voice. A bar the file does not have keeps the voices `current` gives it.
 - A source element neither rendering holds is kept. One `baseline` holds in a bar
   and `current` does not is removed from that bar.
+- The one exception: in an edited bar, a rest of the file that the model does
+  not show and that is nothing but silence (no notes, text, lyrics, chord or
+  content no reader knows) gives way to what is new or re-timed in its voice. It
+  is left out where that takes all of its time, and otherwise what is left of the
+  silence is written as rests, so the bar keeps its length.
 - An origin used more often than in `baseline` is a full copy under new ids; for
   another file's nodes, call `Document::add_source` on `current`.
 - Each is compared with the one of its origin in the same bar of `baseline`. A
   copied or moved one takes the rendering of that origin that says the same, or
   else the closest one.
+- An unedited copy of a whole bar is a full copy of the file's bar, with all its
+  voices. A copy keeps the bar's origin.
 - A beat keeps the length the file gives it only where it stands in its own bar
-  as it did. A copied or moved beat, and every beat of a copied bar, has the
-  length `current` shows.
+  as it did. A copied or moved beat, and every beat of a bar that was copied and
+  then edited, has the length `current` shows.
 - A `baseline` beat without an origin that is still unchanged, such as a rest
   filling a bar, is not written, unless a new or re-timed beat follows it in its
   voice; then it is written as a rest.

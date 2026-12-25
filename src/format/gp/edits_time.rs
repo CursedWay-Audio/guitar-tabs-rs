@@ -23,6 +23,13 @@ pub(super) fn add((num, den): Time, (a, b): Time) -> Time {
     (num / common, den / common)
 }
 
+/// `to` less `from`, which is not after it.
+pub(super) fn sub((num, den): Time, (a, b): Time) -> Time {
+    let (num, den) = (num * b - a * den, den * b);
+    let common = gcd(num, den);
+    (num / common, den / common)
+}
+
 /// `time` after a beat of `notes`, played for `rhythm`; a grace beat takes none.
 pub(super) fn after_beat<'a>(
     time: Time,
@@ -88,7 +95,7 @@ pub(super) struct Anchors {
     notes: HashMap<*const Note, (Time, Time)>,
 }
 
-fn earlier(a: &Time, b: &Time) -> std::cmp::Ordering {
+pub(super) fn earlier(a: &Time, b: &Time) -> std::cmp::Ordering {
     (a.0 * b.1).cmp(&(b.0 * a.1))
 }
 
