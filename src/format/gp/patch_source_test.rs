@@ -28,3 +28,25 @@ fn a_bar_belongs_to_the_track_of_its_first_staff() {
     assert_eq!(source.track_of(bar), source.imported.tracks.first());
     assert_eq!(source.track_of(u32::MAX), None);
 }
+
+#[test]
+fn a_rhythm_is_found_by_its_id() {
+    let written = crate::format::gp::write_payload(&crate::fixtures::power_chords());
+    let imported = crate::format::gp::parse_payload(&written).unwrap();
+    let state = SourceState {
+        id: 1,
+        imported: std::sync::Arc::new(imported.clone()),
+        container: Vec::new(),
+        baseline: written.clone(),
+        payload: written,
+        entries: Vec::new(),
+        lyrics: Default::default(),
+        stylesheet: None,
+    };
+    let source = Source::new(&state, true).unwrap();
+    assert_eq!(
+        source.rhythm(0),
+        Some(imported.bars[0].voices[0].beats[0].rhythm)
+    );
+    assert_eq!(source.rhythm(-1), None);
+}

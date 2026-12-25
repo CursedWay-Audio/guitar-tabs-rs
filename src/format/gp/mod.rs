@@ -10,6 +10,12 @@ mod chords;
 mod container;
 mod dom;
 mod dropped;
+mod edits;
+mod edits_automations;
+mod edits_holders;
+mod edits_pairs;
+mod edits_rests;
+mod edits_time;
 mod instrument;
 mod key;
 mod merge;
@@ -27,6 +33,7 @@ mod xproperties;
 
 pub use container::{ContainerLimits, DEFAULT_CONTAINER_LIMITS};
 pub use dom::{parse_xml, parse_xml_with_limits, Element, XmlLimits, DEFAULT_XML_LIMITS};
+pub use edits_pairs::EditsError;
 pub use restyle::{opening_tempo, restyle, Restyle, VolumeDb};
 
 use std::sync::Arc;
@@ -69,6 +76,86 @@ impl Gp {
             stylesheet: doc.stylesheet.clone(),
         }));
         Ok(doc)
+    }
+
+    /// Writes into the file `source` was read from only what differs between
+    /// `baseline` and `current`. Everything else in it stays as it was, content
+    /// the model does not hold included.
+    ///
+    /// `baseline` is the caller's own rendering of `source` before any edit and
+    /// `current` its rendering after; nothing is assumed about how close either
+    /// is to `source`. Their nodes carry the [`crate::model::Origin`] of what
+    /// they stand for.
+    ///
+    /// - A field equal in both is not written.
+    /// - A beat or note with an origin stays in the voice the file has it in; a
+    ///   new one goes into the first voice. A bar the file does not have keeps
+    ///   the voices `current` gives it.
+    /// - A source element neither document holds is kept; one `baseline` holds
+    ///   and `current` does not is removed.
+    /// - An origin used more often than in `baseline` is a full copy under new
+    ///   ids. For nodes of another file, call [`Document::add_source`] on
+    ///   `current`.
+    ///
+    /// Beats and notes are compared with the ones of the same origin in the
+    /// same bar of `baseline`; a copied or moved one with the closest rendering
+    /// of its origin. A beat keeps the length the file gives it only where it
+    /// stands in its own bar as before. A beat of `baseline` without an origin
+    /// that still stands unchanged, such as a rest filling a bar, is not
+    /// written unless something new or of another length follows it in its
+    /// voice. A rest of the file that the caller does not show and that is
+    /// nothing but silence gives way to what is new or re-timed in its voice.
+    /// An unedited copy of a whole bar, which keeps the bar's origin, is a copy
+    /// of the file's bar with all its voices.
+    ///
+    /// `as_shown` names bars and tracks, counted from one, to write with the
+    /// voices, onsets and lengths of `current` instead of into the file's own.
+    /// Such a bar keeps its clef and the content no reader knows, and its beats
+    /// and notes keep theirs; what `current` does not show in it is left out.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::Error::Malformed`] when `source` was not read from a
+    /// `.gp` file. Returns [`crate::Error::Format`] with an [`EditsError`] as
+    /// its source, naming every bar at once, when something would be saved at
+    /// another time than the edit puts it.
+    pub fn write_edits(
+        source: &Document,
+        baseline: &Document,
+        current: &Document,
+        as_shown: &[(usize, usize)],
+    ) -> Result<Vec<u8>> {
+        let Some(state) = &source.source else {
+            return Err(Error::Malformed(
+                "the source document was not read from a .gp file".into(),
+            ));
+        };
+        if baseline.reads_as(current) {
+            return Ok(state.container.clone());
+        }
+        let mut entries = state.entries.clone();
+        stylesheet::apply(
+            &mut entries,
+            baseline.stylesheet.as_ref(),
+            current.stylesheet.as_ref(),
+        )?;
+        let donors: Vec<&SourceState> = source
+            .donors
+            .iter()
+            .chain(&current.donors)
+            .chain(&current.source)
+            .map(Arc::as_ref)
+            .filter(|donor| donor.id != state.id)
+            .collect();
+        let plan = edits::plan(state, baseline, current, as_shown)?;
+        let patched = patch::patch_edits(plan, baseline, state, &donors)?;
+        if patched == state.payload && entries == state.entries {
+            return Ok(state.container.clone());
+        }
+        if state.imported.tracks.len() != current.tracks.len() {
+            entries = entries_for_tracks(&entries, current.tracks.len())?;
+        }
+        container::write_payload_with_entries(&patched, &entries)
     }
 
     /// Reads a GP7/8 container and reports the content the document cannot keep:

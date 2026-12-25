@@ -112,6 +112,28 @@ pub(super) fn rhythm_xml(id: usize, r: Rhythm) -> String {
 
 /// Serialises a [`Document`] to a GPIF payload.
 pub(crate) fn write(doc: &Document) -> String {
+    let mut beat_lyrics = std::collections::HashMap::new();
+    for track in 0..doc.tracks.len() {
+        for ((bar, voice, beat), verses) in doc.lyrics_by_beat(track) {
+            if let Some(&id) = doc
+                .master_bars
+                .get(bar)
+                .and_then(|master| master.bar_ids.get(track))
+            {
+                if let Ok(id) = u32::try_from(id) {
+                    beat_lyrics.insert((id, voice, beat), verses);
+                }
+            }
+        }
+    }
+    write_placed(doc, &beat_lyrics)
+}
+
+/// [`write`] with the verses of each beat, by bar id, voice and beat, given.
+pub(super) fn write_placed(
+    doc: &Document,
+    beat_lyrics: &std::collections::HashMap<(u32, usize, usize), Vec<&str>>,
+) -> String {
     // one entry per distinct rhythm, addressed by id
     let mut table: Vec<Rhythm> = Vec::new();
     let mut index_of = |r: Rhythm| -> usize {
@@ -145,21 +167,6 @@ pub(crate) fn write(doc: &Document) -> String {
         .map(|(id, time)| (id as u32, time))
         .collect();
     let diagrams = super::chords::per_track(doc, &track_of_bar);
-    let mut beat_lyrics = std::collections::HashMap::new();
-    for track in 0..doc.tracks.len() {
-        for ((bar, voice, beat), verses) in doc.lyrics_by_beat(track) {
-            if let Some(&id) = doc
-                .master_bars
-                .get(bar)
-                .and_then(|master| master.bar_ids.get(track))
-            {
-                if let Ok(id) = u32::try_from(id) {
-                    beat_lyrics.insert((id, voice, beat), verses);
-                }
-            }
-        }
-    }
-
     for bar in &doc.bars {
         // A file may reference more bars per master bar than it has tracks.
         let track = track_of_bar.get(&bar.id).and_then(|t| doc.tracks.get(*t));

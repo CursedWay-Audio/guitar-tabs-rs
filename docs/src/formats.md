@@ -220,6 +220,55 @@ file.
 - `.gpx`, `.gp3`, `.gp4` and `.gp5` files are not kept: saving one writes a new
   `.gp` from the model.
 
+#### Writing only the edits of an application's own model
+
+An application that converts a score into its own model and back loses detail on
+the way, so comparing its result with the file would count every loss as an edit.
+`Gp::write_edits(source, baseline, current, as_shown)` compares two renderings of the
+application's model instead: `baseline` before any edit, `current` after, both
+with the origins of what they stand for. Only what differs between them is
+written into `source`. How `baseline` was made does not matter.
+
+- Beats and notes are matched by origin: a changed fret changes that note and
+  nothing else.
+- A beat or note with an origin stays in the voice the file has it in, also when
+  the application's model keeps one voice per bar. A new one goes into the first
+  voice. A bar the file does not have keeps the voices `current` gives it.
+- A source element neither rendering holds is kept. One `baseline` holds in a bar
+  and `current` does not is removed from that bar.
+- The one exception: in an edited bar, a rest of the file that the model does
+  not show and that is nothing but silence (no notes, text, lyrics, chord or
+  content no reader knows) gives way to what is new or re-timed in its voice. It
+  is left out where that takes all of its time, and otherwise what is left of the
+  silence is written as rests, so the bar keeps its length.
+- An origin used more often than in `baseline` is a full copy under new ids; for
+  another file's nodes, call `Document::add_source` on `current`.
+- Each is compared with the one of its origin in the same bar of `baseline`. A
+  copied or moved one takes the rendering of that origin that says the same, or
+  else the closest one.
+- An unedited copy of a whole bar is a full copy of the file's bar, with all its
+  voices. A copy keeps the bar's origin.
+- A beat keeps the length the file gives it only where it stands in its own bar
+  as it did. A copied or moved beat, and every beat of a bar that was copied and
+  then edited, has the length `current` shows.
+- A `baseline` beat without an origin that is still unchanged, such as a rest
+  filling a bar, is not written, unless a new or re-timed beat follows it in its
+  voice; then it is written as a rest.
+- Every note must be saved as far from its time in the file as the edit moved it
+  in the application's model, and a new or re-timed beat at the time `current`
+  has it. Where the file's voices do not allow that (only one of them moves,
+  another holds the rest of the bar, or `baseline` cut a longer beat in two), the
+  call fails with `EditsError::Misplaced`, the source of `Error::Format`, which
+  names every such bar and track, counted from one.
+- Passing those back as `as_shown` writes each bar with the voices, onsets and
+  lengths of `current`. It keeps its clef and the content no reader knows, as do
+  its beats and notes; what `current` does not show in it is left out.
+
+Automations stay the file's and move with their master bar, so a deleted bar
+takes its own and moves the later ones. Only the fields `current` changed from
+`baseline` are applied to them. A copied bar gets the tempo `current` gives it,
+not the file's other automations.
+
 ### Chord diagrams
 
 A chord diagram is `Beat::chord_diagram`, a `model::ChordDiagram`: the chord's
