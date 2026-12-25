@@ -10,7 +10,10 @@ fn dynamics(velocities: &[u8]) -> Vec<Option<&'static str>> {
 fn a_passage_takes_one_dynamic() {
     assert_eq!(dynamics(&[33, 34, 32]), [Some("PP"); 3]);
     assert_eq!(dynamics(&[100, 101, 99]), [None; 3]);
-    assert_eq!(dynamics(&[100, 100, 33, 33]), [None, None, Some("PP"), Some("PP")]);
+    assert_eq!(
+        dynamics(&[100, 100, 33, 33]),
+        [None, None, Some("PP"), Some("PP")]
+    );
 }
 
 #[test]

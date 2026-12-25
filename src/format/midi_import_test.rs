@@ -372,7 +372,11 @@ fn tuning_pitches_outside_midi_and_unwritable_grids_are_refused() {
 
 /// Quarter notes on the low E string (or the kick for drums), one per velocity.
 fn struck(velocities: &[u8], instrument: Instrument) -> Document {
-    let pitch = if instrument == Instrument::Drums { 36 } else { 40 };
+    let pitch = if instrument == Instrument::Drums {
+        36
+    } else {
+        40
+    };
     let mut events = vec![(0, name("Part"))];
     for (beat, &velocity) in velocities.iter().enumerate() {
         let start = beat as u32 * 480;
@@ -433,7 +437,9 @@ fn a_file_at_the_default_velocity_gets_no_marks() {
 fn a_single_loud_or_soft_hit_is_marked_on_the_note() {
     let document = struck(&[49, 49, 81, 49, 24, 49], Instrument::Drums);
     let beats = sounding(&document);
-    assert!(beats.iter().all(|beat| beat.dynamic.as_deref() == Some("P")));
+    assert!(beats
+        .iter()
+        .all(|beat| beat.dynamic.as_deref() == Some("P")));
     assert_eq!(beats[2].notes[0].techniques, [Technique::HeavyAccent]);
     assert_eq!(beats[4].notes[0].techniques, [Technique::Ghost]);
 }

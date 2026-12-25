@@ -45,7 +45,10 @@ fn a_spelling_is_kept_only_when_it_is_not_the_usual_one() {
     for (count, minor) in (-7..=7).flat_map(|count| [(count, false), (count, true)]) {
         let key = KeySignature::from_accidentals(count, minor).unwrap();
         assert_eq!(key.accidental_count(), count, "{minor}");
-        assert_eq!(key.accidentals.is_some(), count < -5 && count != 6 || count > 6);
+        assert_eq!(
+            key.accidentals.is_some(),
+            count < -5 && count != 6 || count > 6
+        );
     }
     assert_eq!(KeySignature::from_accidentals(1, false), Some(G));
     assert_eq!(KeySignature::from_accidentals(8, false), None);

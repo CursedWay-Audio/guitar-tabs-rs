@@ -196,14 +196,12 @@ fn track(data: &[u8], scale: f64, smf: &mut Smf) -> Result<SmfTrack> {
     result
         .notes
         .extend(open.into_iter().flat_map(|((_, pitch), starts)| {
-            starts
-                .into_iter()
-                .map(move |(start, velocity)| RawNote {
-                    start,
-                    end,
-                    pitch,
-                    velocity,
-                })
+            starts.into_iter().map(move |(start, velocity)| RawNote {
+                start,
+                end,
+                pitch,
+                velocity,
+            })
         }));
     result
         .notes

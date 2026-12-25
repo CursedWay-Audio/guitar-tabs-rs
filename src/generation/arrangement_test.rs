@@ -335,9 +335,7 @@ fn a_motif_keeps_the_key_it_was_written_in() {
 
 #[test]
 fn a_transposed_section_takes_its_keys_with_it() {
-    let key = |tonic| {
-        Some(crate::model::KeySignature::new(tonic, false))
-    };
+    let key = |tonic| Some(crate::model::KeySignature::new(tonic, false));
     let mut source = crate::fixtures::repeated_frets();
     source.master_bars[1].key = key(7);
     let motif = motif_for_range(&source, 0, 1).unwrap();

@@ -145,10 +145,22 @@ impl Part {
             .iter()
             .map(|chord| chord.velocities.as_slice())
             .collect();
-        for ((chord, mut notes), strike) in
-            self.chords.iter().zip(notes).zip(dynamics::plan(&velocities))
+        for ((chord, mut notes), strike) in self
+            .chords
+            .iter()
+            .zip(notes)
+            .zip(dynamics::plan(&velocities))
         {
-            self.fill(layout, spec, ids, &mut beats, cursor, chord.start, &[], None)?;
+            self.fill(
+                layout,
+                spec,
+                ids,
+                &mut beats,
+                cursor,
+                chord.start,
+                &[],
+                None,
+            )?;
             for (note, mark) in notes.iter_mut().zip(strike.marks) {
                 note.techniques.extend(mark);
             }

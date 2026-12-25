@@ -50,7 +50,9 @@ fn signature(master_bar: &Element) -> Option<KeySignature> {
     let count = i8::try_from(count)
         .ok()
         .filter(|count| (-7..=7).contains(count))
-        .unwrap_or_else(|| (count.rem_euclid(12)) as i8 - if count.rem_euclid(12) > 6 { 12 } else { 0 });
+        .unwrap_or_else(|| {
+            (count.rem_euclid(12)) as i8 - if count.rem_euclid(12) > 6 { 12 } else { 0 }
+        });
     KeySignature::from_accidentals(count, minor)
 }
 
