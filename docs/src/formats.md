@@ -35,7 +35,7 @@ The readers do not write. To keep a score, convert it:
 
 | | GP3 / GP4 / GP5 | GPX |
 | --- | --- | --- |
-| read | tracks, tunings (capo added to the pitch), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key, tempo and tempo changes, rhythm (dots, tuplets of 3, 5, 6, 7 and 9 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers, pick-stroke direction (GP4 and GP5) as `Beat::pick_stroke` | everything the `.gp` reader reads; the pitch is the open string plus the fret |
+| read | tracks, tunings (capo added to the pitch), mixer program, volume and pan, mute and solo, bars, time signatures, repeats and alternative endings, markers, navigation signs (GP5), key signatures and their changes, tempo and tempo changes, rhythm (dots, tuplets of 3, 5, 6, 7 and 9 to 13), voices (two in GP5), notes with string, fret and pitch, drum numbers, pick-stroke direction (GP4 and GP5) as `Beat::pick_stroke` | everything the `.gp` reader reads; the pitch is the open string plus the fret |
 | techniques | palm mute, dead, ghost, accent, staccato, let-ring, vibrato, tapping, hammer-on/pull-off, slide, bend, harmonics, ties | as `.gp` |
 | text | Windows-1252, or Windows-1251 when the text is plainly Cyrillic: the files name no code page | UTF-8 |
 
@@ -43,7 +43,7 @@ Content the model has no place for is not dropped silently.
 `format::legacy::read_with_report` and `format::gpx::Gpx::read_with_report`
 return a list of `Dropped { what, count }` next to the document: chord diagrams,
 beat text, tremolo bar, slap and pop, strokes (brush strokes; a pick stroke is read), grace notes, trills,
-fade-in, key changes after the first bar, mixer changes inside
+fade-in, mixer changes inside
 bars, sound-engine settings and score credits. A mixer tempo change inside a bar
 takes effect at the start of that bar. Drum notes of a GPX file name a kit
 element and variation by number and the file holds no table for them, so their
@@ -52,6 +52,22 @@ GP5 carry the General MIDI number and are complete.
 
 GP4 and GP5 read the lyric lines of the selected track. GPX reads track and
 beat lyrics through the same GPIF adapter as GP7/8. GP3 has no lyric lines.
+
+## Key signatures
+
+The `.gp`, `.gpx` and GP3 to GP5 readers and the `.gp` writer keep a key
+signature per bar:
+
+- `Document::key` is the key of the first bar.
+- `MasterBar::key` is `Some` on a later bar where the signature changes, a
+  return to C major included, and `None` on a bar that keeps the key before it.
+- The readers never set it on the first bar. If you set it there, it wins over
+  `Document::key`. So an edit of `Document::key` changes the opening key up to
+  the next change and leaves the changes as they are.
+- `Document::key_at(bar)` gives the key in force at a bar.
+
+`slice`, `splice`, `append` and arrangements move bars with the key they are
+in. Riff composition and key adaptation state one key and clear the changes.
 
 ## MIDI export
 

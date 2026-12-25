@@ -429,10 +429,12 @@ pub(crate) fn write(doc: &Document) -> String {
         .map(|(i, r)| rhythm_xml(i, *r))
         .collect();
 
+    let keys = doc.bar_keys();
     let master: String = doc
         .master_bars
         .iter()
-        .map(|m| {
+        .enumerate()
+        .map(|(at, m)| {
             // <Section> must precede <Bars>: the element is sequenced, and Guitar
             // Pro drops a section that arrives after the bar list.
             let sec = m
@@ -465,7 +467,7 @@ pub(crate) fn write(doc: &Document) -> String {
             let refs: Vec<String> = m.bar_ids.iter().map(|i| i.to_string()).collect();
             format!(
                 "<MasterBar>{}<Time>{}/{}</Time>{sec}{repeat}{alternative}{db}{direction}<Bars>{}</Bars>{}</MasterBar>",
-                super::key::xml(doc.key),
+                super::key::xml(keys.get(at).copied().flatten()),
                 m.time.0,
                 m.time.1,
                 refs.join(" "),

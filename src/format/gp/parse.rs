@@ -392,6 +392,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
             }),
             alternate_ending: alternate_endings_of(m),
             direction: m.child_text("Direction").map(str::to_string),
+            key: None,
             extended_properties: super::xproperties::read(m),
         });
     }
@@ -434,10 +435,7 @@ pub(crate) fn parse_with_limits(xml: &str, limits: super::dom::XmlLimits) -> Res
 
     let rhythms = rhythm_table(&root);
 
-    doc.key = root
-        .child("MasterBars")
-        .and_then(|m| m.children_named("MasterBar").next())
-        .and_then(super::key::read);
+    super::key::read(&root, &mut doc);
     let (mut automations, _) = super::automations::read(&root)?;
     crate::model::automation::sort(&mut automations, &doc);
     doc.tempo_map = crate::model::tempo_map_of(&automations, doc.master_bars.len());

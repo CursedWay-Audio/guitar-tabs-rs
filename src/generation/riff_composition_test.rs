@@ -191,3 +191,20 @@ fn a_six_zero_drum_track_is_not_the_fretted_track_to_adapt() {
     let result = adapt_slot_source(&source, 0, target_key, meter, 120.0);
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[test]
+fn composed_bars_are_all_in_the_target_key() {
+    let spec = RiffSpec::minimal(vec![40, 45, 50, 55, 59, 64]);
+    let mut document = write_riff(&spec).unwrap();
+    document.master_bars[1].key = Some(KeySignature {
+        tonic: 7,
+        minor: false,
+    });
+    let sources = vec![RiffSource {
+        label: "modulating".into(),
+        document,
+        energy: 50,
+    }];
+    let output = compose_from_riffs(&sources, RiffCompositionConfig::default()).unwrap();
+    assert!(output.master_bars.iter().all(|m| m.key.is_none()));
+}

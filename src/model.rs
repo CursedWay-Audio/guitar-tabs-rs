@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) mod automation;
 mod chord;
 mod extended;
+mod key;
 mod origin;
 mod source;
 mod stylesheet;
@@ -27,6 +28,9 @@ mod track;
 pub use automation::{tempo_map_of, Automation, AutomationValue, BeatUnit};
 pub use chord::{ChordDiagram, Finger, DEFAULT_DIAGRAM_FRETS};
 pub use extended::{ExtendedProperty, ExtendedValue};
+pub use key::KeySignature;
+#[cfg(feature = "gp")]
+pub(crate) use key::C_MAJOR;
 pub use origin::Origin;
 pub(crate) use source::SourceState;
 pub use stylesheet::{StyleValue, Stylesheet};
@@ -353,6 +357,10 @@ pub struct MasterBar {
     pub alternate_ending: u32,
     /// Navigation direction such as Da Capo, Coda, Segno, or Fine.
     pub direction: Option<String>,
+    /// The key signature that starts at this bar, C major included when the score returns to it.
+    /// `None` keeps the key of the bar before; see [`Document::key_at`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<KeySignature>,
     /// Guitar Pro settings of the bar position.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extended_properties: Vec<ExtendedProperty>,
@@ -442,15 +450,6 @@ pub struct TempoChange {
     pub linear: bool,
 }
 
-/// A score key signature, represented by tonic pitch class and mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-pub struct KeySignature {
-    /// Tonic pitch class, where C is 0 and C sharp is 1.
-    pub tonic: i8,
-    /// Whether the key is minor rather than major.
-    pub minor: bool,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 /// A whole score.
 ///
@@ -474,7 +473,8 @@ pub struct Document {
     pub(crate) automations: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) stylesheet: Option<Stylesheet>,
-    /// Initial key signature, when present in the source.
+    /// Key signature of the first bar, when present in the source. A `key` set on the first
+    /// master bar wins over it.
     pub key: Option<KeySignature>,
     // Staves beyond the first of a track, by track id: the model keeps one staff per track.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

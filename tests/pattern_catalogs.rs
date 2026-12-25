@@ -124,6 +124,7 @@ fn document_bar_and_phrase_constraints_validate_meters_and_ranges() {
             repeat_end: None,
             alternate_ending: 0,
             direction: None,
+            key: None,
         },
         MasterBar {
             origin: None,
@@ -137,6 +138,7 @@ fn document_bar_and_phrase_constraints_validate_meters_and_ranges() {
             repeat_end: None,
             alternate_ending: 0,
             direction: None,
+            key: None,
         },
         MasterBar {
             origin: None,
@@ -150,6 +152,7 @@ fn document_bar_and_phrase_constraints_validate_meters_and_ranges() {
             repeat_end: None,
             alternate_ending: 0,
             direction: None,
+            key: None,
         },
     ];
     assert_eq!(

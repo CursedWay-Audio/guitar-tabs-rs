@@ -120,6 +120,8 @@ pub struct Bar {
     pub alternate: Option<u8>,
     /// Section marker.
     pub marker: Option<String>,
+    /// Key signature set at this bar, as `(sharps, minor)`.
+    pub key: Option<(i8, bool)>,
     /// Beats of the first voice, per track.
     pub voice1: Vec<Vec<Beat>>,
     /// Beats of the second voice, per track (GP5 only); empty for none.
@@ -312,6 +314,9 @@ fn measure_headers(o: &mut Out, f: Format, song: &Song) {
         if bar.marker.is_some() {
             flags |= 0x20;
         }
+        if bar.key.is_some() {
+            flags |= 0x40;
+        }
         o.u8(flags);
         if new_time.is_some() {
             o.u8(time.0);
@@ -328,6 +333,10 @@ fn measure_headers(o: &mut Out, f: Format, song: &Song) {
         if let Some(marker) = &bar.marker {
             o.int_byte_string(marker);
             o.zeros(4);
+        }
+        if let Some((fifths, minor)) = bar.key {
+            o.i8(fifths);
+            o.u8(u8::from(minor));
         }
         if f.major() >= 5 {
             if new_time.is_some() {

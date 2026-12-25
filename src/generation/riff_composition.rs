@@ -271,6 +271,8 @@ pub fn compose_from_riffs(
             }
             master.index = output.master_bars.len();
             master.bar_ids = ids;
+            // Every source is moved to the target key, which the document states.
+            master.key = None;
             output.master_bars.push(master);
         }
     }
@@ -410,6 +412,7 @@ pub fn compose_from_slots(
                     .map_err(|_| RiffCompositionError::InvalidInput("bar id overflow".into()))?;
                 output.bars.push(copied);
             }
+            master.key = None;
             output.master_bars.push(master);
         }
         ranges.push(SlotRange {

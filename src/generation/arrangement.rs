@@ -343,6 +343,8 @@ pub fn compose_song(
     };
 
     let mut next_ids = IdAllocator::from_document(source);
+    let source_keys = source.bar_keys();
+    let mut keys = Vec::new();
     for (section, motif_index) in sections.iter().zip(chosen) {
         let motif = &motifs[motif_index];
         let motif_len = motif.end_bar - motif.start_bar + 1;
@@ -410,9 +412,11 @@ pub fn compose_song(
                 mapped.at_bar = output_bar;
                 output.tempo_map.push(mapped);
             }
+            keys.push(source_keys.get(source_bar_index).copied().flatten());
             output.master_bars.push(master);
         }
     }
+    output.set_bar_keys(&keys);
     Ok(output)
 }
 

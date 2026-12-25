@@ -268,6 +268,7 @@ pub fn slice(doc: &Document, start: usize, end: usize) -> Result<Document, EditE
         .map(|id| id as u32)
         .collect::<std::collections::BTreeSet<_>>();
     out.bars.retain(|bar| ids.contains(&bar.id));
+    out.set_bar_keys(&doc.bar_keys()[selected]);
     automation::slice(&mut out, doc, start, end);
     if out.master_bars.len() != doc.master_bars.len() && !doc.lyrics.is_empty() {
         out.lyrics = doc
@@ -400,6 +401,11 @@ pub fn splice(
         count,
     );
     let automations = automation::replaced(destination, dest_start, source, source_start, count);
+    let mut keys = destination.bar_keys();
+    keys.splice(
+        dest_start..=dest_end,
+        source.bar_keys().into_iter().skip(source_start).take(count),
+    );
     let mut next = next_id(destination);
     for offset in 0..count {
         destination.master_bars[dest_start + offset] = source_slice.master_bars[offset].clone();
@@ -420,6 +426,7 @@ pub fn splice(
         }
     }
     check(destination, &before)?;
+    destination.set_bar_keys(&keys);
     destination.lyrics = lyrics;
     if let Some(list) = automations {
         destination.set_moved_automations(list);
@@ -452,6 +459,8 @@ pub fn append(destination: &mut Document, source: &Document) -> Result<(), EditE
     let len = destination.master_bars.len();
     let lyrics = joined_lyrics(destination, len, len, source, 0, source.master_bars.len());
     let automations = automation::replaced(destination, len, source, 0, source.master_bars.len());
+    let mut keys = destination.bar_keys();
+    keys.extend(source.bar_keys());
     let mut next = next_id(destination);
     for mut master in source_part.master_bars {
         for id in &mut master.bar_ids {
@@ -471,6 +480,7 @@ pub fn append(destination: &mut Document, source: &Document) -> Result<(), EditE
         destination.master_bars.push(master);
     }
     check(destination, &before)?;
+    destination.set_bar_keys(&keys);
     destination.lyrics = lyrics;
     if let Some(list) = automations {
         destination.set_moved_automations(list);

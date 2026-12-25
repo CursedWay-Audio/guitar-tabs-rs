@@ -70,7 +70,7 @@ fn parse(bytes: &[u8], lost: &mut Losses) -> Result<Document> {
         )));
     }
     let song = header::read_song(&mut c, v, lost)?;
-    let headers = header::read_measure_headers(&mut c, v, &song, lost)?;
+    let headers = header::read_measure_headers(&mut c, v, &song)?;
     let tracks = header::read_tracks(&mut c, v, &song, lost)?;
     let measures = beats::read_measures(&mut c, v, &song, &headers, &tracks, lost)?;
     Ok(assemble(song, &headers, &tracks, measures))
@@ -141,6 +141,12 @@ fn assemble(
             }
             doc.bars.push(bar);
         }
+        // The first bar's key is the document's; a later bar holds a change.
+        let key = h.key.filter(|_| m > 0).and_then(|(f, minor)| {
+            let key = key_signature(f, minor)?;
+            let before = doc.key_at(m - 1).or(key_signature(0, false))?;
+            (key != before).then_some(key)
+        });
         doc.master_bars.push(MasterBar {
             origin: None,
             extended_properties: Vec::new(),
@@ -153,6 +159,7 @@ fn assemble(
             repeat_end: h.repeat_end,
             alternate_ending: h.alternate,
             direction: h.direction.map(str::to_string),
+            key,
         });
     }
     if let Some((track, lines)) = song.lyrics {

@@ -249,3 +249,12 @@ fn rhythm_scaling_refuses_tuplet_overflow_instead_of_losing_an_onset() {
     };
     assert!(scale_rhythm(rhythm, (64, 1)).is_none());
 }
+
+#[test]
+fn an_adapted_score_has_no_other_key_left() {
+    let mut document = crate::fixtures::power_chords();
+    let plan = plan_riff_adaptation(&document, request(&document)).expect("adaptation plan");
+    document.master_bars[1].key = Some(plan.key.source);
+    apply_riff_adaptation(&mut document, &plan).expect("plan applies");
+    assert_eq!(document.key_at(1), Some(plan.key.target));
+}
