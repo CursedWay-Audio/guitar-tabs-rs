@@ -209,7 +209,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2
         with:
           tool: cargo-hack
       # ai-http is the transport the connectors share, not a feature to enable alone
@@ -229,7 +229,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2
         with:
           tool: cargo-semver-checks
       - name: Compare the API with the last release
@@ -258,7 +258,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: TruffleHog
-        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
         with:
           extra_args: --results=verified,unknown
 
@@ -268,7 +268,7 @@ jobs:
     needs: [fmt, clippy, test, connectors, doc, core-only, wasm, msrv, latest-deps, package, extras, tests-changed, issue-linked, deny, features, semver, secrets]
     runs-on: ubuntu-latest
     steps:
-      - uses: ansromanov/ci-workflows/check-needs@b73c2da14f45d9f8aa6fb18c5ef54699f60da262 # v1.0.1
+      - uses: ansromanov/ci-workflows/check-needs@d3da2f2cf86a39d101430328e4c9c56af7afe101 # v1.2.0
         with:
           needs: ${{ toJSON(needs) }}
           # tests-changed and issue-linked run only for pull requests;
