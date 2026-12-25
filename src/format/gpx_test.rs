@@ -209,3 +209,19 @@ fn a_gp6_capo_is_kept_on_the_track_and_counted_in_the_pitch() {
     );
     assert_eq!(back.bars[0].voices[0].beats[0].notes[0].midi, Some(50));
 }
+
+#[test]
+fn a_gpx_score_keeps_its_key_changes() {
+    let bars = concat!(
+        "<MasterBars><MasterBar><Key><AccidentalCount>1</AccidentalCount></Key>",
+        "<Time>4/4</Time><Bars>0</Bars></MasterBar>",
+        "<MasterBar><Key><AccidentalCount>0</AccidentalCount></Key>",
+        "<Time>4/4</Time><Bars>0</Bars></MasterBar></MasterBars>"
+    );
+    let from = GP6_SCORE.find("<MasterBars>").unwrap();
+    let to = GP6_SCORE.find("<Bars><Bar ").unwrap();
+    let score = format!("{}{bars}{}", &GP6_SCORE[..from], &GP6_SCORE[to..]);
+    let doc = Gpx::read(&bcfs(&[("score.gpif", score.as_bytes())])).unwrap();
+    assert_eq!(doc.key.map(|k| k.tonic), Some(7));
+    assert_eq!(doc.master_bars[1].key.map(|k| k.tonic), Some(0));
+}
