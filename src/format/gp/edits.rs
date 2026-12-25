@@ -357,6 +357,9 @@ struct Planner<'a> {
     beats: Uses<'a, Beat>,
     notes: Uses<'a, Note>,
     baseline_bars: HashMap<Origin, &'a Bar>,
+    /// The baseline bar of each master bar and track the file holds. One bar
+    /// of the file may be played in several places, and rendered differently.
+    placed: HashMap<(Origin, Origin), &'a Bar>,
 }
 
 /// Bar and track numbers, from one, for an error.
@@ -390,7 +393,16 @@ impl<'a> Planner<'a> {
                 baseline_bars.entry(origin).or_insert(bar);
             }
         }
+        let placed = score_order(baseline)
+            .into_iter()
+            .filter_map(|(i, m, t)| {
+                let master = baseline.master_bars.get(m)?.origin?;
+                let track = baseline.tracks.get(t)?.origin?;
+                Some(((master, track), &baseline.bars[i]))
+            })
+            .collect();
         Self {
+            placed,
             read: Read::new(imported),
             beats: beat_uses,
             notes: note_uses,
@@ -440,7 +452,12 @@ impl<'a> Planner<'a> {
     }
 
     /// A bar with no element of the source to reconcile: its voices stay as given.
-    fn as_given(&mut self, bar: &Bar, place: (usize, usize)) -> Result<(Bar, Bar)> {
+    fn as_given(
+        &mut self,
+        bar: &Bar,
+        base_bar: Option<&Bar>,
+        place: (usize, usize),
+    ) -> Result<(Bar, Bar)> {
         let mut base = bar.clone();
         for (voice, out) in bar.voices.iter().zip(&mut base.voices) {
             out.beats.clear();
@@ -453,24 +470,33 @@ impl<'a> Planner<'a> {
                 out.beats.push(pair.split().1);
             }
         }
-        let same = self.base_bar(bar).map(|base| base.clef.clone());
-        match same {
+        match base_bar.map(|base| base.clef.clone()) {
             Some(clef) => base.clef = clef,
             None => base.origin = None,
         }
         Ok((bar.clone(), base))
     }
 
-    fn base_bar(&self, bar: &Bar) -> Option<&'a Bar> {
-        self.baseline_bars.get(&bar.origin?).copied()
+    /// The baseline bar at the same place of the file, or else of the same
+    /// bar of the file.
+    fn base_bar(&self, bar: &Bar, place: Option<(Origin, Origin)>) -> Option<&'a Bar> {
+        let origin = bar.origin?;
+        place
+            .and_then(|place| self.placed.get(&place).copied())
+            .filter(|base| base.origin == Some(origin))
+            .or_else(|| self.baseline_bars.get(&origin).copied())
     }
 
     /// The bar as the patch writes it and the one it is compared with.
-    fn bar(&mut self, bar: &Bar, place: (usize, usize)) -> Result<(Bar, Bar)> {
-        let base_bar = self.base_bar(bar);
+    fn bar(
+        &mut self,
+        bar: &Bar,
+        base_bar: Option<&'a Bar>,
+        place: (usize, usize),
+    ) -> Result<(Bar, Bar)> {
         let source = bar.origin.and_then(|origin| self.read.bars.get(&origin));
         let (Some(&source), Some(base_bar)) = (source, base_bar) else {
-            return self.as_given(bar, place);
+            return self.as_given(bar, base_bar, place);
         };
         // An unedited bar is the source bar, whatever the caller's model lost.
         if said_bar(base_bar) == said_bar(bar) {
@@ -635,7 +661,11 @@ pub(super) fn plan(source: &SourceState, baseline: &Document, current: &Document
     cells.lyrics.clone_from(&baseline.lyrics);
     cells.key = baseline.key;
     for (i, master, track) in score_order(current) {
-        let (written, base) = planner.bar(&current.bars[i], (master, track))?;
+        let bar = &current.bars[i];
+        let at = current.master_bars.get(master).and_then(|m| m.origin);
+        let at = at.zip(current.tracks.get(track).and_then(|t| t.origin));
+        let base_bar = planner.base_bar(bar, at);
+        let (written, base) = planner.bar(bar, base_bar, (master, track))?;
         now.bars[i] = written;
         cells.bars[i] = base;
     }

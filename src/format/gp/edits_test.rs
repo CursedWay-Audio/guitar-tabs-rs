@@ -407,3 +407,38 @@ fn a_note_that_two_voices_share_stays_in_both() {
         assert_eq!(changed(&source, &baseline, &current), ["Beats:1"]);
     }
 }
+
+#[test]
+fn a_bar_played_twice_is_compared_with_its_own_rendering() {
+    let twice = payload().replace("<Bars>1</Bars>", "<Bars>0</Bars>");
+    let source = open(&twice);
+    // The caller renders the two uses of the bar apart, and not alike.
+    let mut baseline = merged(&source);
+    let mut second = baseline.bars[0].clone();
+    second.id = 1;
+    second.voices[0].beats.truncate(1);
+    baseline.bars[1] = second;
+    baseline.master_bars[1].bar_ids = vec![1];
+    let mut current = baseline.clone();
+    set_fret(&mut beat(&mut current, 1, 0, 0).notes[0], 9);
+    let after = saved(&source, &baseline, &current);
+    let voices = rows(&after, "Voices");
+    let beats = rows(&after, "Beats");
+    let bars = rows(&after, "Bars");
+    // The first use stays; the second is a copy with the one fret changed,
+    // still holding the beat and the voice its rendering did not show.
+    assert_eq!(bars[&0], rows(&twice, "Bars")[&0]);
+    assert_eq!(voices[&0], rows(&twice, "Voices")[&0]);
+    assert_eq!(beats[&0], rows(&twice, "Beats")[&0]);
+    let second = Gp::read(&Gp::write_edits(&source, &baseline, &current).unwrap()).unwrap();
+    let id = second.master_bars[1].bar_ids[0];
+    let bar = second
+        .bars
+        .iter()
+        .find(|b| i64::from(b.id) == i64::from(id))
+        .unwrap();
+    let count: Vec<_> = bar.voices.iter().map(|v| v.beats.len()).collect();
+    assert_eq!(count, [2, 1]);
+    assert_eq!(bar.voices[0].beats[0].notes.len(), 1);
+    assert_eq!(bar.voices[0].beats[0].notes[0].fret, Some(9));
+}
