@@ -202,12 +202,7 @@ fn collect_articulations(track: &mut Track, bar: &Bar) {
 }
 
 fn key_signature(fifths: i32, minor: bool) -> Option<KeySignature> {
-    (-7..=7).contains(&fifths).then(|| KeySignature {
-        // each sharp raises the major tonic by a fifth: C G D A E B F# C#;
-        // the relative minor sits a minor third (9 semitones) above
-        tonic: i8::try_from((fifths * 7 + if minor { 9 } else { 0 }).rem_euclid(12)).unwrap_or(0),
-        minor,
-    })
+    KeySignature::from_accidentals(i8::try_from(fifths).ok()?, minor)
 }
 
 fn tempo_map(opening: i32, changes: &[(usize, f64)]) -> Vec<TempoChange> {

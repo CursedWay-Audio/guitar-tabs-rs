@@ -18,10 +18,15 @@
 //! - Guitar and bass notes get a string and fret each (see `fingering`); a note
 //!   the tuning cannot reach is an error naming the bar.
 //! - Drum notes keep their General MIDI pitch as the articulation.
+//! - Velocities become dynamic marks, ghost notes and accents, at the levels the
+//!   MIDI writer strikes them with; they are rounded to those levels. A track at
+//!   velocity 100 gets no marks.
 
 use crate::error::{Error, Result};
 use crate::model::{Document, MasterBar, Track};
 
+#[path = "midi_import/dynamics.rs"]
+mod dynamics;
 #[path = "midi_import/fingering.rs"]
 mod fingering;
 #[path = "midi_import/smf.rs"]

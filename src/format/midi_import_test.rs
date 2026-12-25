@@ -369,3 +369,88 @@ fn tuning_pitches_outside_midi_and_unwritable_grids_are_refused() {
     };
     assert!(import(&bytes, &options).is_err());
 }
+
+/// Quarter notes on the low E string (or the kick for drums), one per velocity.
+fn struck(velocities: &[u8], instrument: Instrument) -> Document {
+    let pitch = if instrument == Instrument::Drums { 36 } else { 40 };
+    let mut events = vec![(0, name("Part"))];
+    for (beat, &velocity) in velocities.iter().enumerate() {
+        let start = beat as u32 * 480;
+        events.push((start, vec![0x90, pitch, velocity]));
+        events.push((start + 480, vec![0x80, pitch, 0]));
+    }
+    let options = Options {
+        tracks: vec![spec("Part", instrument, &E_STANDARD)],
+        ..Options::default()
+    };
+    import(&smf_bytes(480, &[events]), &options).unwrap()
+}
+
+fn sounding(document: &Document) -> Vec<&crate::model::Beat> {
+    document
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices[0].beats)
+        .filter(|beat| !beat.notes.is_empty())
+        .collect()
+}
+
+/// The velocities the MIDI writer strikes `document` with.
+fn exported(document: &Document) -> Vec<u8> {
+    let bytes = crate::format::midi::write(document);
+    let mut velocities = Vec::new();
+    for window in bytes.windows(3) {
+        if window[0] & 0xf0 == 0x90 && window[1] < 128 && (1..128).contains(&window[2]) {
+            velocities.push(window[2]);
+        }
+    }
+    velocities
+}
+
+#[test]
+fn velocities_become_dynamics_and_accents() {
+    let source = [100, 1, 50, 100, 109, 123, 127];
+    let document = struck(&source, Instrument::Guitar);
+    let back = exported(&document);
+    assert_eq!(back.len(), source.len());
+    for (got, wanted) in back.iter().zip(source) {
+        assert!(got.abs_diff(wanted) <= 20, "{back:?} for {source:?}");
+    }
+    let beats = sounding(&document);
+    assert_eq!(beats[1].dynamic.as_deref(), Some("PPP"));
+}
+
+#[test]
+fn a_file_at_the_default_velocity_gets_no_marks() {
+    let document = struck(&[100; 4], Instrument::Guitar);
+    for beat in sounding(&document) {
+        assert_eq!(beat.dynamic, None);
+        assert!(beat.notes[0].techniques.is_empty());
+    }
+}
+
+#[test]
+fn a_single_loud_or_soft_hit_is_marked_on_the_note() {
+    let document = struck(&[49, 49, 81, 49, 24, 49], Instrument::Drums);
+    let beats = sounding(&document);
+    assert!(beats.iter().all(|beat| beat.dynamic.as_deref() == Some("P")));
+    assert_eq!(beats[2].notes[0].techniques, [Technique::HeavyAccent]);
+    assert_eq!(beats[4].notes[0].techniques, [Technique::Ghost]);
+}
+
+#[test]
+fn a_tied_continuation_is_not_accented_again() {
+    let mut events = vec![(0, name("Part"))];
+    events.extend([(0, vec![0x90, 40, 96]), (480, vec![0x80, 40, 0])]);
+    events.extend([(480, vec![0x90, 40, 96]), (960, vec![0x80, 40, 0])]);
+    events.extend([(960, vec![0x90, 40, 127]), (2400, vec![0x80, 40, 0])]);
+    let options = Options {
+        tracks: vec![spec("Part", Instrument::Guitar, &E_STANDARD)],
+        ..Options::default()
+    };
+    let document = import(&smf_bytes(480, &[events]), &options).unwrap();
+    let beats = sounding(&document);
+    assert!(beats[2].notes[0].techniques.contains(&Technique::Accent));
+    assert!(!beats[3].notes[0].techniques.contains(&Technique::Accent));
+    assert_eq!(beats[3].dynamic, beats[2].dynamic);
+}

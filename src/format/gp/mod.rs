@@ -55,27 +55,8 @@ impl Gp {
         container_limits: ContainerLimits,
         xml_limits: XmlLimits,
     ) -> Result<Document> {
-        Self::read_with_limits_and_report(bytes, container_limits, xml_limits).map(|(doc, _)| doc)
-    }
-
-    /// Reads a GP7/8 container and reports the content the document cannot keep:
-    /// automations other than tempo (and the bar-zero sound choice) and stylesheets.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`ReadFormat::read`].
-    pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
-        Self::read_with_limits_and_report(bytes, DEFAULT_CONTAINER_LIMITS, DEFAULT_XML_LIMITS)
-    }
-
-    fn read_with_limits_and_report(
-        bytes: &[u8],
-        container_limits: ContainerLimits,
-        xml_limits: XmlLimits,
-    ) -> Result<(Document, Vec<Dropped>)> {
         let (payload, entries) = container::read_source_with_limits(bytes, container_limits)?;
         let mut doc = parse::parse_with_limits(&payload, xml_limits)?;
-        let dropped = dropped::dropped(&parse_xml_with_limits(&payload, xml_limits)?, &entries)?;
         doc.stylesheet = stylesheet::read(&entries);
         doc.source = Some(Arc::new(SourceState {
             id: parse::fingerprint(&payload),
@@ -87,6 +68,25 @@ impl Gp {
             lyrics: doc.lyrics.clone(),
             stylesheet: doc.stylesheet.clone(),
         }));
+        Ok(doc)
+    }
+
+    /// Reads a GP7/8 container and reports the content the document cannot keep:
+    /// automations other than tempo (and the bar-zero sound choice) and stylesheets.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`ReadFormat::read`].
+    pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
+        let doc = <Self as ReadFormat>::read(bytes)?;
+        // The report parses the score again, so only a caller who asks for it pays.
+        let dropped = match &doc.source {
+            Some(source) => dropped::dropped(
+                &parse_xml_with_limits(&source.payload, DEFAULT_XML_LIMITS)?,
+                &source.entries,
+            )?,
+            None => Vec::new(),
+        };
         Ok((doc, dropped))
     }
 }

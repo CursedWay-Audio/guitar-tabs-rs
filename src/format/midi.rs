@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 mod grace;
 mod tempo;
-mod velocity;
+pub(super) mod velocity;
 
 use velocity::{bar_dynamics, note_velocity};
 

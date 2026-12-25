@@ -175,10 +175,7 @@ pub fn central_key(sources: &[RiffSource]) -> KeySignature {
             (distance, !candidate.minor, *index)
         })
         .map(|(_, key)| key)
-        .unwrap_or(KeySignature {
-            tonic: 0,
-            minor: false,
-        })
+        .unwrap_or(KeySignature::new(0, false))
 }
 
 /// Orders sources by energy, preserving input order for ties and using `seed` only for API stability.

@@ -182,10 +182,7 @@ impl RiffSpec {
             archetype: RiffArchetype::Sustained,
             register: Register::Low,
             voicing: Voicing::SingleNote,
-            key: KeySignature {
-                tonic: 4,
-                minor: true,
-            },
+            key: KeySignature::new(4, true),
             mode: MusicalMode::NaturalMinor,
             degrees: vec![1],
             bars: 4,

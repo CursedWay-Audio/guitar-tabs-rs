@@ -23,7 +23,7 @@ pub(super) fn bar_dynamics(bar: &Bar, bar_start: u32) -> Vec<(u32, u8)> {
 }
 
 /// MIDI velocity for a written dynamic mark.
-pub(super) fn dynamic_velocity(mark: &str) -> Option<u8> {
+pub(crate) fn dynamic_velocity(mark: &str) -> Option<u8> {
     Some(match mark.to_ascii_uppercase().as_str() {
         "PPP" => 20,
         "PP" => 33,
@@ -39,7 +39,7 @@ pub(super) fn dynamic_velocity(mark: &str) -> Option<u8> {
 
 /// Velocity of one note: the running dynamic, shaped by ghost, dead, accent and palm mute. The order
 /// is fixed (scaling marks first, then accent, then palm mute), whatever the order of `techniques`.
-pub(super) fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
+pub(crate) fn note_velocity(base: u8, techniques: &[Technique]) -> u8 {
     let has = |technique: Technique| techniques.contains(&technique);
     let mut velocity = i32::from(base);
     if has(Technique::Ghost) {

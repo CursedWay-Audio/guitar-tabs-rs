@@ -520,10 +520,7 @@ pub fn determine_key(doc: &Document) -> Option<KeyEstimate> {
         .map(|candidate| candidate.0)
         .sum::<usize>();
     Some(KeyEstimate {
-        key: KeySignature {
-            tonic: tonic as i8,
-            minor: mode.is_minor(),
-        },
+        key: KeySignature::new(tonic as i8, mode.is_minor()),
         mode,
         confidence: Fraction::new(score as u64, total_score.max(1) as u64),
         confidence_margin: Fraction::new(

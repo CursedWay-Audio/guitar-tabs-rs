@@ -234,10 +234,7 @@ fn riff_adaptation_is_planned_and_applied_through_the_facade() {
             track: 0,
             start_bar: 0,
             end_bar: 0,
-            target_key: facade::model::KeySignature {
-                tonic: 5,
-                minor: false,
-            },
+            target_key: facade::model::KeySignature::new(5, false),
             target_tempo: None,
             target_meter: None,
             fret_window: (0, 24),
@@ -283,10 +280,7 @@ fn token_solo_composition_and_caller_ranking_are_reachable_through_the_facade() 
         &TokenSoloRequest {
             start_bar: 0,
             end_bar: 0,
-            key: facade::model::KeySignature {
-                tonic: 0,
-                minor: false,
-            },
+            key: facade::model::KeySignature::new(0, false),
             scale: vec![0, 2, 4, 5, 7, 9, 11],
             register: (52, 79),
             tuning: vec![40, 45, 50, 55, 59, 64],

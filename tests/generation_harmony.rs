@@ -31,10 +31,7 @@ fn harmony_workflow_adds_playable_meter_preserving_track() {
     let mut doc = fixtures::repeated_frets();
     let config = HarmonyConfig {
         source_track: 0,
-        key: Some(KeySignature {
-            tonic: 0,
-            minor: false,
-        }),
+        key: Some(KeySignature::new(0, false)),
         harmony: HarmonyType::Diatonic { steps: 2 },
         seed: 41,
         ..HarmonyConfig::diatonic_third(0, 41)

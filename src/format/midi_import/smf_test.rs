@@ -19,7 +19,8 @@ fn positions_scale_to_480_ticks_per_quarter() {
         [RawNote {
             start: 480.0,
             end: 720.0,
-            pitch: 40
+            pitch: 40,
+            velocity: 100
         }]
     );
 }

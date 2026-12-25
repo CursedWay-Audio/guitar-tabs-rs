@@ -640,7 +640,7 @@ pub fn parse_key(input: &str) -> Option<crate::model::KeySignature> {
         "b" | "cb" => 11,
         _ => return None,
     };
-    Some(crate::model::KeySignature { tonic, minor })
+    Some(crate::model::KeySignature::new(tonic, minor))
 }
 /// Parses note names with octaves, or the conventional `Drop D` tuning.
 pub fn parse_tuning(input: &str) -> Option<Vec<i32>> {

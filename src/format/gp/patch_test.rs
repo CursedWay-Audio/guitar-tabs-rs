@@ -85,10 +85,7 @@ fn every_kind_of_edit_is_written() {
     let edits: [fn(&mut Document); 12] = [
         |doc| doc.title = "x & <y>".into(),
         |doc| {
-            doc.key = Some(KeySignature {
-                tonic: 7,
-                minor: false,
-            })
+            doc.key = Some(KeySignature::new(7, false))
         },
         |doc| doc.tracks[0].capo = 2,
         |doc| first_beat(doc).dynamic = Some("FF".into()),

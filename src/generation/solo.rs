@@ -50,10 +50,7 @@ impl SoloConfig {
         Self {
             start_bar,
             end_bar,
-            key: KeySignature {
-                tonic: 0,
-                minor: false,
-            },
+            key: KeySignature::new(0, false),
             scale: vec![0, 2, 4, 5, 7, 9, 11],
             register: (52, 79),
             rhythm_pattern: vec![Rhythm::new(crate::model::NoteValue::Eighth)],

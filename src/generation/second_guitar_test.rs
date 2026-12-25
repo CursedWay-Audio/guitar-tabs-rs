@@ -174,10 +174,7 @@ fn phrase_tail_role_keeps_low_part_in_unison_and_harmonises_eligible_tail() {
             .retain(|technique| *technique != crate::model::Technique::PalmMute);
     }
     let mut config = config(GuitarRole::PhraseTail, source.tracks[0].tuning.clone());
-    config.key = Some(crate::model::KeySignature {
-        tonic: 4,
-        minor: true,
-    });
+    config.key = Some(crate::model::KeySignature::new(4, true));
     config.phrase_tail_min_string = 1;
     config.phrase_tail_min_pitch = 60;
     config.phrase_tail_beats = 2;

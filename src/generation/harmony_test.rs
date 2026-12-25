@@ -2,10 +2,7 @@ use super::*;
 
 #[test]
 fn diatonic_third_moves_scale_degrees_and_preserves_chromatic_alterations() {
-    let key = KeySignature {
-        tonic: 0,
-        minor: false,
-    };
+    let key = KeySignature::new(0, false);
     assert_eq!(
         target_pitch(60, HarmonyType::Diatonic { steps: 2 }, Some(key)),
         64

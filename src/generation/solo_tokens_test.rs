@@ -4,10 +4,7 @@ fn request() -> TokenSoloRequest {
     TokenSoloRequest {
         start_bar: 0,
         end_bar: 0,
-        key: KeySignature {
-            tonic: 0,
-            minor: false,
-        },
+        key: KeySignature::new(0, false),
         scale: vec![0, 2, 4, 5, 7, 9, 11],
         register: (52, 79),
         tuning: vec![40, 45, 50, 55, 59, 64],

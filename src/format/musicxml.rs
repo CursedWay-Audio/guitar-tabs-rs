@@ -567,9 +567,11 @@ pub fn read_with_report(bytes: &[u8]) -> Result<(Document, Vec<Dropped>)> {
         master_bars,
         bars,
         tempo_map: Vec::new(),
-        key: key_fifths.map(|fifths| KeySignature {
-            tonic: tonic_from_fifths(fifths),
-            minor: key_minor,
+        key: key_fifths.map(|fifths| {
+            i8::try_from(fifths)
+                .ok()
+                .and_then(|count| KeySignature::from_accidentals(count, key_minor))
+                .unwrap_or_else(|| KeySignature::new(tonic_from_fifths(fifths), key_minor))
         }),
         lyrics: part_lyrics
             .into_iter()
