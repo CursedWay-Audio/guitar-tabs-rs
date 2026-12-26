@@ -8,14 +8,6 @@ updates:
       cargo:
         patterns: ["*"]
         update-types: [minor, patch]
-  - package-ecosystem: cargo
-    directory: /extras
-    schedule:
-      interval: weekly
-    groups:
-      cargo-extras:
-        patterns: ["*"]
-        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
