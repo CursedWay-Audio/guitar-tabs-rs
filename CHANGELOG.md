@@ -3,6 +3,15 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.16.0 - 2026-12-26
+
+### Breaking Changes
+- Keep the written accidental count, import MIDI velocities, faster .gp load (#209) (5d28941)
+
+
+### Features
+- Write only the edits between a baseline and a current document (#211) (e91ada0)
+
 ## v0.15.0 - 2026-12-25
 
 ### Breaking Changes
