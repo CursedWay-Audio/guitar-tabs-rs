@@ -155,10 +155,8 @@ jobs:
           toolchain: stable
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: extras
-      - run: cargo test --manifest-path extras/Cargo.toml --locked
-      - run: cargo clippy --manifest-path extras/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test -p tabs --locked
+      - run: cargo clippy -p tabs --all-targets --locked -- -D warnings
 
   # Single required status for branch protection.
 
