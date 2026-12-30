@@ -154,7 +154,7 @@ impl Part {
     }
 
     /// Takes notes out of every chord that cannot be struck with one note per
-    /// string, keeping the lowest, and says which. A note outside the tuning's
+    /// string, keeping them from the lowest up while they fit, and says which. A note outside the tuning's
     /// range stays an error of [`Part::bars`].
     pub fn drop_unplayable(&mut self, layout: &Layout, spec: &TrackSpec) -> Vec<Dropped> {
         let tuning = &spec.tuning;

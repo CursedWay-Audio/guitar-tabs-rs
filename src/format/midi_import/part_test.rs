@@ -107,3 +107,19 @@ fn a_keyswitch_holds_until_the_next_one_and_does_not_pick_the_grid() {
         ]
     );
 }
+
+#[test]
+fn dropping_walks_up_from_the_lowest_note() {
+    let layout = layout(1.0);
+    let notes = [40, 41, 45].map(|pitch| raw(0.0, 480.0, pitch));
+    let mut part = Part::quantize(&layout, &[120], &notes, &BTreeMap::new());
+    let spec = TrackSpec {
+        source: crate::format::midi_import::Source::Index(0),
+        name: "Guitar".into(),
+        instrument: Instrument::Guitar,
+        tuning: vec![40, 45, 50, 55, 59, 64],
+    };
+    // F2 does not fit beside E2; A2 above it still does.
+    assert_eq!(part.drop_unplayable(&layout, &spec)[0].notes, [41]);
+    assert_eq!(part.chords[0].pitches, [40, 45]);
+}
