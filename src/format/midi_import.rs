@@ -18,12 +18,17 @@
 //! - Guitar and bass notes get a string and fret each (see `fingering`); a note
 //!   the tuning cannot reach is an error naming the bar.
 //! - Drum notes keep their General MIDI pitch as the articulation.
+//! - A chord that cannot be played with one note per string is an error;
+//!   [`import_dropping`] takes notes out of it instead and says which.
+//! - [`Options::keyswitches`] turns chosen pitches into techniques such as palm
+//!   mute; MIDI has no mark of its own for them.
 //! - Velocities become dynamic marks, ghost notes and accents, at the levels the
 //!   MIDI writer strikes them with; they are rounded to those levels. A track at
 //!   velocity 100 gets no marks.
 
 use crate::error::{Error, Result};
-use crate::model::{Document, MasterBar, Track};
+use crate::model::{Document, MasterBar, Technique, Track};
+use std::collections::BTreeMap;
 
 #[path = "midi_import/dynamics.rs"]
 mod dynamics;
@@ -82,6 +87,21 @@ pub struct Options {
     /// Allowed grids as divisions of a whole note: `16` for sixteenths, `12`
     /// for eighth-note triplets. Each must be 4, 8, 12, 16, 24, 32, 48 or 64.
     pub grids: Vec<u32>,
+    /// Keyswitch pitches of guitar and bass tracks. Such a note is not written:
+    /// its technique (`None` for a plain sustain) holds for the notes of its
+    /// track from there to the next keyswitch.
+    pub keyswitches: BTreeMap<u8, Option<Technique>>,
+}
+
+/// Notes [`import_dropping`] left out of one chord.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dropped {
+    /// Name of the written track.
+    pub track: String,
+    /// One-based bar.
+    pub bar: usize,
+    /// MIDI pitches left out.
+    pub notes: Vec<i32>,
 }
 
 impl Default for Options {
@@ -89,6 +109,7 @@ impl Default for Options {
         Self {
             tracks: Vec::new(),
             grids: vec![16],
+            keyswitches: BTreeMap::new(),
         }
     }
 }
@@ -106,6 +127,27 @@ fn invalid(message: String) -> Error {
 /// bar, or a note is outside the instrument's range (the message names the
 /// track and the one-based bar). [`Error::LimitExceeded`] past 10 000 bars.
 pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
+    build(bytes, options, None)
+}
+
+/// [`import`], but a chord that cannot be played with one note per string
+/// loses notes, its highest first, instead of failing the import. Also returns
+/// what was left out. A note outside the tuning's range is still an error.
+///
+/// # Errors
+///
+/// As [`import`], except for unplayable chords.
+pub fn import_dropping(bytes: &[u8], options: &Options) -> Result<(Document, Vec<Dropped>)> {
+    let mut dropped = Vec::new();
+    let document = build(bytes, options, Some(&mut dropped))?;
+    Ok((document, dropped))
+}
+
+fn build(
+    bytes: &[u8],
+    options: &Options,
+    mut dropped: Option<&mut Vec<Dropped>>,
+) -> Result<Document> {
     let smf = smf::parse(bytes)?;
     let steps = grid_steps(&options.grids)?;
     if options.tracks.is_empty() {
@@ -132,8 +174,18 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
         .fold(0.0, f64::max);
     let mut layout = Layout::new(&smf, last)?;
     let mut parts = Vec::new();
-    for notes in &sources {
-        parts.push(Part::quantize(&layout, &steps, notes));
+    let none = BTreeMap::new();
+    for (spec, notes) in options.tracks.iter().zip(&sources) {
+        let keyswitches = if spec.instrument == Instrument::Drums {
+            &none
+        } else {
+            &options.keyswitches
+        };
+        let mut part = Part::quantize(&layout, &steps, notes, keyswitches);
+        if let Some(dropped) = dropped.as_deref_mut() {
+            dropped.extend(part.drop_unplayable(&layout, spec));
+        }
+        parts.push(part);
     }
     let end = parts.iter().map(|part| part.end()).max().unwrap_or(0);
     layout.trim(end);

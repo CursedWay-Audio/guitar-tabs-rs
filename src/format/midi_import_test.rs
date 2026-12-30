@@ -142,6 +142,7 @@ fn from_midi_then_midi_gives_the_quantized_notes() {
             spec("Drums", Instrument::Drums, &[]),
         ],
         grids: vec![16],
+        keyswitches: Default::default(),
     };
     let document = import(&bytes, &options).expect("imports");
     assert_eq!(document.master_bars.len(), 2);
@@ -295,6 +296,7 @@ fn triplet_grid_writes_triplets_where_they_fit_best() {
     let options = Options {
         tracks: vec![spec("Guitar", Instrument::Guitar, &E_STANDARD)],
         grids: vec![16, 12],
+        keyswitches: Default::default(),
     };
     let document = import(&bytes, &options).expect("imports");
     let rhythms: Vec<Rhythm> = document.bars[0].voices[0]
@@ -337,6 +339,7 @@ fn grids_must_divide_a_quarter_evenly() {
     let options = Options {
         tracks: vec![spec("Guitar", Instrument::Guitar, &E_STANDARD)],
         grids: vec![6],
+        keyswitches: Default::default(),
     };
     assert!(import(&bytes, &options).is_err());
 }
@@ -366,6 +369,7 @@ fn tuning_pitches_outside_midi_and_unwritable_grids_are_refused() {
     let options = Options {
         tracks: vec![spec("Guitar", Instrument::Guitar, &E_STANDARD)],
         grids: vec![80],
+        keyswitches: Default::default(),
     };
     assert!(import(&bytes, &options).is_err());
 }
@@ -459,4 +463,76 @@ fn a_tied_continuation_is_not_accented_again() {
     assert!(beats[2].notes[0].techniques.contains(&Technique::Accent));
     assert!(!beats[3].notes[0].techniques.contains(&Technique::Accent));
     assert_eq!(beats[3].dynamic, beats[2].dynamic);
+}
+
+fn notes(document: &Document) -> Vec<(i32, Vec<Technique>)> {
+    document
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices[0].beats)
+        .flat_map(|beat| &beat.notes)
+        .map(|note| (note.midi.expect("pitched"), note.techniques.clone()))
+        .collect()
+}
+
+#[test]
+fn keyswitch_notes_set_the_technique_and_are_not_written() {
+    let bytes = smf_bytes(
+        480,
+        &[track_events(
+            "Guitar",
+            &[
+                (0, 480, 40),
+                (480, 500, 25),
+                (480, 960, 40),
+                (960, 1440, 41),
+                (1440, 1460, 24),
+                (1440, 1920, 40),
+            ],
+        )],
+    );
+    let options = Options {
+        tracks: vec![spec("Guitar", Instrument::Guitar, &E_STANDARD)],
+        keyswitches: [(24, None), (25, Some(Technique::PalmMute))].into(),
+        ..Options::default()
+    };
+    let document = import(&bytes, &options).expect("imports");
+    assert_eq!(
+        notes(&document),
+        [
+            (40, vec![]),
+            (40, vec![Technique::PalmMute]),
+            (41, vec![Technique::PalmMute]),
+            (40, vec![]),
+        ]
+    );
+}
+
+#[test]
+fn an_unplayable_chord_is_an_error_unless_dropping_is_asked_for() {
+    // Bar 2: E2 and F2 both need the low string.
+    let bytes = smf_bytes(
+        480,
+        &[track_events(
+            "Guitar",
+            &[(0, 480, 45), (1920, 2400, 40), (1920, 2400, 41)],
+        )],
+    );
+    let options = Options {
+        tracks: vec![spec("Guitar", Instrument::Guitar, &E_STANDARD)],
+        ..Options::default()
+    };
+    let error = import(&bytes, &options).expect_err("strict by default");
+    assert!(error.to_string().contains("cannot be played"), "{error}");
+    let (document, dropped) = import_dropping(&bytes, &options).expect("imports");
+    assert_eq!(
+        dropped,
+        [Dropped {
+            track: "Guitar".into(),
+            bar: 2,
+            notes: vec![41],
+        }]
+    );
+    let written: Vec<i32> = notes(&document).iter().map(|(midi, _)| *midi).collect();
+    assert_eq!(written, [45, 40]);
 }
