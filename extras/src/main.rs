@@ -16,7 +16,8 @@ use guitar_tabs::format::gp::Gp;
 use guitar_tabs::format::midi;
 use guitar_tabs::format::midi_import::{self, Instrument, Options, Source, TrackSpec};
 use guitar_tabs::format::WriteFormat;
-use guitar_tabs::pitch::names::parse_note_name;
+use guitar_tabs::model::Technique;
+use guitar_tabs::pitch::names::{note_name, parse_note_name};
 use guitar_tabs::pitch::{OffFretboard, RestringMode};
 use guitar_tabs::{edits, load, pitch, Document};
 use serde_json::{json, Value};
@@ -592,7 +593,11 @@ fn tempo_map(args: &[String]) -> CliResult<(String, Value)> {
     Ok((lines.join("\n"), json!({ "markers": markers })))
 }
 
-const FROM_MIDI_USAGE: &str = "usage: tabs from-midi <input.mid> <output.gp> --track [SOURCE=]NAME:guitar|bass|drums[:TUNING] ... [--grid 16[,12]] [--markers markers.json]";
+const FROM_MIDI_USAGE: &str = "usage: tabs from-midi <input.mid> <output.gp> --track [SOURCE=]NAME:guitar|bass|drums[:TUNING] ... [--grid 16[,12]] [--markers markers.json] [--keyswitch PITCH:sustain|palm-mute] ... [--drop-unplayable]
+  --keyswitch        MIDI note number that sets a technique on guitar and bass instead of
+                     being written, until the next keyswitch; e.g. 24:sustain 25:palm-mute
+  --drop-unplayable  drop notes from a chord that cannot be played with one note per
+                     string and report track, bar and notes (default: fail)";
 
 fn from_midi(args: &[String]) -> CliResult<(String, Value)> {
     if args.len() < 2 {
@@ -600,8 +605,14 @@ fn from_midi(args: &[String]) -> CliResult<(String, Value)> {
     }
     let mut options = Options::default();
     let mut markers = None;
+    let mut drop_unplayable = false;
     let mut index = 2;
     while index < args.len() {
+        if args[index] == "--drop-unplayable" {
+            drop_unplayable = true;
+            index += 1;
+            continue;
+        }
         let value = args
             .get(index + 1)
             .ok_or_else(|| format!("missing value for {}", args[index]))?;
@@ -614,6 +625,10 @@ fn from_midi(args: &[String]) -> CliResult<(String, Value)> {
                     .collect::<Result<_, _>>()?
             }
             "--markers" => markers = Some(value),
+            "--keyswitch" => {
+                let (pitch, technique) = keyswitch(value)?;
+                options.keyswitches.insert(pitch, technique);
+            }
             flag => return Err(format!("unknown option {flag}\n{FROM_MIDI_USAGE}").into()),
         }
         index += 2;
@@ -622,7 +637,12 @@ fn from_midi(args: &[String]) -> CliResult<(String, Value)> {
         return Err(FROM_MIDI_USAGE.into());
     }
     refuse_overwrite(&args[1])?;
-    let mut document = midi_import::import(&fs::read(&args[0])?, &options)?;
+    let bytes = fs::read(&args[0])?;
+    let (mut document, dropped) = if drop_unplayable {
+        midi_import::import_dropping(&bytes, &options)?
+    } else {
+        (midi_import::import(&bytes, &options)?, Vec::new())
+    };
     document.title = Path::new(&args[1])
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
@@ -630,7 +650,40 @@ fn from_midi(args: &[String]) -> CliResult<(String, Value)> {
     if let Some(path) = markers {
         add_markers(&mut document, &fs::read_to_string(path)?)?;
     }
-    output("from-midi", &args[0], &args[1], &document)
+    let (_, mut report) = output("from-midi", &args[0], &args[1], &document)?;
+    let mut lines = Vec::new();
+    let dropped: Vec<Value> = dropped
+        .iter()
+        .map(|chord| {
+            let notes: Vec<String> = chord.notes.iter().map(|&note| note_name(note)).collect();
+            lines.push(format!(
+                "track {:?}, bar {}: dropped {}",
+                chord.track,
+                chord.bar,
+                notes.join(" ")
+            ));
+            json!({ "track": chord.track, "bar": chord.bar, "notes": notes })
+        })
+        .collect();
+    if drop_unplayable {
+        report["dropped"] = dropped.into();
+    }
+    Ok((lines.join("\n"), report))
+}
+
+/// Parses `PITCH:sustain` or `PITCH:palm-mute`.
+fn keyswitch(text: &str) -> CliResult<(u8, Option<Technique>)> {
+    let parsed = text.split_once(':').and_then(|(pitch, technique)| {
+        let pitch = pitch.trim().parse().ok().filter(|pitch| *pitch < 128)?;
+        match technique.trim() {
+            "sustain" => Some((pitch, None)),
+            "palm-mute" => Some((pitch, Some(Technique::PalmMute))),
+            _ => None,
+        }
+    });
+    parsed.ok_or_else(|| {
+        format!("keyswitch {text:?}: expected PITCH:sustain or PITCH:palm-mute").into()
+    })
 }
 
 /// Parses `[SOURCE=]NAME:KIND[:TUNING]`. SOURCE is a one-based MIDI track

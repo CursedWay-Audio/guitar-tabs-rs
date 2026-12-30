@@ -47,6 +47,13 @@ and bass. `--grid 16` (default) quantizes to sixteenths, `--grid 16,12` also
 allows eighth-note triplets. `--markers file.json` (`[{"bar": 12, "text": "..."}]`)
 writes section markers. A note the tuning cannot reach fails with its bar number.
 
+`--keyswitch PITCH:sustain|palm-mute` (repeatable) reads MIDI note number PITCH on
+guitar and bass tracks as a switch, not a note: from there to the next keyswitch
+the notes get that technique, for example `--keyswitch 24:sustain --keyswitch 25:palm-mute`.
+A chord that cannot be played with one note per string fails the import;
+`--drop-unplayable` drops notes from it instead, the highest first, and prints the
+track, bar and dropped notes (`dropped` with `--json`).
+
 `export-midi` writes MIDI files for a DAW into a directory (created if
 missing): `all.mid` with the whole score, and `NN_<track>.mid` for each track
 on its own, where `NN` is the one-based track number and the track name keeps

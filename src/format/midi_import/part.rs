@@ -1,10 +1,10 @@
 //! One track's notes: quantized, grouped into beats and written into bars.
 
 use super::dynamics;
-use super::fingering::{finger, MAX_FRET};
+use super::fingering::{finger, playable, MAX_FRET};
 use super::layout::Layout;
 use super::smf::RawNote;
-use super::{invalid, Ids, Instrument, TrackSpec, WHOLE};
+use super::{invalid, Dropped, Ids, Instrument, TrackSpec, WHOLE};
 use crate::error::Result;
 use crate::model::{Bar, Beat, Note, NoteValue, Rhythm, Technique, Voice};
 use crate::pitch::names::note_name;
@@ -18,6 +18,8 @@ struct Chord {
     pitches: Vec<i32>,
     /// The velocity of every pitch.
     velocities: Vec<u8>,
+    /// What the keyswitch in force at `start` asks for.
+    technique: Option<Technique>,
 }
 
 /// A track's quantized notes with the grid each quarter-note span uses.
@@ -49,14 +51,24 @@ fn snap(start: u64, len: u64, step: u64, position: f64) -> u64 {
 
 impl Part {
     /// Quantizes `notes` onto `layout`: each span takes the step from `steps`
-    /// that its note starts fit best, the first on a tie.
-    pub fn quantize(layout: &Layout, steps: &[u64], notes: &[RawNote]) -> Self {
+    /// that its note starts fit best, the first on a tie. A note on a pitch in
+    /// `keyswitches` is not written: it sets the technique of the chords from its
+    /// grid point to the next keyswitch.
+    pub fn quantize(
+        layout: &Layout,
+        steps: &[u64],
+        notes: &[RawNote],
+        keyswitches: &BTreeMap<u8, Option<Technique>>,
+    ) -> Self {
+        let (switches, notes): (Vec<&RawNote>, Vec<&RawNote>) = notes
+            .iter()
+            .partition(|note| keyswitches.contains_key(&note.pitch));
         let mut spans: Vec<(u64, u64, Vec<f64>)> = layout
             .spans()
             .into_iter()
             .map(|(start, len)| (start, len, Vec::new()))
             .collect();
-        for note in notes {
+        for note in &notes {
             let index = span_of(&spans, note.start);
             spans[index].2.push(note.start);
         }
@@ -99,7 +111,7 @@ impl Part {
             snap(start, len, step, position)
         };
         let mut chords: BTreeMap<u64, (u64, BTreeMap<i32, u8>)> = BTreeMap::new();
-        for note in notes {
+        for note in &notes {
             let start = quantize(note.start);
             if start >= layout.end {
                 continue;
@@ -111,6 +123,12 @@ impl Part {
             let velocity = chord.1.entry(i32::from(note.pitch)).or_default();
             *velocity = (*velocity).max(note.velocity);
         }
+        // Stable: of two keyswitches on one grid point the later one holds.
+        let mut switches: Vec<(u64, f64, u8)> = switches
+            .iter()
+            .map(|note| (quantize(note.start), note.start, note.pitch))
+            .collect();
+        switches.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         let starts: Vec<u64> = chords.keys().copied().collect();
         let chords = chords
             .into_iter()
@@ -119,15 +137,62 @@ impl Part {
                 let (pitches, velocities) = notes.into_iter().unzip();
                 // One voice: a chord stops where the next one starts.
                 let end = starts.get(index + 1).map_or(end, |next| end.min(*next));
+                let held = switches.partition_point(|(at, ..)| *at <= start);
+                let technique = switches[..held]
+                    .last()
+                    .and_then(|(.., pitch)| keyswitches[pitch]);
                 Chord {
                     start,
                     end,
                     pitches,
                     velocities,
+                    technique,
                 }
             })
             .collect();
         Self { chords, spans }
+    }
+
+    /// Takes notes out of every chord that cannot be struck with one note per
+    /// string, keeping the lowest, and says which. A note outside the tuning's
+    /// range stays an error of [`Part::bars`].
+    pub fn drop_unplayable(&mut self, layout: &Layout, spec: &TrackSpec) -> Vec<Dropped> {
+        let tuning = &spec.tuning;
+        let (Some(&low), Some(&high)) = (tuning.iter().min(), tuning.iter().max()) else {
+            return Vec::new();
+        };
+        let mut dropped = Vec::new();
+        for chord in &mut self.chords {
+            let in_range = |pitch: &i32| (low..=high + MAX_FRET).contains(pitch);
+            if spec.instrument == Instrument::Drums
+                || !chord.pitches.iter().all(in_range)
+                || playable(&chord.pitches, tuning)
+            {
+                continue;
+            }
+            // shortcut: greedy from the lowest note, not the largest playable
+            // subset; search subsets if it drops more than a player would.
+            let mut kept = Vec::new();
+            let mut velocities = Vec::new();
+            let mut lost = Vec::new();
+            for (&pitch, &velocity) in chord.pitches.iter().zip(&chord.velocities) {
+                kept.push(pitch);
+                if playable(&kept, tuning) {
+                    velocities.push(velocity);
+                } else {
+                    kept.pop();
+                    lost.push(pitch);
+                }
+            }
+            chord.pitches = kept;
+            chord.velocities = velocities;
+            dropped.push(Dropped {
+                track: spec.name.clone(),
+                bar: layout.bar_of(chord.start) + 1,
+                notes: lost,
+            });
+        }
+        dropped
     }
 
     /// Where the last note ends.
@@ -163,6 +228,7 @@ impl Part {
             )?;
             for (note, mark) in notes.iter_mut().zip(strike.marks) {
                 note.techniques.extend(mark);
+                note.techniques.extend(chord.technique);
             }
             self.fill(
                 layout,

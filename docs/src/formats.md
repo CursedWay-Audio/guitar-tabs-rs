@@ -149,11 +149,18 @@ track per instrument, such as the output of an audio-to-MIDI transcription
 - Notes that start together are one beat; a note still sounding at the next
   beat is cut there (one voice per track).
 - Guitar and bass notes get a string and fret: a minimum-cost path over the
-  playable placements, one note per string, that prefers open strings and low
-  positions and keeps the hand still. A note out of the tuning's range (below
+  playable placements, one note per string, that prefers open strings, low
+  positions and no skipped strings (the octave shape excepted) and keeps the hand
+  still. In a drop tuning a power chord up to fret 12 is one finger across the
+  lowest strings, and a chord that comes back keeps its shape. A note out of the tuning's range (below
   the lowest open string or above fret 24 of the highest) is an error naming the
   bar.
 - Drum notes keep their General MIDI pitch.
+- MIDI has no palm-mute mark: `Options::keyswitches` (`--keyswitch 25:palm-mute`)
+  reads chosen pitches as switches that set the technique of the notes after them.
+- A chord that cannot be played with one note per string is an error.
+  `import_dropping` (`--drop-unplayable`) drops notes from it instead and returns
+  the track, bar and pitches.
 - Velocities become dynamic marks, with ghost notes and accents for the notes
   that stand out, at the levels MIDI export strikes them with. They are rounded
   to those levels, so a velocity comes back close but not equal. A track at

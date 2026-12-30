@@ -53,3 +53,42 @@ fn a_wide_chord_on_a_long_tuning_finishes() {
     let chord: Vec<i32> = (52..64).collect();
     assert!(finger(&[chord], &tuning).is_ok());
 }
+
+const DROP_D: [i32; 6] = [38, 45, 50, 55, 59, 64];
+
+#[test]
+fn a_drop_tuning_power_chord_is_one_finger_across_the_low_strings() {
+    // D3 A3, also after a chord low on the neck, and with the octave.
+    let placements =
+        finger(&[vec![40, 47], vec![50, 57], vec![50, 57, 62]], &DROP_D).expect("playable");
+    assert_eq!(placements[1], [(0, 12), (1, 12)]);
+    assert_eq!(placements[2], [(0, 12), (1, 12), (2, 12)]);
+}
+
+#[test]
+fn a_skipped_string_costs_except_in_the_octave_shape() {
+    // A2 E3 in E standard: (0,5)+(2,2) is lower but skips a string.
+    let fifth = finger(&[vec![45, 52]], &E_STANDARD).expect("playable");
+    assert_eq!(fifth[0], [(1, 0), (2, 2)]);
+    let high = finger(&[vec![50, 57]], &E_STANDARD).expect("playable");
+    assert_eq!(high[0][1].0 - high[0][0].0, 1, "{high:?}");
+    // F2 F3: the usual octave shape, a string apart.
+    let octave = finger(&[vec![41, 53]], &E_STANDARD).expect("playable");
+    assert_eq!(octave[0], [(0, 1), (2, 3)]);
+}
+
+#[test]
+fn a_chord_struck_again_keeps_its_shape() {
+    let chord = vec![57, 64];
+    let run = [vec![45], chord.clone(), chord.clone(), vec![76]];
+    let placements = finger(&run, &E_STANDARD).expect("playable");
+    assert_eq!(placements[1], placements[2]);
+}
+
+#[test]
+fn a_chord_repeated_later_keeps_its_shape() {
+    let chord = vec![57, 64];
+    let run = [vec![41], chord.clone(), vec![84], chord.clone(), vec![84]];
+    let placements = finger(&run, &E_STANDARD).expect("playable");
+    assert_eq!(placements[1], placements[3]);
+}

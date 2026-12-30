@@ -439,6 +439,55 @@ fn from_midi_names_the_bar_of_an_unplayable_note() {
     assert!(error.contains("bar 2"), "{error}");
 }
 
+#[test]
+fn from_midi_takes_keyswitches_and_reports_dropped_notes() {
+    let scratch = Scratch::new("from-midi-options");
+    let input = scratch.path("in.mid");
+    fs::write(
+        &input,
+        midi_file(&[(
+            "Gtr",
+            &[
+                (0, 10, 25),
+                (0, 480, 40),
+                (1920, 2400, 40),
+                (1920, 2400, 41),
+            ],
+        )]),
+    )
+    .expect("save");
+    let output = scratch.path("out.gp");
+    let report = json(&[
+        "from-midi",
+        &input,
+        &output,
+        "--keyswitch",
+        "25:palm-mute",
+        "--drop-unplayable",
+        "--track",
+        "Gtr:guitar:E2,A2,D3,G3,B3,E4",
+    ]);
+    assert_eq!(report["notes"], 2);
+    assert_eq!(
+        report["dropped"],
+        serde_json::json!([{ "track": "Gtr", "bar": 2, "notes": ["F2"] }])
+    );
+    let document = guitar_tabs::load(&fs::read(&output).expect("read")).expect("loads");
+    let mut notes = document
+        .bars
+        .iter()
+        .flat_map(|bar| &bar.voices[0].beats)
+        .flat_map(|beat| &beat.notes);
+    assert!(notes.all(|note| note
+        .techniques
+        .contains(&guitar_tabs::model::Technique::PalmMute)));
+    assert!(keyswitch("25:wah").is_err());
+    assert!(keyswitch("200:sustain").is_err());
+    assert!(
+        FROM_MIDI_USAGE.contains("--keyswitch") && FROM_MIDI_USAGE.contains("--drop-unplayable")
+    );
+}
+
 /// Meters 4/4, 3/4, 6/8, 7/8, 5/4, 12/8 with 120 BPM, a gradual 90 at bar 3 and
 /// 150 at bar 5.
 fn tempo_and_meters() -> guitar_tabs::Document {
