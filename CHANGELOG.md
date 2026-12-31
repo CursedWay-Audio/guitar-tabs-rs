@@ -3,6 +3,11 @@
 All notable changes are recorded here. Releases are cut from Conventional
 Commits with `git-cliff`; see [releases](docs/src/releases.md).
 
+## v0.17.0 - 2026-12-31
+
+### Breaking Changes
+- From-midi chord shapes, keyswitch palm mutes and dropping unplayable notes (#218) (3b7c90e)
+
 ## v0.16.0 - 2026-12-26
 
 ### Breaking Changes
