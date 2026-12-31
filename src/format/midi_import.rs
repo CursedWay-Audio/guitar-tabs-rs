@@ -131,8 +131,8 @@ pub fn import(bytes: &[u8], options: &Options) -> Result<Document> {
 }
 
 /// [`import`], but a chord that cannot be played with one note per string
-/// loses notes, its highest first, instead of failing the import. Also returns
-/// what was left out. A note outside the tuning's range is still an error.
+/// loses notes instead of failing the import: from the lowest note up, each one
+/// that no longer fits is left out. Also returns what was left out. A note outside the tuning's range is still an error.
 ///
 /// # Errors
 ///

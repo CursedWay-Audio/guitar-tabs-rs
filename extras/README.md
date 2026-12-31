@@ -51,8 +51,8 @@ writes section markers. A note the tuning cannot reach fails with its bar number
 guitar and bass tracks as a switch, not a note: from there to the next keyswitch
 the notes get that technique, for example `--keyswitch 24:sustain --keyswitch 25:palm-mute`.
 A chord that cannot be played with one note per string fails the import;
-`--drop-unplayable` drops notes from it instead, the highest first, and prints the
-track, bar and dropped notes (`dropped` with `--json`).
+`--drop-unplayable` instead keeps its notes from the lowest up while they fit,
+drops the rest and prints the track, bar and dropped notes (`dropped` with `--json`).
 
 `export-midi` writes MIDI files for a DAW into a directory (created if
 missing): `all.mid` with the whole score, and `NN_<track>.mid` for each track
